@@ -1,5 +1,6 @@
 """Original-file value/axis audit for 10x HDF5 imports; no file hashes."""
 from pathlib import Path
+import json
 
 import anndata as ad
 import h5py
@@ -9,6 +10,32 @@ from scipy import sparse
 
 from .errors import ContractError, ResourceLimit
 from .matching import checked_ids
+
+
+def audit_xenium_import(source_directory, imported_path, *, memory_gib=2):
+    """Independently compare every original RNA value/ID and centroid, not a sampled check."""
+    source = Path(source_directory)
+    report = audit_10x_import(source / "cell_feature_matrix.h5", imported_path, memory_gib=memory_gib)
+    imported = ad.read_h5ad(imported_path)
+    metadata = pd.read_parquet(source / "cells.parquet", columns=["cell_id", "x_centroid", "y_centroid"])
+    ids = [value.decode("utf-8") if isinstance(value, bytes) else str(value) for value in metadata["cell_id"]]
+    if ids != imported.obs_names.tolist():
+        raise ContractError("original Xenium metadata cell order differs from imported identities")
+    coordinates = metadata[["x_centroid", "y_centroid"]].to_numpy()
+    if not np.array_equal(coordinates, imported.obsm["spatial"]):
+        raise ContractError("Xenium imported coordinates differ from original cell centroids")
+    with h5py.File(source / "cell_feature_matrix.h5", "r") as handle:
+        features = handle["matrix/features"]
+        ids = features["id"].asstr()[:]
+        kinds = features["feature_type"].asstr()[:]
+        expected = ids[kinds == "Gene Expression"].tolist()
+    if imported.var_names.tolist() != expected:
+        raise ContractError("Xenium RNA feature order/coverage differs from original gene-expression axis")
+    specs = json.loads((source / "experiment.xenium").read_text(encoding="utf-8"))
+    return dict(report, source_software_version=specs.get("analysis_sw_version"),
+        coordinates_equal_original=True, all_original_rna_features_preserved=True,
+        original_coordinate_unit="micrometer", pixel_size_micrometer_declared=specs.get("pixel_size"),
+        calibration_status="source_declared_not_independently_calibrated")
 
 
 def audit_10x_import(counts_path, imported_path, *, positions_path=None, memory_gib=2):
