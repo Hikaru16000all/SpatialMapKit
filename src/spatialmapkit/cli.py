@@ -12,6 +12,12 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("methods", help="list actual implementation status")
+    region = commands.add_parser("select-region", help="select all cells inside an explicit source-coordinate rectangle")
+    region.add_argument("source", type=Path)
+    region.add_argument("--output", type=Path, required=True)
+    region.add_argument("--bounds", type=float, nargs=4, required=True, metavar=("XMIN", "YMIN", "XMAX", "YMAX"))
+    region.add_argument("--coordinate-system", required=True)
+    region.add_argument("--reason", required=True)
     example = commands.add_parser("example", help="create tiny synthetic paired-modality example")
     example.add_argument("directory", type=Path)
     reconstruction_example = commands.add_parser("example-reconstruction", help="construct tiny Bin2cell mask/grid example")
@@ -93,7 +99,11 @@ def main(argv=None):
     modality.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "serve-mcp":
+        if args.command == "select-region":
+            from .region import select_rectangle
+            result = select_rectangle(args.source, args.output, bounds=args.bounds,
+                                      coordinate_system=args.coordinate_system, reason=args.reason)
+        elif args.command == "serve-mcp":
             from .mcp_server import serve
             serve(args.root)
             return 0
