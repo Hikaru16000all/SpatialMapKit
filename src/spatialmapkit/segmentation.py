@@ -145,7 +145,7 @@ def load_segmentation_config(path):
 
 
 def inspect_segmentation(config):
-    for name, expected in (("bin2cell", "0.3.5"), ("stardist", "0.9.2"), ("tensorflow-cpu", "2.18.0")):
+    for name, expected in (("bin2cell", "0.3.5"), ("stardist", "0.9.2"), ("csbdeep", "0.8.2"), ("tensorflow-cpu", "2.18.0")):
         if version(name) != expected:
             raise ContractError(f"native segmentation requires {name}=={expected}")
     output = Path(config["output"])
@@ -188,6 +188,7 @@ def execute_segmentation(config):
         write_json(output / "segmentation_qc.json", qc)
         report = {"status": "completed", "operation": "native_stardist_segmentation", "model": config["model"],
             "bin2cell_version": "0.3.5", "stardist_version": "0.9.2", "tensorflow_cpu_version": "2.18.0",
+            "csbdeep_version": "0.8.2",
             "elapsed_seconds": time.monotonic() - start, "qc": qc,
             "coordinate_unit": "pixel", "coordinate_system": config["coordinate_system"],
             "claim": "native image segmentation only; mask quality and bin/molecule registration need separate validation"}

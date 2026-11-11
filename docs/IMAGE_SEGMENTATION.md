@@ -1,5 +1,13 @@
 # Native image segmentation (experimental)
 
+## Real-image evidence and failed quality gate
+
+The first direct-download run reached its 600-second wall limit while fetching the 5,294,730-byte fixed model asset; its partial archive and supervisor failure remain in `outputs/visium_hires_stardist_v1`. No inference result was claimed. The offline-bundle retry `outputs/visium_hires_stardist_v2_offline` completed natively with the original thresholds (`prob_thresh=0.692478`, `nms_thresh=0.3`): 588 objects, 3,842,000 pixels, worker wall 75.30 s, sampled peak RSS 1,282,424,832 bytes and one enforced CPU.
+
+**Visual QC failed:** the source/boundary preview shows most detected objects on external fiducial circles while tissue nuclei are largely missed. This is a functional execution test on a downscaled hires image, not a qualified cell-segmentation example. The native output remains unchanged and is not used to recommend segmentation quality. No threshold was tuned after viewing it.
+
+The original uncompressed RGB TIFF is 11,757 × 11,291 pixels, versus the supplied hires scale factor 0.17011142. Its original image coordinates match the measured spot coordinate system; physical pixel calibration is not independently verified. The full-resolution example uses its original pixels and the same pretrained weights/thresholds, under a separately declared 4-CPU, 12-GiB, 1,800-second budget. Actual execution and quality acceptance are recorded separately; this configuration alone does not prove a successful result.
+
 For offline reuse, `fetch-model --model 2D_versatile_he --output NEW_BUNDLE_DIRECTORY` downloads the fixed release ZIP and source record without importing TensorFlow. A segmentation config may set `prepared_model_bundle` to that directory; the requested model/release/URL and recorded byte size must agree. The asset is then staged into the supervised run before extraction. This permits downloading on a connected workstation and transferring the small immutable bundle to a server, without repeating slow server downloads or changing the inference budget. Source declarations and structural checks are not cryptographic content authentication; no file hashes are calculated.
 
 `inspect-segmentation CONFIG` checks dependencies, explicit image coordinates, channel count, tiling and RAM/disk budget. `segment-image CONFIG` invokes the unchanged `bin2cell.stardist` image normalization, tiling and inference routine under the common supervised worker. This stage produces a sparse `labels.npz`, native asset manifest, configuration, QC and resources, not an expression matrix or an accuracy score.
