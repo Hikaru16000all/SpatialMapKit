@@ -74,6 +74,8 @@ def test_bounded_cli_real_subprocess_and_separate_evaluator(tmp_path):
     assert completed.returncode == 0, completed.stderr
     usage = json.loads((tmp_path / "run/resource_usage.json").read_text())
     assert usage["worker_exit_code"] == 0 and usage["sampled_peak_tree_rss_bytes"] > 0
+    if usage["cpu_affinity_status"] == "enforced":
+        assert len(usage["cpu_affinity"]) == 1
     truth = tmp_path / "truth.json"
     truth.write_text(json.dumps({"s1": "r2", "s2": "r1"}))
     evaluated = subprocess.run([sys.executable, "-m", "spatialmapkit", "evaluate",

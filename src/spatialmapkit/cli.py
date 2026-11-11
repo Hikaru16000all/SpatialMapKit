@@ -14,6 +14,8 @@ def main(argv=None):
     commands.add_parser("methods", help="list actual implementation status")
     example = commands.add_parser("example", help="create tiny synthetic paired-modality example")
     example.add_argument("directory", type=Path)
+    reconstruction_example = commands.add_parser("example-reconstruction", help="construct tiny Bin2cell mask/grid example")
+    reconstruction_example.add_argument("directory", type=Path)
     mcp = commands.add_parser("serve-mcp", help="stdio MCP tools confined to an explicit data root")
     mcp.add_argument("--root", type=Path, required=True)
     scale = commands.add_parser("benchmark-decoder", help="synthetic sparse decoder/IO scale acceptance, not biological accuracy")
@@ -40,6 +42,9 @@ def main(argv=None):
     for name in ("inspect-platform", "import-platform"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
+    for name in ("inspect-reconstruction", "reconstruct"):
+        command = commands.add_parser(name)
+        command.add_argument("config", type=Path)
     stage = commands.add_parser("stage-visium", help="safely stage spatial archive without copying original counts")
     stage.add_argument("--counts", type=Path, required=True)
     stage.add_argument("--spatial-archive", type=Path, required=True)
@@ -64,6 +69,15 @@ def main(argv=None):
             from .mcp_server import serve
             serve(args.root)
             return 0
+        elif args.command in {"inspect-reconstruction", "reconstruct"}:
+            from .reconstruction import load_reconstruction_config, inspect_reconstruction
+            config = load_reconstruction_config(args.config)
+            inspection = inspect_reconstruction(config)
+            if args.command == "inspect-reconstruction":
+                result = inspection
+            else:
+                from .runner import run_bounded
+                result = run_bounded(args.config, config, worker_module="spatialmapkit.reconstruction_worker", inspection=inspection)
         elif args.command == "audit-10x-import":
             from .source_audit import audit_10x_import
             from .workflow import write_json
@@ -103,6 +117,9 @@ def main(argv=None):
         elif args.command == "methods":
             from .registry import method_catalog
             result = method_catalog()
+        elif args.command == "example-reconstruction":
+            from .examples import create_reconstruction_example
+            result = create_reconstruction_example(args.directory)
         elif args.command == "example":
             from .examples import create_example
             result = create_example(args.directory)

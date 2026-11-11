@@ -44,3 +44,37 @@ def create_example(directory):
         "biological_data": False, "purpose": "installation and identity-safe workflow demonstration",
         "not_evidence_of_biological_accuracy": True})
     return {"example": str(root), "config": str(root / "mapping.json"), "status": "created"}
+
+
+def create_reconstruction_example(directory):
+    """Constructed 2 µm grid and known mask for executable native aggregation QA."""
+    from scipy import sparse
+    root = Path(directory).resolve()
+    if root.exists():
+        raise ContractError("reconstruction example destination already exists")
+    root.mkdir(parents=True)
+    rows, columns = np.indices((4, 6))
+    labels = (rows // 2) * 3 + columns // 2 + 1
+    labels[0, 0] = 0
+    labels[3, 5] = 0
+    rng = np.random.default_rng(71)
+    bins = ad.AnnData(sparse.csr_matrix(rng.poisson(3, size=(24, 12)).astype(np.int32)),
+        obs=pd.DataFrame({"array_row": rows.ravel(), "array_col": columns.ravel(), "known_label": labels.ravel()},
+                         index=[f"bin:{i}" for i in range(24)]),
+        var=pd.DataFrame(index=[f"gene:{i}" for i in range(12)]))
+    bins.obsm["spatial"] = np.column_stack((columns.ravel(), rows.ravel())).astype(float) * 4
+    bins.write_h5ad(root / "bins.h5ad")
+    mask = sparse.lil_matrix((16, 24), dtype=np.int32)
+    for i in range(4):
+        for j in range(6):
+            mask[i * 4, j * 4] = labels[i, j]
+    sparse.save_npz(root / "labels.npz", mask.tocsr())
+    config = {"schema_version": 1, "source_platform": "visium_hd", "source": "bins.h5ad", "output": "reconstructed",
+        "dataset_id": "synthetic_bin_grid_v1", "bin_size_um": 2, "pixel_size_um": 0.5,
+        "labels_npz": "labels.npz", "labels_source": "constructed sparse-mask example, not biological segmentation",
+        "destripe": False, "expand_distance_bins": 0,
+        "budget": {"memory_gib": 4, "disk_gib": 0.01, "threads": 1, "timeout_seconds": 120}}
+    write_json(root / "reconstruct.json", config)
+    write_json(root / "dataset.json", {"dataset_id": "synthetic_bin_grid_v1", "biological_data": False,
+        "purpose": "native mask insertion, coordinate orientation, aggregation and background accounting"})
+    return {"status": "created", "config": str(root / "reconstruct.json"), "example": str(root)}

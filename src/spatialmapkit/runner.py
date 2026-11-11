@@ -48,8 +48,18 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
         process = subprocess.Popen([sys.executable, "-m", worker_module, str(snapshot_path)],
                                    env=env, stdout=log, stderr=subprocess.STDOUT)
     reason = None
+    affinity = None
+    affinity_status = "unsupported"
     try:
         root = psutil.Process(process.pid)
+        if hasattr(root, "cpu_affinity"):
+            try:
+                available_cpus = root.cpu_affinity()
+                root.cpu_affinity(available_cpus[:budget.threads])
+                affinity = root.cpu_affinity()
+                affinity_status = "enforced"
+            except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+                affinity_status = "unavailable_or_worker_exited"
         while process.poll() is None:
             rss = 0
             try:
@@ -88,7 +98,8 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
         reason = "free disk fell below declared reserve"
     monitor = {"worker_exit_code": process.returncode, "sampled_peak_tree_rss_bytes": peak,
                "sample_interval_seconds": 0.2, "wall_seconds": time.monotonic() - started,
-               "termination_reason": reason, "worker_log": str(log_path), "output_bytes": output_bytes}
+               "termination_reason": reason, "worker_log": str(log_path), "output_bytes": output_bytes,
+               "cpu_affinity": affinity, "cpu_affinity_status": affinity_status}
     if output.is_dir():
         write_json(output / "resource_usage.json", monitor)
     write_json(output.with_name(output.name + ".supervisor.json"), monitor)
