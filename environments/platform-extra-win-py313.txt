@@ -1,0 +1,7 @@
+# Additional target-directory packages tested with the existing Windows core.
+# PYTHONPATH includes runtime/platform-packages before src.
+spatialdata-io==0.7.1
+spatialdata==0.8.0
+bin2cell==0.3.5
+readfcs==2.0.1
+opencv-python-headless==4.13.0.92

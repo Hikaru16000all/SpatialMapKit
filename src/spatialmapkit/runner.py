@@ -29,8 +29,11 @@ def stop_tree(process):
     process.wait()
 
 
-def run_bounded(config_path, config):
-    inspect_run(config)
+def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", inspection=None):
+    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker"}:
+        raise ValueError("unregistered bounded operation worker")
+    if inspection is None:
+        inspect_run(config)
     budget = Budget(**config.get("budget", {}))
     env = os.environ.copy()
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
@@ -42,7 +45,7 @@ def run_bounded(config_path, config):
     write_json(snapshot_path, config)
     log_path = Path(config["output"]).with_name(Path(config["output"]).name + ".worker.log")
     with log_path.open("x", encoding="utf-8") as log:
-        process = subprocess.Popen([sys.executable, "-m", "spatialmapkit.worker", str(snapshot_path)],
+        process = subprocess.Popen([sys.executable, "-m", worker_module, str(snapshot_path)],
                                    env=env, stdout=log, stderr=subprocess.STDOUT)
     reason = None
     try:

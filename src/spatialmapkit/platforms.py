@@ -1,0 +1,177 @@
+"""Versioned platform ingestion with explicit spatial/feature semantics."""
+from importlib.metadata import version
+import json
+from pathlib import Path
+import time
+
+import anndata as ad
+import numpy as np
+from scipy import sparse
+
+from .errors import ContractError
+from .matching import checked_ids
+from .resources import Budget, preflight
+from .workflow import code_identity, write_json
+
+READER_VERSION = "0.7.1"
+READER_OPTIONS = {
+    "visium": {"counts_file", "tissue_positions_file", "scalefactors_file", "fullres_image_file"},
+    "visium_hd": {"bin_size", "load_segmentations_only", "load_nucleus_segmentations", "load_all_images", "fullres_image_file", "filtered_counts_file", "gex_only"},
+    "xenium": {"cells_boundaries", "nucleus_boundaries", "cells_as_circles", "cells_labels", "nucleus_labels", "transcripts", "morphology_mip", "morphology_focus", "aligned_images", "cells_table", "gex_only"},
+    "cosmx": {"transcripts"},
+    "merscope": {"z_layers", "region_name", "slide_name", "transcripts", "cells_boundaries", "cells_table", "mosaic_images"},
+    "stereoseq": {"read_square_bin", "optional_tif"},
+    "generic_h5ad": set(), "spatialdata": set(),
+}
+
+
+def load_import_config(path):
+    path = Path(path).resolve()
+    config = json.loads(path.read_text(encoding="utf-8"))
+    required = {"schema_version", "platform", "source", "output", "dataset_id", "export_version",
+                "spatial_unit", "coordinate_unit", "coordinate_system", "estimated_memory_gib"}
+    allowed = required | {"reader_options", "coordinate_key", "table_key", "feature_id_column", "save_spatialdata", "budget"}
+    if not isinstance(config, dict) or not required <= set(config) or set(config) - allowed:
+        raise ContractError("platform import config has missing or unknown fields")
+    if config["schema_version"] != 1 or config["platform"] not in READER_OPTIONS:
+        raise ContractError("unsupported platform/schema")
+    for key in ("dataset_id", "export_version", "coordinate_system"):
+        if not isinstance(config[key], str) or not config[key].strip():
+            raise ContractError(f"explicit {key} required")
+    if config["spatial_unit"] not in {"cell", "spot", "bin"}:
+        raise ContractError("spatial_unit must explicitly be cell, spot or bin")
+    if config["coordinate_unit"] not in {"micrometer", "pixel", "source_unit"}:
+        raise ContractError("coordinate_unit must be micrometer, pixel or source_unit")
+    expected = {"visium": "spot", "xenium": "cell", "cosmx": "cell", "merscope": "cell", "stereoseq": "cell"}
+    if config["platform"] in expected and config["spatial_unit"] != expected[config["platform"]]:
+        raise ContractError("spatial unit does not match this native reader's table semantics")
+    options = config.get("reader_options", {})
+    if not isinstance(options, dict) or set(options) - READER_OPTIONS[config["platform"]]:
+        raise ContractError("unsupported reader options")
+    if config["platform"] == "visium_hd":
+        expected_hd = "cell" if options.get("load_segmentations_only", False) else "bin"
+        if config["spatial_unit"] != expected_hd:
+            raise ContractError("HD spatial_unit must match segmented-cell versus binned reader mode")
+        options.setdefault("load_segmentations_only", False)
+    for key in ("source", "output"):
+        if not isinstance(config[key], str) or not config[key]:
+            raise ContractError("source/output paths required")
+        config[key] = str((path.parent / config[key]).resolve())
+    # Path-valued reader overrides resolve relative to the source directory.
+    for key in {"fullres_image_file", "tissue_positions_file", "scalefactors_file"} & set(options):
+        options[key] = str((Path(config["source"]) / options[key]).resolve())
+    if "counts_file" in options and Path(options["counts_file"]).is_absolute():
+        # Upstream Visium interpolates this argument into a regex; Windows '\\'
+        # would be interpreted as escapes/backreferences. Forward slashes refer
+        # to the same file without altering upstream expression or geometry.
+        options["counts_file"] = Path(options["counts_file"]).as_posix()
+    config["reader_options"] = options
+    estimate = config["estimated_memory_gib"]
+    if not isinstance(estimate, (int, float)) or isinstance(estimate, bool) or not np.isfinite(estimate) or estimate <= 0:
+        raise ContractError("estimated_memory_gib must be finite and positive")
+    if not isinstance(config.get("save_spatialdata", True), bool):
+        raise ContractError("save_spatialdata must be boolean")
+    Budget(**config.get("budget", {}))
+    return config
+
+
+def inspect_import(config):
+    source = Path(config["source"])
+    output = Path(config["output"])
+    if not source.exists() or output.exists() or not output.parent.is_dir():
+        raise ContractError("source must exist and output must be new with an existing parent")
+    if config["platform"] not in {"generic_h5ad", "spatialdata"} and version("spatialdata-io") != READER_VERSION:
+        raise ContractError(f"native platform readers require spatialdata-io=={READER_VERSION}")
+    report = preflight(int(config["estimated_memory_gib"] * 1024**3), Budget(**config.get("budget", {})), output.parent)
+    return dict(report, platform=config["platform"], export_version=config["export_version"],
+                coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False)
+
+
+def canonical_table(table, config):
+    if not isinstance(table, ad.AnnData):
+        raise ContractError("selected table must be an AnnData matrix")
+    result = table.copy()
+    checked_ids(result.obs_names.tolist(), "platform observations")
+    if result.X is None:
+        raise ContractError("platform table lacks an expression matrix")
+    payload = result.X.data if sparse.issparse(result.X) else np.asarray(result.X)
+    if not np.isfinite(payload).all() or (payload < 0).any():
+        raise ContractError("platform measurements must be finite/nonnegative; no clipping applied")
+    feature_column = config.get("feature_id_column")
+    if feature_column is None and "gene_ids" in result.var:
+        feature_column = "gene_ids"
+    original_names = result.var_names.tolist()
+    if feature_column is not None:
+        if feature_column not in result.var or result.var[feature_column].isna().any():
+            raise ContractError("selected stable feature ID column is missing/undefined")
+        features = result.var[feature_column].tolist()
+        checked_ids(features, "stable feature IDs")
+        result.var["reader_feature_name"] = original_names
+        result.var_names = features
+    checked_ids(result.var_names.tolist(), "platform features")
+    key = config.get("coordinate_key", "global" if config["platform"] == "cosmx" else "spatial")
+    if key not in result.obsm:
+        raise ContractError(f"explicit coordinate representation {key!r} missing")
+    coordinates = np.asarray(result.obsm[key], dtype=float)
+    if coordinates.shape not in {(result.n_obs, 2), (result.n_obs, 3)} or not np.isfinite(coordinates).all():
+        raise ContractError("coordinates must be finite aligned x,y[,z] vectors")
+    result.obsm["spatial"] = coordinates.copy()
+    result.uns["spatialmapkit_input"] = {
+        "dataset_id": config["dataset_id"], "platform": config["platform"], "export_version": config["export_version"],
+        "spatial_unit": config["spatial_unit"], "coordinate_unit": config["coordinate_unit"],
+        "coordinate_system": config["coordinate_system"], "source_coordinate_key": key,
+        "coordinate_calibration_status": "declared_not_independently_verified",
+        "feature_id_source": feature_column or "reader_index", "source": config["source"],
+        "segmentation_provenance": "source_provided" if config["spatial_unit"] == "cell" else "not_cell_segmented",
+        "reader_version": READER_VERSION if config["platform"] in READER_OPTIONS and config["platform"] not in {"generic_h5ad", "spatialdata"} else "not_used",
+    }
+    return result
+
+
+def execute_import(config):
+    inspection = inspect_import(config)
+    output = Path(config["output"])
+    output.mkdir()
+    write_json(output / "run_config.json", dict(config, code_version=code_identity()))
+    write_json(output / "preflight.json", inspection)
+    started = time.monotonic()
+    try:
+        sdata = None
+        if config["platform"] == "generic_h5ad":
+            table = ad.read_h5ad(config["source"])
+        else:
+            if config["platform"] == "spatialdata":
+                from spatialdata import read_zarr
+                sdata = read_zarr(config["source"])
+            else:
+                import spatialdata_io as io
+                options = dict(config["reader_options"])
+                if config["platform"] in {"visium", "visium_hd", "cosmx", "stereoseq"}:
+                    options["dataset_id"] = config["dataset_id"]
+                sdata = getattr(io, config["platform"])(config["source"], **options)
+            name = config.get("table_key")
+            if name is None:
+                if len(sdata.tables) != 1:
+                    raise ContractError(f"multiple/no native tables; choose table_key from {list(sdata.tables)}")
+                name = next(iter(sdata.tables))
+            if name not in sdata.tables:
+                raise ContractError("requested table_key missing")
+            table = sdata.tables[name]
+        canonical = canonical_table(table, config)
+        canonical.write_h5ad(output / "spatial.h5ad")
+        elements = {}
+        if sdata is not None:
+            elements = {name: list(getattr(sdata, name)) for name in ("images", "labels", "shapes", "points", "tables")}
+            if config.get("save_spatialdata", True):
+                sdata.write(output / "spatialdata.zarr")
+        report = {"status": "completed", "operation": "platform_import", "platform": config["platform"],
+            "export_version": config["export_version"], "spatial_unit": config["spatial_unit"],
+            "observations": canonical.n_obs, "features": canonical.n_vars, "spatialdata_elements": elements,
+            "spatialdata_saved": sdata is not None and config.get("save_spatialdata", True),
+            "elapsed_seconds": time.monotonic() - started, "coordinate_calibration_verified": False,
+            "claim": "validated matrix/ID/coordinate structure; platform/export metadata remains declared provenance"}
+        write_json(output / "result.json", report)
+        return report
+    except Exception as exc:
+        write_json(output / "failure.json", {"status": "failed", "error_type": type(exc).__name__, "message": str(exc)})
+        raise

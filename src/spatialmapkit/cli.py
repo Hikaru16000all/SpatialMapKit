@@ -37,6 +37,20 @@ def main(argv=None):
     for name in ("job-status", "job-cancel"):
         command = commands.add_parser(name)
         command.add_argument("job_directory", type=Path)
+    for name in ("inspect-platform", "import-platform"):
+        command = commands.add_parser(name)
+        command.add_argument("config", type=Path)
+    stage = commands.add_parser("stage-visium", help="safely stage spatial archive without copying original counts")
+    stage.add_argument("--counts", type=Path, required=True)
+    stage.add_argument("--spatial-archive", type=Path, required=True)
+    stage.add_argument("--output", type=Path, required=True)
+    stage.add_argument("--dataset-id", required=True)
+    stage.add_argument("--export-version", required=True)
+    audit = commands.add_parser("audit-10x-import", help="compare canonical values and IDs against original 10x HDF5")
+    audit.add_argument("--counts", type=Path, required=True)
+    audit.add_argument("--imported", type=Path, required=True)
+    audit.add_argument("--positions", type=Path)
+    audit.add_argument("--output", type=Path, required=True)
     for name in ("inspect", "run"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
@@ -50,6 +64,24 @@ def main(argv=None):
             from .mcp_server import serve
             serve(args.root)
             return 0
+        elif args.command == "audit-10x-import":
+            from .source_audit import audit_10x_import
+            from .workflow import write_json
+            result = audit_10x_import(args.counts, args.imported, positions_path=args.positions)
+            write_json(args.output, result)
+        elif args.command == "stage-visium":
+            from .datasets import stage_visium_assets
+            result = stage_visium_assets(args.counts, args.spatial_archive, args.output,
+                                         dataset_id=args.dataset_id, export_version=args.export_version)
+        elif args.command in {"inspect-platform", "import-platform"}:
+            from .platforms import load_import_config, inspect_import
+            config = load_import_config(args.config)
+            inspection = inspect_import(config)
+            if args.command == "inspect-platform":
+                result = inspection
+            else:
+                from .runner import run_bounded
+                result = run_bounded(args.config, config, worker_module="spatialmapkit.platform_worker", inspection=inspection)
         elif args.command in {"submit", "job-status", "job-cancel"}:
             from .jobs import submit_job, job_status, cancel_job
             if args.command == "submit":
