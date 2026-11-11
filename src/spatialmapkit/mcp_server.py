@@ -73,6 +73,9 @@ class MappingTools:
         config = load_config(path)
         for value in (config["spatial"], config["reference"], config["output"], *config["paired_modalities"].values()):
             self.confined(value)
+        if "score_graph" in config:
+            for value in ("manifest.json", "edges.npz"):
+                self.confined(str(Path(config["score_graph"]) / value))
         if name == "inspect_mapping":
             return inspect_run(config)
         if arguments["execute"] is not True:

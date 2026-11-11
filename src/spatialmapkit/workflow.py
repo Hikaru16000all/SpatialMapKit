@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
+import zipfile
 
 import numpy as np
 
@@ -29,7 +30,7 @@ def load_config(path):
     if not isinstance(config, dict):
         raise ContractError("configuration must be an object")
     allowed = {"schema_version", "task", "method", "spatial", "reference", "output",
-               "budget", "capacities", "capacity_source", "paired_modalities", "method_parameters"}
+               "budget", "capacities", "capacity_source", "paired_modalities", "method_parameters", "score_graph"}
     if set(config) - allowed:
         raise ContractError(f"unknown/method-forbidden configuration fields: {sorted(set(config) - allowed)}")
     if config.get("schema_version") != 1:
@@ -39,6 +40,8 @@ def load_config(path):
     from .registry import METHODS
     if config.get("method") not in METHODS:
         raise ContractError("method not available; use methods to inspect validated routes")
+    if config["task"] not in METHODS[config["method"]]["tasks"]:
+        raise ContractError("method does not support this task")
     parameters = config.get("method_parameters", {})
     if not isinstance(parameters, dict):
         raise ContractError("method_parameters must be an object")
@@ -51,6 +54,12 @@ def load_config(path):
         if not isinstance(config.get(key), str) or not config[key]:
             raise ContractError(f"{key} path required")
         config[key] = str((config_path.parent / config[key]).resolve())
+    if config["method"] == "native_score_graph":
+        if not isinstance(config.get("score_graph"), str) or not config["score_graph"]:
+            raise ContractError("native score graph directory required")
+        config["score_graph"] = str((config_path.parent / config["score_graph"]).resolve())
+    elif "score_graph" in config:
+        raise ContractError("score_graph only applies to native_score_graph method")
     if config.get("capacity_source") == "benchmark_truth":
         raise ContractError("benchmark truth capacities are forbidden in production run inputs")
     if config["task"] == "cell_unique" and ("capacities" in config or "capacity_source" in config):
@@ -81,7 +90,13 @@ def inspect_run(config):
         slots = sum(int(x) for x in capacities)
     if (slots if slots is not None else ns) > nr:
         raise ContractError("not enough distinct reference cells for complete mapping")
-    estimated = estimate_dense(ns, nr, max(gs, gr), slots=slots)
+    if config["method"] == "native_score_graph":
+        graph = Path(config["score_graph"])
+        with zipfile.ZipFile(graph / "edges.npz") as archive:
+            edge_bytes = sum(item.file_size for item in archive.infolist())
+        estimated = edge_bytes * 24 + (ns + nr) * max(gs, gr) * 32 + 256 * 1024**2
+    else:
+        estimated = estimate_dense(ns, nr, max(gs, gr), slots=slots)
     if config["method"] == "tangram":
         estimated += ns * nr * 48 + 1024**3
     # Include worst-case dense selected modality data in the memory estimate.
@@ -119,26 +134,43 @@ def execute(config):
     try:
         spatial = read_matrix(config["spatial"])
         reference = read_matrix(config["reference"])
-        left, right, genes = common_expression(spatial, reference)
+        if config["method"] == "native_score_graph":
+            genes = []
+        else:
+            left, right, genes = common_expression(spatial, reference)
         provenance = {"method": config["method"], "method_status": "reference_comparator",
                       "score_semantics": "similarity", "shared_features": genes,
                       "truth_read": False, "reference_pool_subsampled": False}
-        if config["method"] == "tangram":
+        if config["method"] == "native_score_graph":
+            from .score_io import read_score_graph
+            from .sparse_matching import assign_sparse_cells
+            row_edges, column_edges, edge_scores, graph_manifest = read_score_graph(
+                config["score_graph"], spatial.obs_names.tolist(), reference.obs_names.tolist())
+            provenance.update(native_score_manifest=graph_manifest, method_status="developer_interchange",
+                              score_semantics=graph_manifest["score_semantics"])
+            result = assign_sparse_cells(row_edges, column_edges, edge_scores,
+                spatial.obs_names.tolist(), reference.obs_names.tolist(), provenance=provenance)
+            np.savez_compressed(output / "native_scores.npz", row_indices=row_edges,
+                column_indices=column_edges, scores=edge_scores,
+                spatial_ids=np.asarray(spatial.obs_names, dtype=str),
+                reference_ids=np.asarray(reference.obs_names, dtype=str))
+        elif config["method"] == "tangram":
             from .tangram_adapter import native_scores
             scores, support, native_provenance = native_scores(spatial, reference, genes, config.get("method_parameters", {}))
             provenance.update(native_provenance)
         else:
             scores, support = correlation_scores(left, right, metric=config["method"])
-        args = (scores, support, spatial.obs_names.tolist(), reference.obs_names.tolist())
-        if config["task"] == "cell_unique":
-            result = assign_cells(*args, provenance=provenance)
-        else:
-            result = assign_spots(*args, config["capacities"], capacity_source=config["capacity_source"],
-                                  provenance=provenance)
-        # Native comparator scores and explicit support remain available for audit.
-        np.savez_compressed(output / "native_scores.npz", scores=scores, support=support,
-                            spatial_ids=np.asarray(spatial.obs_names, dtype=str),
-                            reference_ids=np.asarray(reference.obs_names, dtype=str))
+        if config["method"] != "native_score_graph":
+            args = (scores, support, spatial.obs_names.tolist(), reference.obs_names.tolist())
+            if config["task"] == "cell_unique":
+                result = assign_cells(*args, provenance=provenance)
+            else:
+                result = assign_spots(*args, config["capacities"], capacity_source=config["capacity_source"],
+                                      provenance=provenance)
+            # Native scores and explicit support remain available for audit.
+            np.savez_compressed(output / "native_scores.npz", scores=scores, support=support,
+                                spatial_ids=np.asarray(spatial.obs_names, dtype=str),
+                                reference_ids=np.asarray(reference.obs_names, dtype=str))
         write_json(output / "mapping.json", result.as_dict())
         reconstruction = transfer_paired(result, reference, modality_name="rna")
         if "spatial" in spatial.obsm:

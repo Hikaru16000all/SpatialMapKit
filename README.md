@@ -51,13 +51,17 @@ python -m spatialmapkit evaluate outputs/run_001/mapping.json --identity-truth t
 
 `truth.json` maps spatial IDs to reference IDs. Partial truth reports its denominator; this file never enters mapping configuration.
 
-## Resource limitations
-
 ## AI interface
 
 `python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute explicitly authorized configs and read run status. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Long training calls require an appropriate client timeout; asynchronous/durable submission is still pending.
 
 The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been installed into or changed the user's global skills directory.
+
+## Developer score interchange
+
+`spatialmapkit.score_io.write_score_graph` exports explicit sparse candidate edges, complete frozen spatial/reference axes, native score semantics, source version and adaptation disclosure. The `native_score_graph` workflow validates these axes, uses exact sparse full bipartite matching and transfers the selected original reference data. No top-k reduction is performed by the decoder. Producers must disclose any candidate restriction used by their own method. Probability/transport zero entries are not support. Duplicated edges, infeasible support and floating-point encodings that lose distinctions fail explicitly.
+
+`python -m spatialmapkit benchmark-decoder OUTPUT_DIRECTORY` performs the constructed 10k spatial × 100k reference graph/IO acceptance case (32 edges per row). This measures sparse decoder and data transfer behavior, **not native-method scalability or biological accuracy**.
 
 ## Resource limitations
 

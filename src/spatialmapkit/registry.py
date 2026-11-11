@@ -2,6 +2,7 @@
 from importlib.metadata import PackageNotFoundError, version
 
 METHODS = {
+    "native_score_graph": {"status": "developer_interchange", "source": "project", "version": "1", "tasks": ["cell_unique"]},
     "pearson": {"status": "reference_comparator", "source": "project", "version": "1", "tasks": ["cell_unique", "spot_capacity"]},
     "cosine": {"status": "reference_comparator", "source": "project", "version": "1", "tasks": ["cell_unique", "spot_capacity"]},
     "tangram": {"status": "experimental_adapter", "source": "tangram-sc", "version": "1.0.4",

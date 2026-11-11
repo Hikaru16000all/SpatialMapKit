@@ -16,6 +16,12 @@ def main(argv=None):
     example.add_argument("directory", type=Path)
     mcp = commands.add_parser("serve-mcp", help="stdio MCP tools confined to an explicit data root")
     mcp.add_argument("--root", type=Path, required=True)
+    scale = commands.add_parser("benchmark-decoder", help="synthetic sparse decoder/IO scale acceptance, not biological accuracy")
+    scale.add_argument("directory", type=Path)
+    scale.add_argument("--spatial", type=int, default=10000)
+    scale.add_argument("--reference", type=int, default=100000)
+    scale.add_argument("--candidates", type=int, default=32)
+    scale.add_argument("--features", type=int, default=50)
     for name in ("inspect", "run"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
@@ -29,6 +35,10 @@ def main(argv=None):
             from .mcp_server import serve
             serve(args.root)
             return 0
+        elif args.command == "benchmark-decoder":
+            from .scale_acceptance import run_scale_case
+            result = run_scale_case(args.directory, n_spatial=args.spatial, n_reference=args.reference,
+                                    candidates=args.candidates, features=args.features)
         elif args.command == "methods":
             from .registry import method_catalog
             result = method_catalog()
