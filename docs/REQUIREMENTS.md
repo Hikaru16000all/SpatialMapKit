@@ -37,7 +37,7 @@ Local code: `D:\SpatialMapKit`; remote project: `/data/linzishu/spatialmapkit`. 
 | Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | local Windows and gs150 Linux verified; clean WSL2 installation pending |
 | Scientific method routes/version isolation | Actual native runs, recorded versions, adaptations and licenses | pending |
 | Six platform families | Representative real export read and axis/coordinate validation per version | native entrypoints exist; real Visium 1.1.0 audited; remaining five families pending |
-| Reconstruction/resegmentation | Actual image/molecule processing, retained membership and QC | native constructed Bin2cell verified; hires image execution passed but visual QC failed; fullres job running; real HD/molecule registration pending |
+| Reconstruction/resegmentation | Actual image/molecule processing, retained membership and QC | constructed Bin2cell verified; fullres native image execution verified with partial visual QC; real HD/molecule registration and independent quality evidence pending |
 | Benchmark evaluation and plugin SDK | Isolated evaluation, fixed splits, failure/undefined reporting; third-party plugin example | pending |
 | MCP and Skill | Protocol invocation and bounded execution checks; usable documented Skill | typed operations/Skill/jobs implemented and tested; broad client integration pending |
 | Resource controls/durable execution | Timeout/RAM/disk enforcement and disconnect-independent job evidence | sampled limits, CPU affinity and terminal jobs verified; abrupt network-loss/long-training scenarios pending |
