@@ -7,6 +7,7 @@ from . import __version__
 from .errors import ContractError
 from .registry import method_catalog
 from .workflow import inspect_run, load_config
+from .operations import OPERATIONS, operation_api, declared_paths
 
 PROTOCOL = "2025-06-18"
 
@@ -31,6 +32,15 @@ def tools():
         {"name": "get_job_status", "description": "Query detached job outcome and verify any live process by PID, creation time and command.",
          "inputSchema": {"type": "object", "properties": {"job_directory": {"type": "string"}},
              "required": ["job_directory"], "additionalProperties": False}},
+        {"name": "inspect_operation", "description": "Inspect a registered mapping/platform/reconstruction/segmentation configuration without running it.",
+         "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
+             "operation": {"type": "string", "enum": list(OPERATIONS)}},
+             "required": ["config_path", "operation"], "additionalProperties": False}},
+        {"name": "submit_operation", "description": "Submit an explicitly authorized registered operation under declared budgets; no arbitrary shell or evaluator access.",
+         "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
+             "operation": {"type": "string", "enum": list(OPERATIONS)}, "job_directory": {"type": "string"},
+             "execute": {"type": "boolean", "const": True}},
+             "required": ["config_path", "operation", "job_directory", "execute"], "additionalProperties": False}},
     ]
 
 
@@ -88,19 +98,18 @@ class MappingTools:
                 report["state"] = "worker_completed_supervisor_unverified"
             return report
         path = self.confined(arguments["config_path"])
-        config = load_config(path)
-        for value in (config["spatial"], config["reference"], config["output"], *config["paired_modalities"].values()):
+        kind = arguments["operation"] if name in {"inspect_operation", "submit_operation"} else "mapping"
+        loader, inspector, worker_module = operation_api(kind)
+        config = loader(path)
+        for value in declared_paths(kind, config):
             self.confined(value)
-        if "score_graph" in config:
-            for value in ("manifest.json", "edges.npz"):
-                self.confined(str(Path(config["score_graph"]) / value))
-        if name == "inspect_mapping":
-            return inspect_run(config)
+        if name in {"inspect_mapping", "inspect_operation"}:
+            return inspector(config)
         if arguments["execute"] is not True:
             raise ContractError("run_mapping requires explicit execute=true")
-        if name == "submit_mapping":
+        if name in {"submit_mapping", "submit_operation"}:
             from .jobs import submit_job
-            return submit_job(path, self.confined(arguments["job_directory"]), config=config)
+            return submit_job(path, self.confined(arguments["job_directory"]), config=config, operation=kind)
         from .runner import run_bounded
         return run_bounded(path, config)
 

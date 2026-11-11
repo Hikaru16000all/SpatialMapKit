@@ -59,6 +59,24 @@ The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been inst
 
 ## Developer score interchange
 
+## Platform, reconstruction and image stages
+
+```text
+spatialmapkit inspect-platform IMPORT_CONFIG
+spatialmapkit import-platform IMPORT_CONFIG
+spatialmapkit inspect-reconstruction RECONSTRUCTION_CONFIG
+spatialmapkit reconstruct RECONSTRUCTION_CONFIG
+spatialmapkit inspect-segmentation SEGMENTATION_CONFIG
+spatialmapkit segment-image SEGMENTATION_CONFIG
+spatialmapkit submit CONFIG --operation platform_import --job-directory NEW_JOB_DIRECTORY
+```
+
+Operation kinds are `mapping`, `platform_import`, `reconstruction` and `segmentation`. MCP adds `inspect_operation` and `submit_operation` with the same fixed registry and declared-path confinement. Choose the appropriate pinned runtime before serving MCP or submitting a task. Use `scripts/run_runtime.sh RUNTIME_NAME ...` on gs150 so cache/model/config writes remain under the authorized project root.
+
+Read `docs/PLATFORM_INGESTION.md`, `docs/BIN2CELL_ADAPTATION.md` and `docs/IMAGE_SEGMENTATION.md` for exact formats, adaptation boundaries and actual evidence. Native entrypoints cover the six requested platform families; only explicitly recorded real-export cases are qualified. Bin2cell membership/aggregation and native image segmentation are separate stages; do not confuse a working mask-input test with a validated complete HD workflow.
+
+## Developer score interchange
+
 `spatialmapkit.score_io.write_score_graph` exports explicit sparse candidate edges, complete frozen spatial/reference axes, native score semantics, source version and adaptation disclosure. The `native_score_graph` workflow validates these axes, uses exact sparse full bipartite matching and transfers the selected original reference data. No top-k reduction is performed by the decoder. Producers must disclose any candidate restriction used by their own method. Probability/transport zero entries are not support. Duplicated edges, infeasible support and floating-point encodings that lose distinctions fail explicitly.
 
 `python -m spatialmapkit benchmark-decoder OUTPUT_DIRECTORY` performs the constructed 10k spatial × 100k reference graph/IO acceptance case (32 edges per row). This measures sparse decoder and data transfer behavior, **not native-method scalability or biological accuracy**.

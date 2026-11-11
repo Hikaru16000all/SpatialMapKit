@@ -1,6 +1,6 @@
 ---
 name: spatialmapkit
-description: Run or inspect SpatialMapKit unique spatial-cell mapping, paired RNA/ATAC/protein transfer and independent mapping evaluation through its CLI or MCP tools. Use for this toolkit; not for general spatial analysis or modifying benchmark truth.
+description: Use SpatialMapKit for versioned platform import, Bin2cell reconstruction, native image segmentation, unique reference-cell mapping, paired modality transfer and separate benchmark evaluation through CLI or bounded MCP jobs. Not for unrelated spatial analysis or editing benchmark truth.
 ---
 
 # SpatialMapKit
@@ -16,6 +16,10 @@ Read the toolkit README for current configuration fields. Inputs are H5AD measur
 Use `inspect CONFIG` (or MCP `inspect_mapping`) to check shape and estimated RAM/disk. Explain the selected task, method/adaptation, input/output paths and resource budget before execution. When the user has authorized that configuration, run it with the same budget; do not ask again merely because this Skill is used. A budget failure calls for an explicit revised choice, not automatic approximation or unbounded retry.
 
 MCP runs via `spatialmapkit serve-mcp --root DATA_ROOT`. Its tools are `list_methods`, `inspect_mapping`, `run_mapping`, `get_run_status`, `submit_mapping` and `get_job_status`. Execution/submission needs `execute=true`; all input/output/config/job paths must remain under that root. The interface exposes no arbitrary shell execution or truth-reading tool. Prefer detached `submit_mapping` for long native jobs, then query its actual process/outcome. CLI equivalents are `submit CONFIG --job-directory NEW_DIRECTORY`, `job-status DIRECTORY` and `job-cancel DIRECTORY`; cancellation checks PID, creation time and exact worker command before terminating its process tree.
+
+For preprocessing, use `inspect_operation` / `submit_operation` with a fixed `operation` of `platform_import`, `reconstruction` or `segmentation` (or `mapping`). CLI submission accepts `--operation KIND`; the same process/outcome checks apply. Pick an environment containing that operation's pinned dependencies. See the project `docs/PLATFORM_INGESTION.md`, `docs/BIN2CELL_ADAPTATION.md` or `docs/IMAGE_SEGMENTATION.md` when using that stage, rather than guessing native input formats.
+
+Platform imports must declare export version/schema, spatial unit, coordinate system and coordinate unit. CosMx global and FOV-local coordinates differ. HD bins are not already cells. Stable original feature IDs take precedence over renamed display symbols; duplicate stable IDs fail. Bin2cell currently accepts only declared 2 µm HD bins and existing labels/masks, retaining all bin membership/background accounting. A separate image-segmentation stage can produce masks but registration/scaling still needs validation; a hires-image mask is not automatically aligned to full-resolution coordinates. Reconstructed or predicted boundaries are not ground-truth cell boundaries.
 
 Success requires worker completion and a successful supervisor/resource record. Retained native scores, partial files or a missing job handle alone do not prove success. Never overwrite an existing run. Original RNA and transferred ATAC/protein values are selected measurements, not generated predictions; spot-task transferred rows are individual assignments rather than aggregated spot profiles.
 

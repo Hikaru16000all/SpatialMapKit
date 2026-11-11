@@ -12,14 +12,17 @@ from .errors import ContractError
 from .workflow import inspect_run, load_config, write_json
 
 
-def submit_job(config_path, job_directory, *, config=None):
-    config = load_config(config_path) if config is None else config
-    inspect_run(config)
+def submit_job(config_path, job_directory, *, config=None, operation="mapping"):
+    from .operations import operation_api
+    loader, inspector, _ = operation_api(operation)
+    config = loader(config_path) if config is None else config
+    inspector(config)
     root = Path(job_directory).resolve()
     if root.exists():
         raise ContractError("job directory already exists")
     root.mkdir(parents=True)
     write_json(root / "config.json", config)
+    write_json(root / "operation.json", {"operation": operation})
     environment = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
     with (root / "supervisor.log").open("x", encoding="utf-8") as log:
@@ -30,7 +33,7 @@ def submit_job(config_path, job_directory, *, config=None):
     except psutil.NoSuchProcess:
         created = None
     metadata = {"pid": process.pid, "process_create_time": created, "job_directory": str(root),
-                "output_directory": config["output"], "submitted_unix_time": time.time()}
+                "output_directory": config["output"], "submitted_unix_time": time.time(), "operation": operation}
     write_json(root / "job.json", metadata)
     return {"state": "submitted", "job_directory": str(root), "pid": process.pid,
             "claim": "submission is not successful mapping; query job status"}

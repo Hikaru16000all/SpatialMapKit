@@ -1,0 +1,45 @@
+"""Lazy fixed operation registry; no arbitrary module/command execution."""
+from pathlib import Path
+
+from .errors import ContractError
+
+OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation")
+
+
+def operation_api(kind):
+    if kind == "mapping":
+        from .workflow import load_config, inspect_run
+        return load_config, inspect_run, "spatialmapkit.worker"
+    if kind == "platform_import":
+        from .platforms import load_import_config, inspect_import
+        return load_import_config, inspect_import, "spatialmapkit.platform_worker"
+    if kind == "reconstruction":
+        from .reconstruction import load_reconstruction_config, inspect_reconstruction
+        return load_reconstruction_config, inspect_reconstruction, "spatialmapkit.reconstruction_worker"
+    if kind == "segmentation":
+        from .segmentation import load_segmentation_config, inspect_segmentation
+        return load_segmentation_config, inspect_segmentation, "spatialmapkit.segmentation_worker"
+    raise ContractError("unknown registered operation")
+
+
+def declared_paths(kind, config):
+    paths = [config["output"]]
+    if kind == "mapping":
+        paths.extend([config["spatial"], config["reference"], *config["paired_modalities"].values()])
+        if "score_graph" in config:
+            paths.extend(str(Path(config["score_graph"]) / name) for name in ("manifest.json", "edges.npz"))
+    elif kind == "platform_import":
+        paths.append(config["source"])
+        for key in ("counts_file", "fullres_image_file", "tissue_positions_file", "scalefactors_file"):
+            value = config["reader_options"].get(key)
+            if value is not None:
+                paths.append(str((Path(config["source"]) / value).resolve()))
+    elif kind == "reconstruction":
+        paths.append(config["source"])
+        if "labels_npz" in config:
+            paths.append(config["labels_npz"])
+    elif kind == "segmentation":
+        paths.append(config["image"])
+    else:
+        raise ContractError("unknown registered operation")
+    return paths

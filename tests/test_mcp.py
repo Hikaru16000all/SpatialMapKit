@@ -21,7 +21,7 @@ def test_protocol_handshake_and_tools(tmp_path):
     assert len(responses) == 4
     assert responses[0]["result"]["serverInfo"]["name"] == "spatialmapkit"
     assert {tool["name"] for tool in responses[1]["result"]["tools"]} == {
-        "list_methods", "inspect_mapping", "run_mapping", "get_run_status", "submit_mapping", "get_job_status"}
+        "list_methods", "inspect_mapping", "run_mapping", "get_run_status", "submit_mapping", "get_job_status", "inspect_operation", "submit_operation"}
     assert responses[2]["result"]["isError"] is False
     assert responses[3]["result"]["isError"] is True
     assert "escapes" in responses[3]["result"]["content"][0]["text"]

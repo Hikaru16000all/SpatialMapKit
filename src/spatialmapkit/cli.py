@@ -36,6 +36,7 @@ def main(argv=None):
     submit = commands.add_parser("submit", help="submit a detached bounded job")
     submit.add_argument("config", type=Path)
     submit.add_argument("--job-directory", type=Path, required=True)
+    submit.add_argument("--operation", choices=["mapping", "platform_import", "reconstruction", "segmentation"], default="mapping")
     for name in ("job-status", "job-cancel"):
         command = commands.add_parser(name)
         command.add_argument("job_directory", type=Path)
@@ -111,7 +112,7 @@ def main(argv=None):
         elif args.command in {"submit", "job-status", "job-cancel"}:
             from .jobs import submit_job, job_status, cancel_job
             if args.command == "submit":
-                result = submit_job(args.config, args.job_directory)
+                result = submit_job(args.config, args.job_directory, operation=args.operation)
             else:
                 result = (job_status if args.command == "job-status" else cancel_job)(args.job_directory)
         elif args.command == "split-groups":
