@@ -12,7 +12,7 @@ from .errors import ContractError, ResourceLimit
 from .matching import checked_ids
 
 
-def audit_xenium_import(source_directory, imported_path, *, memory_gib=2):
+def audit_xenium_import(source_directory, imported_path, *, memory_gib=2, spatialdata_path=None):
     """Independently compare every original RNA value/ID and centroid, not a sampled check."""
     source = Path(source_directory)
     report = audit_10x_import(source / "cell_feature_matrix.h5", imported_path, memory_gib=memory_gib)
@@ -32,10 +32,67 @@ def audit_xenium_import(source_directory, imported_path, *, memory_gib=2):
     if imported.var_names.tolist() != expected:
         raise ContractError("Xenium RNA feature order/coverage differs from original gene-expression axis")
     specs = json.loads((source / "experiment.xenium").read_text(encoding="utf-8"))
+    boundaries = None
+    if spatialdata_path is not None:
+        from spatialdata import read_zarr
+        boundaries = audit_xenium_boundaries(source, read_zarr(spatialdata_path))
     return dict(report, source_software_version=specs.get("analysis_sw_version"),
         coordinates_equal_original=True, all_original_rna_features_preserved=True,
         original_coordinate_unit="micrometer", pixel_size_micrometer_declared=specs.get("pixel_size"),
-        calibration_status="source_declared_not_independently_calibrated")
+        calibration_status="source_declared_not_independently_calibrated", boundary_audit=boundaries)
+
+
+def audit_xenium_boundaries(source_directory, sdata):
+    """Compare all original single-cell polygon vertices and their saved physical transform."""
+    from spatialdata.models import TableModel
+    from spatialdata.transformations import get_transformation
+    source = Path(source_directory)
+    specs = json.loads((source / "experiment.xenium").read_text(encoding="utf-8"))
+    scale = specs.get("pixel_size")
+    if not isinstance(scale, (int, float)) or not np.isfinite(scale) or scale <= 0:
+        raise ContractError("invalid source Xenium pixel size")
+    reports = {}
+    for name in ("cell_boundaries", "nucleus_boundaries"):
+        if name not in sdata.shapes:
+            raise ContractError(f"saved source boundary element missing: {name}")
+        frame = pd.read_parquet(source / f"{name}.parquet", columns=["cell_id", "vertex_x", "vertex_y"])
+        ids = np.asarray([v.decode("utf-8") if isinstance(v, bytes) else str(v) for v in frame["cell_id"]])
+        coordinates = frame[["vertex_x", "vertex_y"]].to_numpy(dtype=float)
+        starts = np.flatnonzero(np.r_[True, ids[1:] != ids[:-1]])
+        ends = np.r_[starts[1:], len(ids)]
+        source_ids = checked_ids(ids[starts].tolist(), f"source {name} polygon IDs")
+        shapes = sdata.shapes[name]
+        shape_ids = checked_ids(shapes.index.tolist(), f"saved {name} polygon IDs")
+        if set(source_ids) != set(shape_ids):
+            raise ContractError(f"saved {name} identities differ from source polygons")
+        for identifier, start, end in zip(source_ids, starts, ends):
+            expected = coordinates[start:end]
+            if len(expected) < 3:
+                raise ContractError("source polygon has fewer than three vertices")
+            if not np.array_equal(expected[0], expected[-1]):
+                expected = np.vstack([expected, expected[0]])
+            geometry = shapes.loc[identifier, "geometry"]
+            if (geometry.geom_type != "Polygon" or len(geometry.interiors)
+                    or not np.array_equal(np.asarray(geometry.exterior.coords), expected)):
+                raise ContractError(f"saved {name} vertices differ from original polygon {identifier}")
+        transform = get_transformation(shapes, to_coordinate_system="global")
+        matrix = transform.to_affine_matrix(input_axes=("x", "y"), output_axes=("x", "y"))
+        if not np.array_equal(matrix, np.diag([1 / scale, 1 / scale, 1])):
+            raise ContractError(f"saved {name} global transform differs from source pixel size")
+        reports[name] = {"polygons": len(source_ids), "exact_original_vertices_and_ids": True,
+                         "source_micrometer_to_global_pixel_transform": True,
+                         "invalid_source_polygons_retained": int((~shapes.geometry.is_valid).sum())}
+    if len(sdata.tables) != 1:
+        raise ContractError("boundary annotation audit requires an unambiguous cell table")
+    table = next(iter(sdata.tables.values()))
+    attrs = table.uns[TableModel.ATTRS_KEY]
+    regions = attrs[TableModel.REGION_KEY]
+    if regions not in ("cell_boundaries", ["cell_boundaries"]):
+        raise ContractError("saved table does not annotate retained cell polygons")
+    if attrs[TableModel.INSTANCE_KEY] != "cell_id" or set(table.obs["cell_id"]) != set(sdata.shapes["cell_boundaries"].index):
+        raise ContractError("saved table/polygon association lacks complete cell ID agreement")
+    return {"status": "passed", "elements": reports, "saved_table_cell_polygon_association": True,
+            "claim": "exact source geometry and metadata preservation; not independent segmentation accuracy"}
 
 
 def audit_10x_import(counts_path, imported_path, *, positions_path=None, memory_gib=2):

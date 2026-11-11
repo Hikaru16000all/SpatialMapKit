@@ -70,6 +70,7 @@ def main(argv=None):
     xenium_audit = commands.add_parser("audit-xenium-import", help="compare every original RNA value, cell ID and centroid")
     xenium_audit.add_argument("--source", type=Path, required=True)
     xenium_audit.add_argument("--imported", type=Path, required=True)
+    xenium_audit.add_argument("--spatialdata", type=Path)
     xenium_audit.add_argument("--output", type=Path, required=True)
     audit = commands.add_parser("audit-10x-import", help="compare canonical values and IDs against original 10x HDF5")
     audit.add_argument("--counts", type=Path, required=True)
@@ -121,7 +122,7 @@ def main(argv=None):
         elif args.command == "audit-xenium-import":
             from .source_audit import audit_xenium_import
             from .workflow import write_json
-            result = audit_xenium_import(args.source, args.imported)
+            result = audit_xenium_import(args.source, args.imported, spatialdata_path=args.spatialdata)
             write_json(args.output, result)
         elif args.command == "stage-xenium":
             from .datasets import stage_xenium_assets

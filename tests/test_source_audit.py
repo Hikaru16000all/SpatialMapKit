@@ -7,7 +7,7 @@ import json
 from scipy import sparse
 
 from spatialmapkit.errors import ContractError
-from spatialmapkit.source_audit import audit_10x_import, audit_xenium_import
+from spatialmapkit.source_audit import audit_10x_import, audit_xenium_import, audit_xenium_boundaries
 
 
 def test_original_count_audit_detects_numerical_corruption(tmp_path):
@@ -60,3 +60,31 @@ def test_xenium_audit_checks_full_coordinates_and_rna_feature_coverage(tmp_path)
     canonical[:, :1].write_h5ad(target)
     with pytest.raises(ContractError, match="coverage"):
         audit_xenium_import(tmp_path, target)
+
+
+def test_source_polygon_audit_detects_vertex_and_transform_changes(tmp_path):
+    import geopandas as gpd
+    from shapely.geometry import Polygon
+    from spatialdata import SpatialData
+    from spatialdata.models import ShapesModel, TableModel
+    from spatialdata.transformations import Scale, set_transformation
+    vertices = np.array([[0., 0.], [2., 0.], [1., 2.], [0., 0.]])
+    shapes = {}
+    for name in ("cell_boundaries", "nucleus_boundaries"):
+        pd.DataFrame({"cell_id": ["c1"] * 4, "vertex_x": vertices[:, 0],
+                      "vertex_y": vertices[:, 1]}).to_parquet(tmp_path / f"{name}.parquet")
+        shapes[name] = ShapesModel.parse(gpd.GeoDataFrame(geometry=[Polygon(vertices)], index=["c1"]),
+                                        transformations={"global": Scale([2., 2.], axes=("x", "y"))})
+    (tmp_path / "experiment.xenium").write_text(json.dumps({"pixel_size": 0.5}))
+    table = ad.AnnData(np.ones((1, 2)), obs=pd.DataFrame({"cell_id": ["c1"],
+        "region": pd.Categorical(["cell_boundaries"])}, index=["c1"]))
+    table = TableModel.parse(table, region="cell_boundaries", region_key="region", instance_key="cell_id")
+    sdata = SpatialData(shapes=shapes, tables={"table": table})
+    assert audit_xenium_boundaries(tmp_path, sdata)["saved_table_cell_polygon_association"]
+    set_transformation(sdata.shapes["cell_boundaries"], Scale([3., 3.], axes=("x", "y")), to_coordinate_system="global")
+    with pytest.raises(ContractError, match="transform"):
+        audit_xenium_boundaries(tmp_path, sdata)
+    set_transformation(sdata.shapes["cell_boundaries"], Scale([2., 2.], axes=("x", "y")), to_coordinate_system="global")
+    sdata.shapes["cell_boundaries"].loc["c1", "geometry"] = Polygon(vertices * 2)
+    with pytest.raises(ContractError, match="vertices"):
+        audit_xenium_boundaries(tmp_path, sdata)
