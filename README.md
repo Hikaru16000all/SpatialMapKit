@@ -53,7 +53,7 @@ python -m spatialmapkit evaluate outputs/run_001/mapping.json --identity-truth t
 
 ## AI interface
 
-`python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute explicitly authorized configs and read run status. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Long training calls require an appropriate client timeout; asynchronous/durable submission is still pending.
+`python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute or submit explicitly authorized configs and read run/job status. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Prefer detached `submit_mapping` for long training calls, then query `get_job_status`.
 
 The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been installed into or changed the user's global skills directory.
 
@@ -65,4 +65,19 @@ The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been inst
 
 ## Resource limitations
 
-Estimates are conservative planning bounds, not measured guarantees. RSS is sampled every 0.2 seconds and may miss transients; native memory allocations can outrun sampling. Threads are configured through numerical runtime environment variables, not a scheduler-level CPU quota. Disk is preflighted, not yet continuously enforced. Dense assignment is exact but does not imply all methods scale to 10k × 100k. Interrupted worker artifacts are partial; success requires `result.json` plus a successful supervisor record.
+Estimates are conservative planning bounds, not measured guarantees. RSS is sampled every 0.2 seconds and may miss transients; native memory allocations can outrun sampling. Threads are configured through numerical runtime environment variables, not a scheduler-level CPU quota. Disk reserve (`disk_gib`) and output limit (`max_output_gib`, default 10) are sampled every second and checked again on completion, not kernel-enforced quotas. Dense assignment is exact but does not imply all methods scale to 10k × 100k. Interrupted worker artifacts are partial; success requires `result.json` plus a successful supervisor record.
+
+## Durable jobs and developer benchmark
+
+```text
+spatialmapkit submit CONFIG --job-directory NEW_JOB_DIRECTORY
+spatialmapkit job-status JOB_DIRECTORY
+spatialmapkit job-cancel JOB_DIRECTORY
+spatialmapkit benchmark-run RUN_MANIFEST --output NEW_CAMPAIGN_DIRECTORY
+spatialmapkit benchmark-evaluate EVALUATOR_MANIFEST --output NEW_REPORT_JSON
+spatialmapkit split-groups UNITS_JSON --group-kind donor --seed 0 --output NEW_SPLITS_JSON
+```
+
+Detached jobs log submission, exact process identity and final outcome. Status verifies a live PID against its creation time and command; stale metadata never proves continued execution. Cancellation verifies the same identity. The CLI supports Linux/Windows process detachment; gs150 jobs are submitted from an SSH session inside the project runtime. Resuming arbitrary native model training checkpoints is not implied.
+
+Run manifests contain `schema_version: 1`, optional `total_timeout_seconds`, and `cases` with unique `case_id`, `dataset_id`, `config` paths. Evaluator manifests are separate and have `case_id`, `dataset_id`, `run_directory`, `identity_truth` per case. Cases run sequentially with their own budgets and new immutable output directories; failures remain visible and other cases continue. A case's declared timeout must fit remaining campaign budget. Results are per-case with resource evidence, without undefined-score filling or a universal ranking. `UNITS_JSON` maps sample IDs to known group IDs; three-way splits need at least three independent groups. Section grouping only supports section-level generalization claims.

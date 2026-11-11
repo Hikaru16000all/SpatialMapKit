@@ -15,13 +15,14 @@ class Budget:
     disk_gib: float = 1.0
     threads: int = 1
     timeout_seconds: int = 1800
+    max_output_gib: float = 10.0
 
     def __post_init__(self):
         if (not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                    for v in (self.memory_gib, self.disk_gib))
+                    for v in (self.memory_gib, self.disk_gib, self.max_output_gib))
                 or not all(isinstance(v, int) and not isinstance(v, bool)
                            for v in (self.threads, self.timeout_seconds))
-                or self.memory_gib <= 0 or self.disk_gib <= 0 or self.threads < 1 or self.timeout_seconds < 1):
+                or self.memory_gib <= 0 or self.disk_gib <= 0 or self.max_output_gib <= 0 or self.threads < 1 or self.timeout_seconds < 1):
             raise ContractError("resource limits must be positive")
 
 

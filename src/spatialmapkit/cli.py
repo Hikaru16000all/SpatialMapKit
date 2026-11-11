@@ -22,6 +22,21 @@ def main(argv=None):
     scale.add_argument("--reference", type=int, default=100000)
     scale.add_argument("--candidates", type=int, default=32)
     scale.add_argument("--features", type=int, default=50)
+    for name in ("benchmark-run", "benchmark-evaluate"):
+        command = commands.add_parser(name)
+        command.add_argument("manifest", type=Path)
+        command.add_argument("--output", type=Path, required=True)
+    split = commands.add_parser("split-groups", help="freeze independent group-level train/validation/test split")
+    split.add_argument("units", type=Path)
+    split.add_argument("--group-kind", choices=["donor", "animal", "section"], required=True)
+    split.add_argument("--seed", type=int, default=0)
+    split.add_argument("--output", type=Path, required=True)
+    submit = commands.add_parser("submit", help="submit a detached bounded job")
+    submit.add_argument("config", type=Path)
+    submit.add_argument("--job-directory", type=Path, required=True)
+    for name in ("job-status", "job-cancel"):
+        command = commands.add_parser(name)
+        command.add_argument("job_directory", type=Path)
     for name in ("inspect", "run"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
@@ -35,6 +50,20 @@ def main(argv=None):
             from .mcp_server import serve
             serve(args.root)
             return 0
+        elif args.command in {"submit", "job-status", "job-cancel"}:
+            from .jobs import submit_job, job_status, cancel_job
+            if args.command == "submit":
+                result = submit_job(args.config, args.job_directory)
+            else:
+                result = (job_status if args.command == "job-status" else cancel_job)(args.job_directory)
+        elif args.command == "split-groups":
+            from .benchmark import frozen_group_split
+            from .workflow import write_json
+            result = frozen_group_split(json.loads(args.units.read_text(encoding="utf-8")), group_kind=args.group_kind, seed=args.seed)
+            write_json(args.output, result)
+        elif args.command in {"benchmark-run", "benchmark-evaluate"}:
+            from .benchmark import run_campaign, evaluate_campaign
+            result = (run_campaign if args.command == "benchmark-run" else evaluate_campaign)(args.manifest, args.output)
         elif args.command == "benchmark-decoder":
             from .scale_acceptance import run_scale_case
             result = run_scale_case(args.directory, n_spatial=args.spatial, n_reference=args.reference,

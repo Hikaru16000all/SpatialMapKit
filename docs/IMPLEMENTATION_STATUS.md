@@ -11,7 +11,9 @@ Updated 2026-11-11. The full first-release objective is **active and incomplete*
 - CLI/Python execution, immutable submitted config, resource preflight, worker-tree sampled RSS/timeout supervisor, retained native scores and original paired RNA/ATAC/protein row transfer by stable IDs.
 - Pinned `tangram-sc==1.0.4` native CPU training plus separately disclosed unique decoding. Native local test and actual 20-epoch paired example ran. Status remains experimental, not a validated recommendation.
 - Separate identity evaluator and per-feature recovery metrics preserving undefined values/coverage. Tiny paired synthetic example ran locally and on Linux; the reference-comparator synthetic identity check was 6/6. This is not biological accuracy evidence.
-- Root-confined stdio MCP tools: initialize/list/call, read-only inspection, explicitly authorized bounded execution and supervisor-aware status. Protocol/escape checks pass; broad client compatibility and durable submission remain pending.
+- Root-confined stdio MCP tools: initialize/list/call, read-only inspection, explicitly authorized bounded execution/detached submission and supervisor-aware run/job status. Protocol/escape checks pass; broad client compatibility remains pending.
+- Detached jobs verify PID, creation time and command; final outcomes are separate from submission. CLI cancellation verifies the same process identity. Memory/timeout monitoring is complemented by sampled disk reserve/output-size checks and a final disk check; supervisor metadata survives failures before worker output creation.
+- Developer campaigns use separate truth-free run and evaluator manifests, retain independent failures and enforce a total declared time budget. Group split utility keeps donor/animal/section groups intact; three-way splitting refuses fewer than three groups. Built-in biological benchmark dataset admission and split consumption still require integration.
 - Toolkit Skill in `skills/spatialmapkit/SKILL.md`, validated with bundled skill-creator validator. Not installed into global user skills.
 
 ## Server evidence
@@ -29,8 +31,8 @@ Actual sparse decoder/IO scale run at source commit `5c18630`: `outputs/decoder-
 
 ## Required next increments (all remain in scope)
 
-1. Production execution: continuous output-disk budget, durable asynchronous local/remote jobs, authoritative job handles, resumable immutable stage records, termination tests and failure-status recording even before worker output exists.
-2. Benchmark SDK: qualified dataset/task registries, donor/section-aware frozen splits, explicit method/evaluator data separation, compatible direct/auxiliary metrics, common-valid-domain comparison, method/resource reports and custom-method examples.
+1. Production execution: server disconnect-independent detached-job validation, resumable immutable stage records, stronger enforcement where supported, cancellation/timeout monitoring across environments. Local detached execution, cancellation, timeout, stale PID rejection and disk-failure tests exist.
+2. Benchmark SDK: qualified dataset/task registries and split consumption, additional direct/auxiliary metrics, common-valid-domain comparison, richer method/resource reports and biological custom-method examples. Truth-free orchestration and separate identity-evaluation campaigns are implemented/tested.
 3. Platforms: qualified SpatialData/AnnData ingestion, coordinates/units and membership audits, real representative exports for Visium/HD, Stereo-seq, Xenium, CosMx, MERFISH/MERSCOPE, plus generic input specification. Match export versions, not platform names alone.
 4. Reconstruction and resegmentation: pinned Bin2cell for applicable HD data, selected image/molecule backends, preserved source membership, QC, actual end-to-end image/molecule validation. Do not claim reconstructed cells have ground-truth boundaries.
 5. Scientific workflows: qualify approximately 2–3 complementary legal, maintained routes per task; source/environment/asset/version locks and native identity/adapter disclosures; paired RNA/ATAC/protein biological cases and resource measurements. Restricted MaxFuse/MARIO are not default integrated dependencies. No silent reversal of older project-specific method exclusions.
@@ -38,4 +40,4 @@ Actual sparse decoder/IO scale run at source commit `5c18630`: `outputs/decoder-
 
 ## Known implementation limits
 
-Memory monitoring is sampled, not a hard kernel limit; thread environment variables are not CPU quotas. Disk reserve is currently preflight-only. Sparse and dense optimal assignments may choose different tied optima; no artificial tie perturbation is used. Truth-separation declarations on externally supplied graphs are producer attestations, not a sandbox proof. Synthetic data and graphs demonstrate mechanics, not comparative method quality. The project must not be marked complete until the full requirements ledger is proven.
+Memory monitoring is sampled, not a hard kernel limit; thread environment variables are not CPU quotas. Disk reserve/output-size limits are sampled and checked on completion, not filesystem quotas. Sparse and dense optimal assignments may choose different tied optima; no artificial tie perturbation is used. Truth-separation declarations on externally supplied graphs are producer attestations, not a sandbox proof. Synthetic data and graphs demonstrate mechanics, not comparative method quality. The project must not be marked complete until the full requirements ledger is proven.

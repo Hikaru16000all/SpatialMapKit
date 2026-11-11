@@ -24,6 +24,13 @@ def tools():
         {"name": "get_run_status", "description": "Read bounded supervisor/completion/failure metadata of a run inside the configured root.",
          "inputSchema": {"type": "object", "properties": {"run_directory": {"type": "string"}},
                          "required": ["run_directory"], "additionalProperties": False}},
+        {"name": "submit_mapping", "description": "Submit an explicitly authorized mapping as a detached supervised job inside the root.",
+         "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
+             "job_directory": {"type": "string"}, "execute": {"type": "boolean", "const": True}},
+             "required": ["config_path", "job_directory", "execute"], "additionalProperties": False}},
+        {"name": "get_job_status", "description": "Query detached job outcome and verify any live process by PID, creation time and command.",
+         "inputSchema": {"type": "object", "properties": {"job_directory": {"type": "string"}},
+             "required": ["job_directory"], "additionalProperties": False}},
     ]
 
 
@@ -52,6 +59,12 @@ class MappingTools:
             raise ContractError("tool arguments do not match declared schema")
         if name == "list_methods":
             return method_catalog()
+        if name == "get_job_status":
+            from .jobs import job_status
+            directory = self.confined(arguments["job_directory"])
+            for filename in ("job.json", "outcome.json", "cancelled.json"):
+                self.confined(str(directory / filename))
+            return job_status(directory)
         if name == "get_run_status":
             directory = self.confined(arguments["run_directory"])
             report = {"run_directory": str(directory), "state": "not_started_or_unknown"}
@@ -62,6 +75,11 @@ class MappingTools:
                         raise ContractError("run metadata exceeds response size limit")
                     report[filename] = json.loads(path.read_text(encoding="utf-8"))
             usage = report.get("resource_usage.json", {})
+            if not usage:
+                supervisor = self.confined(str(directory.with_name(directory.name + ".supervisor.json")))
+                if supervisor.is_file():
+                    usage = json.loads(supervisor.read_text(encoding="utf-8"))
+                    report["resource_usage.json"] = usage
             if "failure.json" in report or usage.get("termination_reason") or usage.get("worker_exit_code", 0) != 0:
                 report["state"] = "failed"
             elif "result.json" in report and usage.get("worker_exit_code") == 0:
@@ -80,6 +98,9 @@ class MappingTools:
             return inspect_run(config)
         if arguments["execute"] is not True:
             raise ContractError("run_mapping requires explicit execute=true")
+        if name == "submit_mapping":
+            from .jobs import submit_job
+            return submit_job(path, self.confined(arguments["job_directory"]), config=config)
         from .runner import run_bounded
         return run_bounded(path, config)
 

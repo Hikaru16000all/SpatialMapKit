@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import time
 
@@ -36,6 +37,7 @@ def run_bounded(config_path, config):
         env[name] = str(budget.threads)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     started, peak = time.monotonic(), 0
+    last_disk_check = started
     snapshot_path = Path(config["output"]).with_name(Path(config["output"]).name + ".submitted.json")
     write_json(snapshot_path, config)
     log_path = Path(config["output"]).with_name(Path(config["output"]).name + ".worker.log")
@@ -60,6 +62,14 @@ def run_bounded(config_path, config):
                 reason = "process-tree RSS exceeded declared memory budget"
             elif time.monotonic() - started > budget.timeout_seconds:
                 reason = "wall time exceeded declared timeout"
+            if time.monotonic() - last_disk_check >= 1:
+                output = Path(config["output"])
+                output_bytes = sum(path.stat().st_size for path in output.rglob("*") if path.is_file()) if output.exists() else 0
+                if output_bytes > budget.max_output_gib * 1024**3:
+                    reason = "output files exceeded declared disk budget"
+                elif shutil.disk_usage(output.parent).free < budget.disk_gib * 1024**3:
+                    reason = "free disk fell below declared reserve"
+                last_disk_check = time.monotonic()
             if reason:
                 stop_tree(process)
                 break
@@ -68,11 +78,17 @@ def run_bounded(config_path, config):
         stop_tree(process)
         raise
     output = Path(config["output"])
+    output_bytes = sum(path.stat().st_size for path in output.rglob("*") if path.is_file()) if output.exists() else 0
+    if reason is None and output_bytes > budget.max_output_gib * 1024**3:
+        reason = "output files exceeded declared disk budget"
+    if reason is None and shutil.disk_usage(output.parent).free < budget.disk_gib * 1024**3:
+        reason = "free disk fell below declared reserve"
     monitor = {"worker_exit_code": process.returncode, "sampled_peak_tree_rss_bytes": peak,
                "sample_interval_seconds": 0.2, "wall_seconds": time.monotonic() - started,
-               "termination_reason": reason, "worker_log": str(log_path)}
+               "termination_reason": reason, "worker_log": str(log_path), "output_bytes": output_bytes}
     if output.is_dir():
         write_json(output / "resource_usage.json", monitor)
+    write_json(output.with_name(output.name + ".supervisor.json"), monitor)
     if reason:
         raise ResourceLimit(reason)
     if process.returncode != 0:
