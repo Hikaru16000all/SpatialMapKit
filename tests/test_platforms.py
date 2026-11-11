@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from spatialmapkit.errors import ContractError
-from spatialmapkit.platforms import canonical_table, execute_import, load_import_config
+from spatialmapkit.platforms import canonical_table, execute_import, load_import_config, link_xenium_boundaries
 
 
 def config_for(tmp_path, **updates):
@@ -66,3 +66,28 @@ def test_native_spatial_unit_cannot_be_mislabeled(tmp_path):
         load_import_config(config_for(tmp_path, platform="visium", spatial_unit="cell"))
     with pytest.raises(ContractError, match="HD spatial_unit"):
         load_import_config(config_for(tmp_path, platform="visium_hd", spatial_unit="cell"))
+
+
+def test_xenium_polygon_annotation_requires_complete_id_agreement():
+    import geopandas as gpd
+    from shapely.geometry import box
+    from spatialdata import SpatialData
+    from spatialdata.models import ShapesModel, TableModel
+    source = table()
+    source.obs["cell_id"] = source.obs_names
+    source.obs["region"] = pd.Categorical(["cell_labels", "cell_labels"])
+    source = TableModel.parse(source, region="cell_labels", region_key="region", instance_key="cell_id")
+    shapes = ShapesModel.parse(gpd.GeoDataFrame(geometry=[box(0, 0, 1, 1), box(1, 1, 2, 2)], index=["c2", "c1"]))
+    with pytest.warns(UserWarning, match="not present"):
+        sdata = SpatialData(tables={"table": source}, shapes={"cell_boundaries": shapes})
+    before = sdata.shapes["cell_boundaries"].geometry.to_wkt().tolist()
+    result = link_xenium_boundaries(sdata, "table")
+    assert result["full_cell_id_agreement"] is True
+    assert sdata.tables["table"].obs["region"].tolist() == ["cell_boundaries"] * 2
+    assert sdata.tables["table"].uns[TableModel.ATTRS_KEY][TableModel.INSTANCE_KEY] == "cell_id"
+    assert before == sdata.shapes["cell_boundaries"].geometry.to_wkt().tolist()
+    # Even equal lengths are insufficient when one source identity differs.
+    sdata.tables["table"].uns[TableModel.ATTRS_KEY][TableModel.REGION_KEY] = "cell_labels"
+    sdata.shapes["cell_boundaries"].index = ["c2", "unknown"]
+    with pytest.raises(ContractError, match="do not agree"):
+        link_xenium_boundaries(sdata, "table")

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "platform": "xenium",
   "source": "/data/linzishu/spatialmapkit/data/xenium_breast_sample2_v1",
-  "output": "/data/linzishu/spatialmapkit/outputs/xenium_breast_linux_v1",
+  "output": "/data/linzishu/spatialmapkit/outputs/xenium_breast_linux_v2",
   "dataset_id": "10x_xenium_breast_preview_sample2",
   "export_version": "xenium-1.4.0.6",
   "spatial_unit": "cell",

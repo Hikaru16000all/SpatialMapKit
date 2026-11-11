@@ -128,6 +128,32 @@ def canonical_table(table, config):
     return result
 
 
+def link_xenium_boundaries(sdata, table_key):
+    """Repair a native annotation target only after full source-cell identity agreement."""
+    from spatialdata.models import TableModel
+    table = sdata.tables[table_key]
+    attrs = table.uns.get(TableModel.ATTRS_KEY, {})
+    original = attrs.get(TableModel.REGION_KEY)
+    if original not in ("cell_labels", ["cell_labels"]) or "cell_labels" in sdata.labels:
+        return {"changed": False, "reason": "native target retained"}
+    if "cell_boundaries" not in sdata.shapes:
+        return {"changed": False, "reason": "cell polygons not loaded; native missing target retained"}
+    if "cell_id" not in table.obs:
+        raise ContractError("cannot link Xenium polygons without explicit source cell_id")
+    table_ids = checked_ids(table.obs["cell_id"].tolist(), "Xenium table cell IDs")
+    shape_ids = checked_ids(sdata.shapes["cell_boundaries"].index.tolist(), "Xenium polygon cell IDs")
+    if table_ids != tuple(table.obs_names) or set(table_ids) != set(shape_ids):
+        raise ContractError("Xenium table/polygon cell IDs do not agree completely; no inferred association")
+    region_key = attrs[TableModel.REGION_KEY_KEY]
+    table.obs[region_key] = "cell_boundaries"
+    sdata.set_table_annotates_spatialelement(table_key, region="cell_boundaries", instance_key="cell_id")
+    record = {"changed": True, "original_target": "cell_labels", "target": "cell_boundaries",
+              "instance_key": "cell_id", "full_cell_id_agreement": True,
+              "source_geometry_unchanged": True, "cells": len(table_ids)}
+    table.uns["spatialmapkit_annotation_adapter"] = record
+    return record
+
+
 def execute_import(config):
     inspection = inspect_import(config)
     output = Path(config["output"])
@@ -137,6 +163,7 @@ def execute_import(config):
     started = time.monotonic()
     try:
         sdata = None
+        annotation_adapter = None
         if config["platform"] == "generic_h5ad":
             table = ad.read_h5ad(config["source"])
         else:
@@ -156,6 +183,8 @@ def execute_import(config):
                 name = next(iter(sdata.tables))
             if name not in sdata.tables:
                 raise ContractError("requested table_key missing")
+            if config["platform"] == "xenium":
+                annotation_adapter = link_xenium_boundaries(sdata, name)
             table = sdata.tables[name]
         canonical = canonical_table(table, config)
         canonical.write_h5ad(output / "spatial.h5ad")
@@ -168,6 +197,7 @@ def execute_import(config):
             "export_version": config["export_version"], "spatial_unit": config["spatial_unit"],
             "observations": canonical.n_obs, "features": canonical.n_vars, "spatialdata_elements": elements,
             "spatialdata_saved": sdata is not None and config.get("save_spatialdata", True),
+            "annotation_adapter": annotation_adapter,
             "elapsed_seconds": time.monotonic() - started, "coordinate_calibration_verified": False,
             "claim": "validated matrix/ID/coordinate structure; platform/export metadata remains declared provenance"}
         write_json(output / "result.json", report)
