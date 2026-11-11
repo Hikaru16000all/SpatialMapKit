@@ -8,15 +8,29 @@ from scipy import sparse
 from .errors import ContractError
 
 
-def segmentation_preview(image_path, labels_path, output_path):
+def segmentation_preview(image_path, labels_path, output_path, *, roi=None, display_max_side=1600):
     output = Path(output_path)
     if output.exists() or not output.parent.is_dir():
         raise ContractError("preview output must be new with an existing parent")
-    with Image.open(image_path) as image:
-        values = np.asarray(image)
     labels = sparse.load_npz(labels_path)
-    if labels.shape != values.shape[:2]:
-        raise ContractError("preview image and labels have different pixel geometry")
+    with Image.open(image_path) as image:
+        width, height = image.size
+        if labels.shape != (height, width):
+            raise ContractError("preview image and labels have different pixel geometry")
+        bounds = (0, 0, width, height) if roi is None else tuple(roi)
+        if (len(bounds) != 4 or not all(isinstance(v, int) for v in bounds)
+                or not (0 <= bounds[0] < bounds[2] <= width and 0 <= bounds[1] < bounds[3] <= height)):
+            raise ContractError("preview ROI must be an in-bounds integer left/top/right/bottom rectangle")
+        left, top, right, bottom = bounds
+        cropped = image.crop(bounds)
+        scale = min(1, display_max_side / max(cropped.size))
+        size = (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale)))
+        values = np.asarray(cropped.resize(size, Image.Resampling.LANCZOS))
+    # Sample sparse labels only for the displayed pixels; no full-resolution
+    # dense mask or full-resolution float RGB copies are needed for a preview.
+    sample_rows = top + np.minimum(np.arange(size[1]) * (bottom - top) // size[1], bottom - top - 1)
+    sample_columns = left + np.minimum(np.arange(size[0]) * (right - left) // size[0], right - left - 1)
+    displayed_labels = labels[sample_rows, :][:, sample_columns].toarray()
     if values.ndim == 2:
         low, high = np.percentile(values, [1, 99])
         display = np.clip((values.astype(float) - low) / max(float(high - low), 1), 0, 1)
@@ -28,16 +42,18 @@ def segmentation_preview(image_path, labels_path, output_path):
     from skimage.segmentation import find_boundaries
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
-    boundary = find_boundaries(labels.toarray(), mode="outer")
+    boundary = find_boundaries(displayed_labels, mode="outer")
     overlay = display.copy()
     overlay[boundary] = [0, 1, 1]
     figure = Figure(figsize=(12, 6), layout="constrained")
     FigureCanvasAgg(figure)
     axes = figure.subplots(1, 2)
-    for axis, data, title in zip(axes, (display, overlay), ("Input image", "Native boundaries · no ground truth")):
+    title_suffix = "" if roi is None else f" · ROI {left},{top}:{right},{bottom}"
+    for axis, data, title in zip(axes, (display, overlay), ("Input image" + title_suffix, "Native boundaries · no ground truth")):
         axis.imshow(data)
         axis.set_title(title)
         axis.set_axis_off()
     figure.savefig(output, dpi=150)
     return {"status": "rendered", "output": str(output.resolve()),
+            "source_pixel_bounds": list(bounds), "display_shape": list(values.shape), "display_only_scaling": True,
             "label_values_modified": False, "claim": "visual diagnostic only, not segmentation accuracy"}

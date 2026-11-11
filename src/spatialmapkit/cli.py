@@ -56,6 +56,7 @@ def main(argv=None):
     preview.add_argument("--image", type=Path, required=True)
     preview.add_argument("--labels", type=Path, required=True)
     preview.add_argument("--output", type=Path, required=True)
+    preview.add_argument("--roi", nargs=4, type=int, metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"))
     stage = commands.add_parser("stage-visium", help="safely stage spatial archive without copying original counts")
     stage.add_argument("--counts", type=Path, required=True)
     stage.add_argument("--spatial-archive", type=Path, required=True)
@@ -82,7 +83,7 @@ def main(argv=None):
             return 0
         elif args.command == "preview-segmentation":
             from .previews import segmentation_preview
-            result = segmentation_preview(args.image, args.labels, args.output)
+            result = segmentation_preview(args.image, args.labels, args.output, roi=args.roi)
         elif args.command == "fetch-model":
             from .segmentation import fetch_model_bundle
             result = fetch_model_bundle(args.model, args.output)
