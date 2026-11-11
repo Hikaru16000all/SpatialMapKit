@@ -11,7 +11,7 @@ Development-stage toolkit for unique reference-cell mapping and auditable paired
 - Resource estimation before matrix loading; sampled worker-tree memory and timeout enforcement.
 - Independent identity evaluation with partial-truth coverage; constant feature correlations remain undefined.
 
-Pearson and cosine are transparent reference comparators, **not certified best-performing methods**. Scientific adapters, real-platform validation, segmentation, production MCP/Skill, full benchmark SDK and scale acceptance remain under development.
+Pearson and cosine are transparent reference comparators, **not certified best-performing methods**. Tangram 1.0.4 has an experimental native-training adapter with a disclosed independent unique decoder (see `docs/TANGRAM_ADAPTATION.md`). Real-platform validation, segmentation, production MCP/Skill, full benchmark SDK and scale acceptance remain under development.
 
 ## Run from source
 

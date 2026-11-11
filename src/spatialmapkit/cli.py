@@ -12,6 +12,8 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("methods", help="list actual implementation status")
+    example = commands.add_parser("example", help="create tiny synthetic paired-modality example")
+    example.add_argument("directory", type=Path)
     for name in ("inspect", "run"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
@@ -22,9 +24,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "methods":
-            result = {"available": [{"id": name, "status": "reference_comparator", "recommended_best": False}
-                                     for name in ("pearson", "cosine")],
-                      "scientific_method_adapters": "not yet validated"}
+            from .registry import method_catalog
+            result = method_catalog()
+        elif args.command == "example":
+            from .examples import create_example
+            result = create_example(args.directory)
         elif args.command in {"inspect", "run"}:
             from .workflow import inspect_run, load_config
             config = load_config(args.config)

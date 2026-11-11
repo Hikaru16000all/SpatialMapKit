@@ -29,15 +29,24 @@ def load_config(path):
     if not isinstance(config, dict):
         raise ContractError("configuration must be an object")
     allowed = {"schema_version", "task", "method", "spatial", "reference", "output",
-               "budget", "capacities", "capacity_source", "paired_modalities"}
+               "budget", "capacities", "capacity_source", "paired_modalities", "method_parameters"}
     if set(config) - allowed:
         raise ContractError(f"unknown/method-forbidden configuration fields: {sorted(set(config) - allowed)}")
     if config.get("schema_version") != 1:
         raise ContractError("schema_version must be 1")
     if config.get("task") not in {"cell_unique", "spot_capacity"}:
         raise ContractError("unknown task")
-    if config.get("method") not in {"pearson", "cosine"}:
+    from .registry import METHODS
+    if config.get("method") not in METHODS:
         raise ContractError("method not available; use methods to inspect validated routes")
+    parameters = config.get("method_parameters", {})
+    if not isinstance(parameters, dict):
+        raise ContractError("method_parameters must be an object")
+    if config["method"] == "tangram":
+        from .tangram_adapter import checked_parameters
+        checked_parameters(parameters)
+    elif parameters:
+        raise ContractError("reference comparators accept no method_parameters")
     for key in ("spatial", "reference", "output"):
         if not isinstance(config.get(key), str) or not config[key]:
             raise ContractError(f"{key} path required")
@@ -73,6 +82,8 @@ def inspect_run(config):
     if (slots if slots is not None else ns) > nr:
         raise ContractError("not enough distinct reference cells for complete mapping")
     estimated = estimate_dense(ns, nr, max(gs, gr), slots=slots)
+    if config["method"] == "tangram":
+        estimated += ns * nr * 48 + 1024**3
     # Include worst-case dense selected modality data in the memory estimate.
     for path in config.get("paired_modalities", {}).values():
         rows, columns = matrix_shape(path)
@@ -109,10 +120,15 @@ def execute(config):
         spatial = read_matrix(config["spatial"])
         reference = read_matrix(config["reference"])
         left, right, genes = common_expression(spatial, reference)
-        scores, support = correlation_scores(left, right, metric=config["method"])
         provenance = {"method": config["method"], "method_status": "reference_comparator",
                       "score_semantics": "similarity", "shared_features": genes,
                       "truth_read": False, "reference_pool_subsampled": False}
+        if config["method"] == "tangram":
+            from .tangram_adapter import native_scores
+            scores, support, native_provenance = native_scores(spatial, reference, genes, config.get("method_parameters", {}))
+            provenance.update(native_provenance)
+        else:
+            scores, support = correlation_scores(left, right, metric=config["method"])
         args = (scores, support, spatial.obs_names.tolist(), reference.obs_names.tolist())
         if config["task"] == "cell_unique":
             result = assign_cells(*args, provenance=provenance)

@@ -1,0 +1,63 @@
+"""Pinned native Tangram training; independent unique decoding is disclosed."""
+from importlib.metadata import version
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+
+from .errors import ContractError
+
+
+def checked_parameters(parameters):
+    params = {"num_epochs": 1000, "seed": 0, "learning_rate": 0.1}
+    if set(parameters) - set(params):
+        raise ContractError("Tangram adapter only accepts num_epochs, seed and learning_rate")
+    params.update(parameters)
+    if (not isinstance(params["num_epochs"], int) or isinstance(params["num_epochs"], bool)
+            or not 1 <= params["num_epochs"] <= 100000):
+        raise ContractError("num_epochs must be an integer in [1, 100000]")
+    if not isinstance(params["seed"], int) or isinstance(params["seed"], bool) or not 0 <= params["seed"] < 2**32:
+        raise ContractError("seed must be a nonnegative 32-bit integer")
+    rate = params["learning_rate"]
+    if not isinstance(rate, (int, float)) or isinstance(rate, bool) or not np.isfinite(rate) or rate <= 0:
+        raise ContractError("learning_rate must be finite and positive")
+    return params
+
+
+def native_scores(spatial, reference, genes, parameters):
+    if version("tangram-sc") != "1.0.4":
+        raise ContractError("Tangram requires pinned tangram-sc==1.0.4; use its isolated environment")
+    import tangram as tg
+    import torch
+
+    params = checked_parameters(parameters)
+    # Construct fresh inputs with no target labels, reference annotations or hidden metadata.
+    ref = ad.AnnData(reference[:, genes].X.copy(), obs=pd.DataFrame(index=reference.obs_names.copy()),
+                     var=pd.DataFrame(index=genes))
+    target = ad.AnnData(spatial[:, genes].X.copy(), obs=pd.DataFrame(index=spatial.obs_names.copy()),
+                        var=pd.DataFrame(index=genes))
+    tg.pp_adatas(ref, target, genes=genes, gene_to_lowercase=False)
+    if len(ref.uns["training_genes"]) < 2:
+        raise ContractError("Tangram retains fewer than two nonzero shared training features")
+    native = tg.map_cells_to_space(ref, target, mode="cells", device="cpu",
+        num_epochs=params["num_epochs"], random_state=params["seed"],
+        learning_rate=params["learning_rate"], density_prior="rna_count_based", verbose=False)
+    if native.obs_names.tolist() != reference.obs_names.tolist() or native.var_names.tolist() != spatial.obs_names.tolist():
+        raise ContractError("native Tangram score IDs differ from frozen input axes")
+    values = np.asarray(native.X).T.copy()
+    if not np.isfinite(values).all() or (values < 0).any():
+        raise ContractError("native Tangram output is nonfinite or negative; no rectification applied")
+    support = values > 0
+    # A flat target row does not encode reference identity preference.
+    informative = np.ptp(values, axis=1) > 0
+    support &= informative[:, None]
+    return values, support, {"method": "tangram", "method_status": "experimental_adapter",
+        "native_version": "1.0.4", "torch_version": torch.__version__,
+        "score_semantics": "native_reference_to_spatial_probability_transposed",
+        "native_orientation": "reference_by_spatial", "native_objective_preserved": True,
+        "parameters": params, "training_features": list(ref.uns["training_genes"]),
+        "native_density_prior": "rna_count_based", "lambda_d": 0,
+        "preprocessing": "native zero-gene filtering; case preserved; no added normalization",
+        "unsupported_policy": "native zero probabilities and flat target rows excluded",
+        "adaptation": "经改编: transpose native output and apply independent global unique decoder",
+        "license": "BSD-3-Clause"}
