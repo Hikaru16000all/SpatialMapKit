@@ -30,7 +30,11 @@ def test_actual_pinned_native_training_and_unique_decode():
     spatial.obs["secret_region"] = ["hidden_a", "hidden_b"]
     before = reference.X.copy()
     scores, support, provenance = native_scores(spatial, reference, reference.var_names.tolist(), {"num_epochs": 3})
+    repeated_scores, repeated_support, _ = native_scores(
+        spatial, reference, reference.var_names.tolist(), {"num_epochs": 3})
     result = assign_cells(scores, support, spatial.obs_names.tolist(), reference.obs_names.tolist(), provenance=provenance)
+    np.testing.assert_array_equal(scores, repeated_scores)
+    np.testing.assert_array_equal(support, repeated_support)
     assert len(set(result.reference_ids)) == 2
     assert result.provenance["native_version"] == "1.0.4"
     assert "经改编" in result.provenance["adaptation"]

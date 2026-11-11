@@ -39,6 +39,10 @@ def native_scores(spatial, reference, genes, parameters):
     tg.pp_adatas(ref, target, genes=genes, gene_to_lowercase=False)
     if len(ref.uns["training_genes"]) < 2:
         raise ContractError("Tangram retains fewer than two nonzero shared training features")
+    # Tangram 1.0.4 checks `if random_state`; its valid seed 0 therefore skips
+    # both its NumPy initialization seed and its Torch training seed.
+    np.random.seed(params["seed"])
+    torch.manual_seed(params["seed"])
     native = tg.map_cells_to_space(ref, target, mode="cells", device="cpu",
         num_epochs=params["num_epochs"], random_state=params["seed"],
         learning_rate=params["learning_rate"], density_prior="rna_count_based", verbose=False)
