@@ -22,6 +22,8 @@ All project writes are under `/data/linzishu/spatialmapkit`. Source is deployed 
 
 Actual core run: `outputs/paired-demo-v1/run_pearson`, completed worker and supervisor records, paired original-value outputs, separate `identity-evaluation.json`. No biological truth or prior sealed test was opened.
 
+Detached Linux execution was submitted through a nohup-wrapped launcher at source commit `66fda54`; the SSH invocation returned submission PID 57614. A subsequent, separate SSH session queried `jobs/paired-detached-v1` and verified final `completed` outcome, worker exit 0, no termination reason, six unique assignments and 68,191 output bytes. Its final process handle was no longer live, consistent with the recorded terminal outcome. Artifacts: `jobs/paired-detached-v1/{job.json,outcome.json,supervisor.log}` and `outputs/paired-detached-v1/run_pearson/resource_usage.json`. This proves execution outlives the submitting SSH invocation; abrupt network-loss and long native-training survival remain separate acceptance scenarios.
+
 Actual sparse decoder/IO scale run at source commit `5c18630`: `outputs/decoder-10k-100k-v1/acceptance.json`.
 
 - 10,000 required spatial cells, complete 100,000-reference axis, 320,000 explicitly constructed candidate edges, 50 features.
@@ -31,7 +33,7 @@ Actual sparse decoder/IO scale run at source commit `5c18630`: `outputs/decoder-
 
 ## Required next increments (all remain in scope)
 
-1. Production execution: server disconnect-independent detached-job validation, resumable immutable stage records, stronger enforcement where supported, cancellation/timeout monitoring across environments. Local detached execution, cancellation, timeout, stale PID rejection and disk-failure tests exist.
+1. Production execution: abrupt network-loss/long-training survival, resumable immutable stage records, stronger enforcement where supported, cancellation/timeout monitoring across environments. Linux detached execution outliving its submitting SSH invocation is verified; local detached execution, cancellation, timeout, stale PID rejection and disk-failure tests exist.
 2. Benchmark SDK: qualified dataset/task registries and split consumption, additional direct/auxiliary metrics, common-valid-domain comparison, richer method/resource reports and biological custom-method examples. Truth-free orchestration and separate identity-evaluation campaigns are implemented/tested.
 3. Platforms: qualified SpatialData/AnnData ingestion, coordinates/units and membership audits, real representative exports for Visium/HD, Stereo-seq, Xenium, CosMx, MERFISH/MERSCOPE, plus generic input specification. Match export versions, not platform names alone.
 4. Reconstruction and resegmentation: pinned Bin2cell for applicable HD data, selected image/molecule backends, preserved source membership, QC, actual end-to-end image/molecule validation. Do not claim reconstructed cells have ground-truth boundaries.
