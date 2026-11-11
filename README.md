@@ -41,6 +41,17 @@ python -m pip check
 ```
 
 The tested Linux lock targets x86_64 manylinux_2_28. Use `scripts/run_runtime.sh tangram-py312-v1 ...` on gs150 to keep model caches and temporary writes inside the project root. Tangram remains experimental: see its adaptation note and the recorded synthetic identity counterexample below.
+scVI is another optional, isolated experimental runtime. Its scvi-tools 1.2.1 dependency requires NumPy below 2, so it has a separate pinned CPU lock and environment:
+
+```bash
+python3.12 -m venv runtime/scvi-py312-v1
+. runtime/scvi-py312-v1/bin/activate
+python -m pip install --only-binary=:all: --extra-index-url https://download.pytorch.org/whl/cpu -r environments/scvi-linux-py312.lock
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
+```
+
+The isolated Linux CPU installation and two-test synthetic training/transfer workflow passed on gs150. Use `scripts/run_runtime.sh scvi-py312-v1 ...` to keep caches and temporary writes inside the project root. This does not establish biological performance or production-scale resource needs; see [scVI adaptation and qualification](docs/SCVI_LATENT_ADAPTATION.md).
 
 ```powershell
 $env:PYTHONPATH = 'D:\SpatialMapKit\src'

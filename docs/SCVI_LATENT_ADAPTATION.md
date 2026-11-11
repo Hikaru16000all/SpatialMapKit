@@ -17,3 +17,7 @@ This is RNA-anchored matching followed by ID-safe selection of **observed paired
 ## Validation
 
 `tests/test_scvi_adapter.py` rejects fractional/nonfinite/zero-library input and invalid controls, then exercises actual native 1.2.1 CPU training through the workflow, exact uniqueness, retained model/latent axes, and reordered paired-protein original-value equality. This synthetic test establishes mechanics, not identity accuracy or biological multimodal qualification. Full dependency closure and real-data resource/convergence measurements remain required before release.
+
+## Linux runtime qualification (2026-11-12)
+
+A clean isolated CPython 3.12.2 CPU environment was installed under `runtime/scvi-py312-v1` on gs150, separately from core and Tangram because scvi-tools 1.2.1 requires NumPy <2. The tested stack is frozen in `environments/scvi-linux-py312.lock`: scvi-tools 1.2.1, PyTorch 2.5.1+cpu, NumPy 1.26.4, JAX/JAXlib 0.4.38 and Flax 0.10.2. CUDA was unavailable/disabled, and `pip check` found no broken requirements. `tests/test_scvi_adapter.py` passed on Linux (2 passed, 8 upstream/deprecation or worker-count warnings, 7.04 s), including the actual two-epoch CPU workflow and paired-protein row transfer. This qualifies dependency compatibility and the small synthetic execution path only. It does not measure production-scale resources, convergence, biological accuracy, or multi-dataset performance. For reproducible installation steps see the scVI section in the project README.
