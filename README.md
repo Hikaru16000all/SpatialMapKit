@@ -30,6 +30,18 @@ python -m spatialmapkit methods
 
 The h5py 3.15.1 pin has a CPython 3.12 Linux wheel on [PyPI](https://pypi.org/project/h5py/3.15.1/). `--only-binary=:all:` makes installation fail clearly if a compatible wheel is unavailable instead of compiling native dependencies implicitly. The editable install uses the setuptools version pinned in the lock.
 
+Tangram is an optional, isolated experimental runtime. It has a separate Linux Python 3.12 lock with CPU-only PyTorch 2.5.1 and native `tangram-sc` 1.0.4; install it separately so the core environment does not inherit Scanpy/PyTorch dependencies:
+
+```bash
+python3.12 -m venv runtime/tangram-py312-v1
+. runtime/tangram-py312-v1/bin/activate
+python -m pip install --only-binary=:all: --extra-index-url https://download.pytorch.org/whl/cpu -r environments/tangram-linux-py312.lock
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
+```
+
+The tested Linux lock targets x86_64 manylinux_2_28. Use `scripts/run_runtime.sh tangram-py312-v1 ...` on gs150 to keep model caches and temporary writes inside the project root. Tangram remains experimental: see its adaptation note and the recorded synthetic identity counterexample below.
+
 ```powershell
 $env:PYTHONPATH = 'D:\SpatialMapKit\src'
 python -m spatialmapkit methods
