@@ -39,6 +39,16 @@ def native_scores(spatial, reference, genes, parameters):
     tg.pp_adatas(ref, target, genes=genes, gene_to_lowercase=False)
     if len(ref.uns["training_genes"]) < 2:
         raise ContractError("Tangram retains fewer than two nonzero shared training features")
+    # Tangram 1.0.4 constructs these lists from sets, so their order varies
+    # across processes. Restore the frozen input-axis order before native scoring.
+    training = set(ref.uns["training_genes"])
+    training_genes = [gene for gene in genes if gene in training]
+    overlap = set(ref.uns["overlap_genes"])
+    overlap_genes = [gene for gene in genes if gene in overlap]
+    ref.uns["training_genes"] = training_genes
+    target.uns["training_genes"] = training_genes
+    ref.uns["overlap_genes"] = overlap_genes
+    target.uns["overlap_genes"] = overlap_genes
     # Tangram 1.0.4 checks `if random_state`; its valid seed 0 therefore skips
     # both its NumPy initialization seed and its Torch training seed.
     np.random.seed(params["seed"])
