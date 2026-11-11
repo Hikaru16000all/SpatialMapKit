@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "cosine",
+  "spatial": "/data/linzishu/spatialmapkit/data/xenium_center_1mm_v1/spatial.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/data/xenium_flex_reference_v1/reference_rna.h5ad",
+  "output": "/data/linzishu/spatialmapkit/outputs/xenium_sample2_region_vs_flex_cosine_v1",
+  "budget": {
+    "memory_gib": 24,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 8
+  }
+}
