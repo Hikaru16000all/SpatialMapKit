@@ -15,7 +15,7 @@ Pearson and cosine are transparent reference comparators, **not certified best-p
 
 ## Run from source
 
-Use an environment with NumPy, SciPy, AnnData and psutil. The tested development environment is recorded in `environments/core-win-py313.txt`; Linux will be validated separately.
+Use an environment with NumPy, SciPy, AnnData and psutil. The tested development environment is recorded in `environments/core-win-py313.txt`; the Linux Python 3.12 resolved package set is frozen in `environments/core-linux-py312.lock`. A clean isolated Linux install from this lock is still pending acceptance.
 
 ```powershell
 $env:PYTHONPATH = 'D:\SpatialMapKit\src'

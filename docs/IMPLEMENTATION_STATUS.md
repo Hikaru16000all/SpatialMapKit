@@ -31,7 +31,9 @@ All project writes are under `/data/linzishu/spatialmapkit`. Source is deployed 
 
 Actual core run: `outputs/paired-demo-v1/run_pearson`, completed worker and supervisor records, paired original-value outputs, separate `identity-evaluation.json`. No biological truth or prior sealed test was opened.
 
-Platform runtime: `runtime/platform-py312-v3`, successful preparation log `logs/platform-environment-v6.log`, installed package list retained. Compatibility pins include NumPy 2.0.2, AnnData 0.12.16, Scanpy 1.12.1, SpatialData 0.8.0, IO 0.7.1, Dask/Distributed 2026.6.0, xarray 2025.6.1, Zarr 3.2.1 and compatible Arrow/geospatial wheels. Earlier failed preparation logs remain. This inherited development environment is not yet a clean portable transitive lock.
+Platform runtime: `runtime/platform-py312-v3`, successful preparation log `logs/platform-environment-v6.log`, installed package list retained. Compatibility pins include NumPy 2.0.2, AnnData 0.12.16, Scanpy 1.12.1, SpatialData 0.8.0, IO 0.7.1, Dask/Distributed 2026.6.0, xarray 2025.6.1, Zarr 3.2.1 and compatible Arrow/geospatial wheels. Earlier failed preparation logs remain. The actual platform install still reuses system packages and has no clean transitive lock.
+
+Core Linux lock increment: `environments/core-linux-py312.lock` now resolves all direct and transitive core requirements for x86_64 manylinux_2_28 using the versions observed in the server's Python 3.12 development runtime. Resolution completed with uv; a fresh isolated Linux install and package execution from this lock are not yet verified.
 
 Linux Visium result: `outputs/visium_coronal_linux_v1`, original-file audit `source_audit.json`, exit 0, worker wall 31.01 s, sampled peak RSS 807,747,584 bytes and one CPU. Source/staged assets are under `data/visium_mouse_coronal`. No physical pixel calibration or independent biological truth is claimed.
 
@@ -65,7 +67,7 @@ Candidate real-data admission: the Xenium breast Sample 2 slide has 142,272 cell
 3. Platforms: real Visium counts/positions and Xenium cell counts/centroids have original-file audits. Qualify real HD, Stereo-seq, CosMx and MERFISH/MERSCOPE exports, expand Xenium layers/versions, physical calibration and membership evidence. Match export versions, not platform names alone.
 4. Reconstruction/resegmentation: full-resolution image execution is verified with partial visual QC. Qualify actual HD reconstruction, molecule/image registration and needed molecule backends; obtain appropriate independent quality evidence before recommending segmentation. Preserve failed/partial QC; reconstructed cells are not ground-truth boundaries.
 5. Scientific workflows: qualify approximately 2–3 complementary legal, maintained routes per task; source/environment/asset/version locks and native identity/adapter disclosures; paired RNA/ATAC/protein biological cases and resource measurements. Restricted MaxFuse/MARIO are not default integrated dependencies. No silent reversal of older project-specific method exclusions.
-6. Release: reproducible isolated environments; Linux/WSL2 installation; MCP client integration; full docs and examples; full requirement audit. Public release/licensing decision remains deferred as agreed.
+6. Release: clean isolated environment installation from the committed Linux lock; WSL2 installation; MCP client integration; full docs and examples; full requirement audit. Public release/licensing decision remains deferred as agreed.
 
 ## Known implementation limits
 
