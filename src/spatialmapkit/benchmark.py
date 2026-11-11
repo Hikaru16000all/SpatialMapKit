@@ -46,20 +46,34 @@ def read_manifest(path, kind):
     if not isinstance(cases, list) or not cases:
         raise ContractError("nonempty benchmark cases required")
     seen = set()
-    allowed_case = {"case_id", "dataset_id", "config"} if kind == "run" else {"case_id", "dataset_id", "run_directory", "identity_truth"}
+    required_case = {"case_id", "dataset_id", "config"} if kind == "run" else {"case_id", "dataset_id", "run_directory"}
+    allowed_case = required_case if kind == "run" else required_case | {"identity_truth", "modality_truth"}
     for case in cases:
-        if not isinstance(case, dict) or set(case) != allowed_case:
+        if not isinstance(case, dict) or not required_case <= set(case) or set(case) - allowed_case:
             raise ContractError("case fields must exactly match the run or evaluator schema")
+        if kind != "run" and not ({"identity_truth", "modality_truth"} & set(case)):
+            raise ContractError("evaluator requires identity_truth and/or modality_truth")
         identifier = case["case_id"]
         if not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", identifier):
             raise ContractError("case_id must be a safe unique identifier")
         if identifier in seen or not isinstance(case["dataset_id"], str) or not case["dataset_id"]:
             raise ContractError("duplicate case_id or missing dataset_id")
         seen.add(identifier)
-        for field in ({"config"} if kind == "run" else {"run_directory", "identity_truth"}):
+        for field in ({"config"} if kind == "run" else {"run_directory", "identity_truth"} & set(case)):
             if not isinstance(case[field], str) or not case[field]:
                 raise ContractError("case paths must be nonempty strings")
             case[field] = str((path.parent / case[field]).resolve())
+        if "modality_truth" in case:
+            modalities = case["modality_truth"]
+            if not isinstance(modalities, dict) or not modalities or set(modalities) - {"rna", "atac", "protein"}:
+                raise ContractError("modality_truth must contain rna/atac/protein evaluator specifications")
+            for spec in modalities.values():
+                if (not isinstance(spec, dict) or not {"observed", "evidence"} <= set(spec)
+                        or set(spec) - {"observed", "evidence", "memory_mib", "block_features"}
+                        or not isinstance(spec["observed"], str) or not spec["observed"]
+                        or spec["evidence"] not in {"paired_measured_modality", "heldout_features", "generated_auxiliary"}):
+                    raise ContractError("invalid evaluator modality specification")
+                spec["observed"] = str((path.parent / spec["observed"]).resolve())
     if kind == "run":
         timeout = manifest.get("total_timeout_seconds", 3600)
         if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0:
@@ -126,14 +140,34 @@ def evaluate_campaign(manifest_path, output_path):
             assignments = payload["assignments"]
             mapping = MappingResult(tuple(x["spatial_id"] for x in assignments), tuple(x["reference_id"] for x in assignments),
                 tuple(x["score"] for x in assignments), payload["task"], payload["provenance"])
-            truth = json.loads(Path(case["identity_truth"]).read_text(encoding="utf-8"))
-            metric = identity_metrics(mapping, truth)
-            record.update(status="evaluated", metric=metric, resource_usage=usage)
+            errors = {}
+            scored = False
+            if "identity_truth" in case:
+                try:
+                    truth = json.loads(Path(case["identity_truth"]).read_text(encoding="utf-8"))
+                    record["metric"] = identity_metrics(mapping, truth)
+                    scored = True
+                except Exception as exc:
+                    errors["identity"] = {"reason": str(exc), "error_type": type(exc).__name__}
+            if "modality_truth" in case:
+                from .modality_evaluation import evaluate_modality
+                modalities = {}
+                for modality, spec in case["modality_truth"].items():
+                    try:
+                        prediction = directory / ("selected_reference_rna.h5ad" if modality == "rna" else f"transferred_{modality}.h5ad")
+                        modalities[modality] = evaluate_modality(prediction, spec["observed"],
+                            evidence=spec["evidence"], memory_mib=spec.get("memory_mib", 512),
+                            block_features=spec.get("block_features", 64))
+                        scored = True
+                    except Exception as exc:
+                        errors[modality] = {"reason": str(exc), "error_type": type(exc).__name__}
+                record["modality_metrics"] = modalities
+            record.update(status="evaluated" if scored else "unscored", evaluation_errors=errors, resource_usage=usage)
         except Exception as exc:
             record.update(status="unscored", reason=str(exc), error_type=type(exc).__name__)
         results.append(record)
     report = {"cases": results, "total": len(results), "scored": sum(r["status"] == "evaluated" for r in results),
               "undefined_or_failed_scores_filled": False, "composite_ranking": None,
-              "claim": "per-case direct identity evidence only; no cross-dataset universal ranking"}
+              "claim": "separate per-case identity and declared modality evidence; no cross-dataset universal ranking"}
     write_json(output_path, report)
     return report

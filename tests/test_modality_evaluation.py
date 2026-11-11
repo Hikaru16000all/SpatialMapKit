@@ -1,0 +1,75 @@
+import json
+from pathlib import Path
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import sparse
+
+from spatialmapkit.errors import ContractError, ResourceLimit
+from spatialmapkit.modality_evaluation import evaluate_modality
+
+
+def make_pair(tmp_path):
+    measured = ad.AnnData(sparse.csr_matrix([[1., 4., 7.], [3., 4., 1.], [2., 4., 9.]]),
+        obs=pd.DataFrame(index=["s1", "s2", "s3"]), var=pd.DataFrame(index=["a", "constant", "b"]))
+    predicted = measured[[1, 2, 0], :].copy()
+    predicted.obs["spatial_id"] = predicted.obs_names
+    predicted.obs_names = ["assignment:0", "assignment:1", "assignment:2"]
+    predicted.uns["spatialmapkit_transfer"] = {"generated_values": False, "value_semantics": "selected_original_measurements"}
+    predicted.write_h5ad(tmp_path / "predicted.h5ad")
+    measured[[2, 0, 1], [2, 0, 1]].write_h5ad(tmp_path / "truth.h5ad")
+    return predicted, measured
+
+
+def test_both_axes_align_by_ids_and_constants_remain_undefined(tmp_path):
+    make_pair(tmp_path)
+    report = evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad",
+                               evidence="paired_measured_modality", block_features=1)
+    assert report["spatial_ids"] == ["s2", "s3", "s1"]
+    assert report["feature_ids"] == ["a", "constant", "b"]
+    assert report["pearson"] == [pytest.approx(1), None, pytest.approx(1)]
+    assert report["mse"] == 0 and report["valid"] == 2 and report["undefined"] == 1
+    assert report["provenance_verified_against_reference"] is False
+
+
+def test_modality_evaluation_rejects_missing_axes_generated_claims_and_budget(tmp_path):
+    predicted, measured = make_pair(tmp_path)
+    measured[:, :2].write_h5ad(tmp_path / "partial.h5ad")
+    with pytest.raises(ContractError, match="no silent intersection"):
+        evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "partial.h5ad", evidence="paired_measured_modality")
+    with pytest.raises(ResourceLimit, match="memory_mib"):
+        evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad", evidence="paired_measured_modality", memory_mib=1)
+    predicted.uns["spatialmapkit_transfer"]["generated_values"] = True
+    predicted.write_h5ad(tmp_path / "generated.h5ad")
+    with pytest.raises(ContractError, match="original-value transfer"):
+        evaluate_modality(tmp_path / "generated.h5ad", tmp_path / "truth.h5ad", evidence="paired_measured_modality")
+    report = evaluate_modality(tmp_path / "generated.h5ad", tmp_path / "truth.h5ad", evidence="generated_auxiliary")
+    assert report["evidence"] == "generated_auxiliary"
+
+
+def test_campaign_retains_one_modality_failure_without_discarding_another(tmp_path, monkeypatch):
+    from spatialmapkit.benchmark import evaluate_campaign, run_campaign
+    from spatialmapkit.examples import create_example
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
+    root = tmp_path / "example"
+    create_example(root)
+    run_manifest = tmp_path / "run.json"
+    run_manifest.write_text(json.dumps({"schema_version": 1, "total_timeout_seconds": 300,
+        "cases": [{"case_id": "paired", "dataset_id": "synthetic", "config": "example/mapping.json"}]}))
+    assert run_campaign(run_manifest, tmp_path / "campaign")["completed"] == 1
+    truth = ad.read_h5ad(tmp_path / "campaign/paired/transferred_protein.h5ad")
+    truth.obs_names = truth.obs["spatial_id"].tolist()
+    truth.write_h5ad(tmp_path / "protein_truth.h5ad")
+    evaluator = tmp_path / "evaluator.json"
+    evaluator.write_text(json.dumps({"schema_version": 1, "cases": [{"case_id": "paired", "dataset_id": "synthetic",
+        "run_directory": "campaign/paired", "identity_truth": "example/identity_truth.json", "modality_truth": {
+            "protein": {"observed": "protein_truth.h5ad", "evidence": "paired_measured_modality"},
+            "atac": {"observed": "missing_atac.h5ad", "evidence": "paired_measured_modality"}}}]}))
+    report = evaluate_campaign(evaluator, tmp_path / "evaluation.json")
+    case = report["cases"][0]
+    assert report["scored"] == 1 and case["metric"]["value"] == 1
+    assert case["modality_metrics"]["protein"]["mse"] == 0
+    assert "atac" in case["evaluation_errors"] and "atac" not in case["modality_metrics"]
+    assert not report["undefined_or_failed_scores_filled"]

@@ -1,0 +1,37 @@
+# Separate paired-modality and held-out-feature evaluation
+
+`evaluate-modality` reads predictions and observed evaluator data in a separate command. Mapping configurations, workers and MCP methods never receive the observed truth path. The evaluator uses `obs['spatial_id']` for selected-reference outputs (otherwise observation IDs), and observed `obs_names`; both feature axes use stable `var_names`. It requires identical complete cell/feature ID sets and explicitly reorders observed rows/columns. Missing, duplicated or extra identities fail without implicit intersections. Spot-capacity rows cannot masquerade as cell-level truth: repeated spatial IDs are rejected.
+
+```text
+spatialmapkit evaluate-modality --predicted RUN/transferred_atac.h5ad --observed EVALUATOR/observed_atac.h5ad --evidence paired_measured_modality --memory-mib 512 --block-features 64 --output NEW_REPORT.json
+```
+
+Evidence is explicitly `paired_measured_modality`, `heldout_features` or `generated_auxiliary`. Paired-measured mode requires the prediction's original-value transfer disclosure and rejects declared generated values. This is a provenance check, not independent verification against reference measurements. A held-out declaration does not itself prove training-feature exclusion. These source/split guarantees still require a qualified dataset/task protocol. Generated recovery never becomes measured transfer or reference-identity accuracy.
+
+Reports retain feature IDs, cell IDs, per-feature Pearson/Spearman/MSE, overall MSE and valid/undefined counts. Constant correlations remain JSON null and are excluded only from the explicitly reported valid-feature mean. Counts are not normalized, binarized, clipped or rescaled; depth affects raw MSE. ATAC detection AP/AUROC, stability, location/region metrics and common-valid-domain multi-method reports remain separate pending extensions. No metric is a universal composite score.
+
+H5ADs use backed access and dense feature blocks. The conservative memory estimate additionally accounts for a complete row span in backed sparse slicing, so a very wide ATAC matrix can require an explicitly larger budget even with small blocks. This estimate is not a kernel memory quota and does not make the evaluator universally scalable. Both files are closed on failure. Nonfinite input, negative measurements and error overflow fail rather than being replaced.
+
+## Campaign evaluation
+
+`benchmark-evaluate` cases retain `case_id`, `dataset_id`, `run_directory` and can specify `identity_truth`, `modality_truth`, or both. Each modality specification accepts `observed`, `evidence`, optional `memory_mib` and `block_features`. All relative evaluator paths resolve against that evaluator manifest. Example:
+
+```json
+{
+  "schema_version": 1,
+  "cases": [{
+    "case_id": "rna_to_atac",
+    "dataset_id": "YOUR_QUALIFIED_DATASET",
+    "run_directory": "campaign/rna_to_atac",
+    "modality_truth": {
+      "atac": {"observed": "evaluator/observed_atac.h5ad", "evidence": "paired_measured_modality", "memory_mib": 512}
+    }
+  }]
+}
+```
+
+RNA uses `selected_reference_rna.h5ad`; ATAC/protein use `transferred_atac.h5ad`/`transferred_protein.h5ad`. The evaluator first requires supervisor-verified run completion. Identity and modality failures are independent: a missing ATAC truth file is recorded in `evaluation_errors` while a valid identity/protein score remains. Failed scores are absent, never filled with zero. The campaign's `scored` count denotes cases with at least one evaluated result, not cases successful in every requested modality; inspect per-modality errors and valid coverage.
+
+## Current evidence
+
+Six associated modality/campaign tests passed. They exercise independently reordered cells/features, undefined constant features, strict axis coverage, rejection of generated-as-measured disclosures and insufficient memory, actual supervised synthetic mapping, and preservation of a valid protein/identity result alongside a failed ATAC evaluation. The campaign plumbing test deliberately uses a self-consistent synthetic output as its fixture and is not accuracy evidence. Real paired-assay qualification and consumed frozen biological splits remain incomplete.

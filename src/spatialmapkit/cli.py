@@ -84,6 +84,13 @@ def main(argv=None):
     evaluate.add_argument("mapping", type=Path)
     evaluate.add_argument("--identity-truth", type=Path, required=True)
     evaluate.add_argument("--output", type=Path, required=True)
+    modality = commands.add_parser("evaluate-modality", help="separate ID-aligned measured feature recovery")
+    modality.add_argument("--predicted", type=Path, required=True)
+    modality.add_argument("--observed", type=Path, required=True)
+    modality.add_argument("--evidence", choices=["paired_measured_modality", "heldout_features", "generated_auxiliary"], required=True)
+    modality.add_argument("--block-features", type=int, default=64)
+    modality.add_argument("--memory-mib", type=int, default=512)
+    modality.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "serve-mcp":
@@ -161,6 +168,12 @@ def main(argv=None):
         elif args.command == "methods":
             from .registry import method_catalog
             result = method_catalog()
+        elif args.command == "evaluate-modality":
+            from .modality_evaluation import evaluate_modality
+            from .workflow import write_json
+            result = evaluate_modality(args.predicted, args.observed, evidence=args.evidence,
+                block_features=args.block_features, memory_mib=args.memory_mib)
+            write_json(args.output, result)
         elif args.command == "example-reconstruction":
             from .examples import create_reconstruction_example
             result = create_reconstruction_example(args.directory)
