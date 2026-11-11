@@ -16,7 +16,7 @@ def identity_metrics(result, truth):
     return {"metric": "reference_identity_accuracy", "evidence": "direct_identity_truth",
             "valid": len(pairs), "total": len(result.spatial_ids),
             "value": sum(truth[s] == r for s, r in pairs) / len(pairs) if pairs else None,
-            "claim": "identity agreement on annotated spatial cells only"}
+            "claim": "identity agreement on annotated query units only; spatial provenance requires dataset evidence"}
 
 
 def feature_metrics(predicted, observed):

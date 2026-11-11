@@ -32,7 +32,7 @@ def tools():
         {"name": "get_job_status", "description": "Query detached job outcome and verify any live process by PID, creation time and command.",
          "inputSchema": {"type": "object", "properties": {"job_directory": {"type": "string"}},
              "required": ["job_directory"], "additionalProperties": False}},
-        {"name": "inspect_operation", "description": "Inspect a registered mapping/platform/reconstruction/segmentation configuration without running it.",
+        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation or paired-assay-control configuration without running it.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}},
              "required": ["config_path", "operation"], "additionalProperties": False}},

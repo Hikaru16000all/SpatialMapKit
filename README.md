@@ -41,6 +41,8 @@ Configuration paths resolve relative to the config file. Output must be a new ch
 
 Inputs contain finite nonnegative measured values, unique `obs_names` and `var_names`; paired modalities use the same stable reference identity in `obs_names`, in any order. Mapping uses the explicit shared feature intersection (at least two), without implicit normalization. Raw reference values are preserved for reconstruction. Optional `obsm['spatial']` is copied to selected rows.
 
+The cosine comparator retains sparse expression and computes the complete reference score matrix exactly; its estimates account for sparse paired-assay storage. Pearson remains dense. See [sparse comparator limits](docs/SPARSE_COMPARATORS.md). A bounded `snare_control` operation prepares a full-reference real RNA/ATAC assay self-control from original GSE126074 files; it is explicitly nonspatial and not generalization evidence. See [control preparation and evidence limits](docs/SNARE_ASSAY_CONTROL.md).
+
 For `spot_capacity`, add an integer `capacities` list in spatial row order and a `capacity_source` of `user`, `image_estimate` or `independent_estimate`. Benchmark-truth capacities are forbidden in production configs. Transferred spot-task output is one row per assigned reference cell with its `spatial_id`, not an automatically summed spot profile.
 
 Evaluation is separate:

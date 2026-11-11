@@ -118,6 +118,7 @@ def execute_control(config):
             "modality_truth": {"atac": {"observed": "evaluator/observed_atac.h5ad",
                 "evidence": "paired_measured_modality", "memory_mib": 1024, "block_features": 64}}}]})
         record = {"status": "completed", "operation": "snare_control", "dataset_id": "GSE126074_assay_control",
+            "source_observation_unit": "nucleus", "source_assay": "SNARE-seq joint nuclear RNA/chromatin",
             "reference_cells": rna.n_obs, "rna_features": rna.n_vars, "atac_features": atac.n_vars,
             "rna_nnz": rna.X.nnz, "atac_nnz": atac.X.nnz, "query_cells": n,
             "complete_original_count_and_axis_roundtrip": True,
