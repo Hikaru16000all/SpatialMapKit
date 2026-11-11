@@ -1,0 +1,32 @@
+import h5py
+import numpy as np
+import pytest
+from scipy import sparse
+
+from spatialmapkit.errors import ContractError, ResourceLimit
+from spatialmapkit.paired_10x import read_paired_10x
+
+
+def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
+    path = tmp_path / "source.h5"
+    values = sparse.csc_matrix([[1, 2], [9, 8], [3, 4]], dtype=np.int32)
+    with h5py.File(path, "w") as handle:
+        matrix = handle.create_group("matrix")
+        for name, array in (("data", values.data), ("indices", values.indices), ("indptr", values.indptr), ("shape", values.shape)):
+            matrix.create_dataset(name, data=array)
+        matrix.create_dataset("barcodes", data=[b"c2", b"c1"])
+        features = matrix.create_group("features")
+        features.create_dataset("id", data=[b"g1", b"p1", b"g2"])
+        features.create_dataset("name", data=[b"G1", b"CD1", b"G2"])
+        features.create_dataset("feature_type", data=[b"Gene Expression", b"Antibody Capture", b"Gene Expression"])
+    assays, info = read_paired_10x(path)
+    assert assays["rna"].obs_names.tolist() == assays["protein"].obs_names.tolist() == ["c2", "c1"]
+    np.testing.assert_array_equal(assays["rna"].X.toarray(), [[1, 3], [2, 4]])
+    np.testing.assert_array_equal(assays["protein"].X.toarray(), [[9], [8]])
+    assert info["rna_features"] == 2 and info["protein_features"] == 1
+    with pytest.raises(ResourceLimit):
+        read_paired_10x(path, memory_gib=0.01)
+    with h5py.File(path, "r+") as handle:
+        handle["matrix/barcodes"][1] = b"c2"
+    with pytest.raises(ContractError, match="duplicate"):
+        read_paired_10x(path)
