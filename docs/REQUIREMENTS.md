@@ -32,14 +32,14 @@ Local code: `D:\SpatialMapKit`; remote project: `/data/linzishu/spatialmapkit`. 
 
 | Requirement | Evidence needed | State |
 |---|---|---|
-| Unique cell and capacity spot mapping | Exhaustive small-graph correctness; forbidden-edge/infeasibility tests; actual workflow outputs | pending |
-| Paired RNA/ATAC/protein transfer | Reordered ID tests and original-value equality; real paired examples | pending |
-| Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | pending |
+| Unique cell and capacity spot mapping | Exhaustive small-graph correctness; forbidden-edge/infeasibility tests; actual workflow outputs | core verified; real-data acceptance pending |
+| Paired RNA/ATAC/protein transfer | Reordered ID tests and original-value equality; real paired examples | synthetic verified; real examples pending |
+| Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | local Windows and gs150 Linux verified; clean WSL2 installation pending |
 | Scientific method routes/version isolation | Actual native runs, recorded versions, adaptations and licenses | pending |
 | Six platform families | Representative real export read and axis/coordinate validation per version | pending |
 | Reconstruction/resegmentation | Actual image/molecule processing, retained membership and QC | pending |
 | Benchmark evaluation and plugin SDK | Isolated evaluation, fixed splits, failure/undefined reporting; third-party plugin example | pending |
-| MCP and Skill | Protocol invocation and bounded execution checks; usable documented Skill | pending |
+| MCP and Skill | Protocol invocation and bounded execution checks; usable documented Skill | implemented/tested; client integration and durable jobs pending |
 | Resource controls/durable execution | Timeout/RAM/disk enforcement and disconnect-independent job evidence | pending |
-| Server scale | Measured 10k × 100k case; method-specific peak RSS/time | pending |
+| Server scale | Measured 10k × 100k case; method-specific peak RSS/time | constructed sparse decoder/IO verified; scientific methods pending |
 | Full release | All preceding requirements verified; clean committed source and audited release artifacts | pending |
