@@ -52,6 +52,10 @@ def main(argv=None):
     fetch_model = commands.add_parser("fetch-model", help="prepare a fixed native release model for offline use")
     fetch_model.add_argument("--model", choices=["2D_versatile_he", "2D_versatile_fluo"], required=True)
     fetch_model.add_argument("--output", type=Path, required=True)
+    preview = commands.add_parser("preview-segmentation", help="render a source/boundary diagnostic without altering masks")
+    preview.add_argument("--image", type=Path, required=True)
+    preview.add_argument("--labels", type=Path, required=True)
+    preview.add_argument("--output", type=Path, required=True)
     stage = commands.add_parser("stage-visium", help="safely stage spatial archive without copying original counts")
     stage.add_argument("--counts", type=Path, required=True)
     stage.add_argument("--spatial-archive", type=Path, required=True)
@@ -76,6 +80,9 @@ def main(argv=None):
             from .mcp_server import serve
             serve(args.root)
             return 0
+        elif args.command == "preview-segmentation":
+            from .previews import segmentation_preview
+            result = segmentation_preview(args.image, args.labels, args.output)
         elif args.command == "fetch-model":
             from .segmentation import fetch_model_bundle
             result = fetch_model_bundle(args.model, args.output)
