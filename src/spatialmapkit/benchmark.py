@@ -29,8 +29,9 @@ def frozen_group_split(units, *, group_kind, seed=0):
     n_validation = max(1, int(len(groups) * 0.2))
     group_assignment = {g: "test" if i < n_test else "validation" if i < n_test + n_validation else "train"
                         for i, g in enumerate(shuffled)}
-    return {"schema_version": 1, "seed": seed, "group_kind": group_kind,
-        "groups": group_assignment, "units": {k: group_assignment[v] for k, v in units.items()},
+    return {"schema_version": 2, "seed": seed, "group_kind": group_kind,
+        "groups": group_assignment, "group_by_unit": dict(units),
+        "units": {k: group_assignment[v] for k, v in units.items()},
         "generalization_claim": f"{group_kind}-held-out only; other independence requires evidence"}
 
 
@@ -39,7 +40,7 @@ def read_manifest(path, kind):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
         raise ContractError("benchmark schema_version must be 1")
-    allowed = {"schema_version", "cases", "total_timeout_seconds"} if kind == "run" else {"schema_version", "cases"}
+    allowed = {"schema_version", "cases", "total_timeout_seconds", "partition"} if kind == "run" else {"schema_version", "cases", "partition"}
     if set(manifest) - allowed:
         raise ContractError("unknown benchmark manifest fields; evaluator truth belongs in a separate manifest")
     cases = manifest.get("cases")
@@ -47,7 +48,8 @@ def read_manifest(path, kind):
         raise ContractError("nonempty benchmark cases required")
     seen = set()
     required_case = {"case_id", "dataset_id", "config"} if kind == "run" else {"case_id", "dataset_id", "run_directory"}
-    allowed_case = required_case if kind == "run" else required_case | {"identity_truth", "modality_truth"}
+    split_fields = {"split_manifest", "unit_id"}
+    allowed_case = required_case | split_fields if kind == "run" else required_case | {"identity_truth", "modality_truth"} | split_fields
     for case in cases:
         if not isinstance(case, dict) or not required_case <= set(case) or set(case) - allowed_case:
             raise ContractError("case fields must exactly match the run or evaluator schema")
@@ -59,7 +61,9 @@ def read_manifest(path, kind):
         if identifier in seen or not isinstance(case["dataset_id"], str) or not case["dataset_id"]:
             raise ContractError("duplicate case_id or missing dataset_id")
         seen.add(identifier)
-        for field in ({"config"} if kind == "run" else {"run_directory", "identity_truth"} & set(case)):
+        if set(case) & split_fields and not split_fields <= set(case):
+            raise ContractError("split_manifest and unit_id must be provided together")
+        for field in ({"config"} if kind == "run" else {"run_directory", "identity_truth"} & set(case)) | ({"split_manifest"} & set(case)):
             if not isinstance(case[field], str) or not case[field]:
                 raise ContractError("case paths must be nonempty strings")
             case[field] = str((path.parent / case[field]).resolve())
@@ -74,11 +78,39 @@ def read_manifest(path, kind):
                         or spec["evidence"] not in {"paired_measured_modality", "heldout_features", "generated_auxiliary"}):
                     raise ContractError("invalid evaluator modality specification")
                 spec["observed"] = str((path.parent / spec["observed"]).resolve())
+        if "split_manifest" in case:
+            split_path = Path(case["split_manifest"])
+            try:
+                split = json.loads(split_path.read_text(encoding="utf-8"))
+                unit_id = case["unit_id"]
+                if (not isinstance(unit_id, str) or not unit_id or split.get("schema_version") != 2
+                        or split.get("group_kind") not in {"donor", "animal", "section"}
+                        or not isinstance(split.get("groups"), dict) or not isinstance(split.get("units"), dict)
+                        or unit_id not in split["units"] or unit_id not in split.get("group_by_unit", {})):
+                    raise ValueError("invalid frozen split binding")
+                group_id = split["group_by_unit"][unit_id]
+                partition = split["units"][unit_id]
+                if split["groups"].get(group_id) != partition or partition not in {"train", "validation", "test"}:
+                    raise ValueError("inconsistent frozen split assignment")
+            except Exception as exc:
+                raise ContractError(f"invalid split binding for case {identifier}: {exc}") from exc
+            case["split_binding"] = {"split_manifest": str(split_path), "unit_id": unit_id,
+                "group_id": group_id, "group_kind": split["group_kind"], "partition": partition,
+                "seed": split.get("seed")}
+            selected_partition = manifest.get("partition")
+            if selected_partition not in {"train", "validation", "test"}:
+                raise ContractError("split-bound campaigns must select a train, validation or test partition")
+            if partition != selected_partition:
+                raise ContractError(f"case {identifier} is assigned to {partition}, not selected partition {selected_partition}")
+        elif "partition" in manifest:
+            raise ContractError("partition selection requires every case to bind a frozen split unit")
     if kind == "run":
         timeout = manifest.get("total_timeout_seconds", 3600)
         if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0:
             raise ContractError("total_timeout_seconds must be a positive integer")
         manifest["total_timeout_seconds"] = timeout
+    if "partition" in manifest and manifest["partition"] not in {"train", "validation", "test"}:
+        raise ContractError("partition must be train, validation or test")
     return manifest
 
 
@@ -100,6 +132,8 @@ def run_campaign(manifest_path, output_directory):
         timeout = config.get("budget", {}).get("timeout_seconds", 1800)
         record = {"case_id": identifier, "dataset_id": case["dataset_id"], "method": config["method"],
                   "task": config["task"], "run_directory": config["output"], "formal_result": False}
+        if "split_binding" in case:
+            record["split_binding"] = case["split_binding"]
         if timeout > remaining:
             record.update(status="budget_blocked", reason="declared case timeout does not fit remaining campaign budget")
         else:
@@ -132,6 +166,13 @@ def evaluate_campaign(manifest_path, output_path):
         record = {"case_id": case["case_id"], "dataset_id": case["dataset_id"]}
         directory = Path(case["run_directory"])
         try:
+            if "split_binding" in case:
+                campaign_manifest = json.loads((directory.parent / "manifest.json").read_text(encoding="utf-8"))
+                run_cases = {item["case_id"]: item for item in campaign_manifest.get("cases", [])}
+                run_case = run_cases.get(case["case_id"], {})
+                if run_case.get("split_binding") != case["split_binding"]:
+                    raise ContractError("evaluator split binding does not match the method campaign")
+                record["split_binding"] = case["split_binding"]
             usage = json.loads((directory / "resource_usage.json").read_text(encoding="utf-8"))
             completion = json.loads((directory / "result.json").read_text(encoding="utf-8"))
             if usage.get("worker_exit_code") != 0 or usage.get("termination_reason") or completion.get("status") != "completed":
