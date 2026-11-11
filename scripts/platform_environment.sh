@@ -16,10 +16,10 @@ if [ ! -e "$PROJECT/runtime/platform-py312" ]; then
   python3 -m venv --system-site-packages "$PROJECT/runtime/platform-py312"
 fi
 PYTHON="$PROJECT/runtime/platform-py312/bin/python"
-"$PYTHON" -m pip install --disable-pip-version-check \
+"$PYTHON" -m pip install --disable-pip-version-check --only-binary=pyarrow \
   'numpy==2.0.2' 'scipy==1.14.1' 'anndata==0.11.1' 'psutil==7.0.0' \
   'spatialdata==0.8.0' 'spatialdata-io==0.7.1' 'bin2cell==0.3.5' \
-  'opencv-python-headless==4.13.0.92' 'fastparquet==2024.11.0'
+  'opencv-python-headless==4.13.0.92' 'fastparquet==2024.11.0' 'pyarrow==19.0.1'
 "$PYTHON" -m pip install --disable-pip-version-check --no-deps --no-build-isolation -e "$PROJECT/source"
 "$PYTHON" -c 'import bin2cell, spatialdata_io, spatialdata; print("platform_imports_passed",bin2cell.__version__,spatialdata.__version__)'
 "$PYTHON" -m pip list --format=json > "$PROJECT/runtime/platform-py312/installed-packages.json"
