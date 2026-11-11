@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "platform": "visium",
+  "source": "../../../data/visium_mouse_coronal/staged",
+  "output": "../../../outputs/visium_coronal_linux_v1",
+  "dataset_id": "V1_Adult_Mouse_Brain",
+  "export_version": "spaceranger-1.1.0",
+  "spatial_unit": "spot",
+  "coordinate_unit": "pixel",
+  "coordinate_system": "full_resolution_image_pixels",
+  "estimated_memory_gib": 2,
+  "reader_options": {"counts_file": "../raw/V1_Adult_Mouse_Brain_filtered_feature_bc_matrix.h5"},
+  "save_spatialdata": true,
+  "budget": {"memory_gib": 4, "disk_gib": 0.1, "threads": 1, "timeout_seconds": 300, "max_output_gib": 2}
+}
