@@ -58,6 +58,8 @@ Overview and fixed central 1,000×1,000-pixel ROI were inspected. Tissue nuclear
 
 ## Required next increments (all remain in scope)
 
+Candidate real-data admission: the local Xenium breast Sample 2 slide has 142,272 cells while the available Chromium Flex original matrix has 30,365 barcodes. Full-slide one-to-one mapping is infeasible. The source description distinguishes the Flex-associated Sample 1 from Xenium Sample 2, so same-donor pairing and independent identity truth must not be assumed. See `docs/XENIUM_BREAST_REFERENCE_ADMISSION.md`; a declared region or suitable larger reference still needs qualification.
+
 1. Production execution: abrupt network-loss/long-training survival, resumable immutable stage records, stronger enforcement where supported, cancellation/timeout monitoring across environments. Linux detached execution outliving its submitting SSH invocation is verified; local detached execution, cancellation, timeout, stale PID rejection and disk-failure tests exist.
 2. Benchmark SDK: qualified dataset/task registries and split consumption, additional direct/auxiliary metrics, common-valid-domain comparison, richer method/resource reports and biological custom-method examples. Truth-free orchestration and separate identity-evaluation campaigns are implemented/tested.
 3. Platforms: real Visium counts/positions and Xenium cell counts/centroids have original-file audits. Qualify real HD, Stereo-seq, CosMx and MERFISH/MERSCOPE exports, expand Xenium layers/versions, physical calibration and membership evidence. Match export versions, not platform names alone.

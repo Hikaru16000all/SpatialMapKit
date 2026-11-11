@@ -1,0 +1,9 @@
+# Xenium breast preview reference admission
+
+The locally available original Chromium Flex HDF5 is `E:\Benchmarking\reference\visium\10x_xenium_preview_scffpe\Chromium_FFPE_Human_Breast_Cancer_Chromium_FFPE_Human_Breast_Cancer_count_sample_filtered_feature_bc_matrix.h5`. Its HDF5 matrix metadata reports 18,082 Gene Expression features by 30,365 barcodes. The previously audited Xenium preview Sample 2 export contains 142,272 segmented cells and 288 RNA features.
+
+These full axes fail this project's cell-unique contract: 142,272 spatial cells cannot each receive a distinct reference among 30,365 barcodes. No mapping should fabricate or reuse references, quietly reduce the spatial cells, or represent this pair as a complete full-slide run. A prospective, explicitly documented spatial region or an independently justified larger reference could be evaluated as a separate task; its scope and reference provenance must be declared before execution. A region is not a full-slide result.
+
+The [10x original preview description](https://marketo-preview.10xgenomics.com/cn/products/xenium-in-situ/preview-dataset-human-breast) distinguishes Sample 1 and Sample 2 breast tissue blocks and describes the Chromium Flex preparation alongside Sample 1. The local Xenium import is Sample 2. Treat this as cross-sample material; same-donor equivalence is not established here. The official description also says some annotations were transferred from Flex for Sample 1: those labels cannot automatically serve as independent truth for a Flex-based mapping comparison.
+
+The reference's 30,365 barcodes are an HDF5 source-axis count, not evidence that every barcode passes downstream quality or is represented by a complete cell. Feature correspondence, any region selection, independent truth, resource estimate and source-version admission remain pending. No candidate subset, hidden truth, method score or biological ranking was produced by this admission check.
