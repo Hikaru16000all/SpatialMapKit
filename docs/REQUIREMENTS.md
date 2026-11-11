@@ -36,7 +36,7 @@ Local code: `D:\SpatialMapKit`; remote project: `/data/linzishu/spatialmapkit`. 
 | Paired RNA/ATAC/protein transfer | Reordered ID tests and original-value equality; real paired examples | synthetic verified; real examples pending |
 | Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | local Windows and gs150 Linux verified; clean WSL2 installation pending |
 | Scientific method routes/version isolation | Actual native runs, recorded versions, adaptations and licenses | pending |
-| Six platform families | Representative real export read and axis/coordinate validation per version | native entrypoints exist; real Visium 1.1.0 audited; remaining five families pending |
+| Six platform families | Representative real export read and axis/coordinate validation per version | real Visium 1.1.0 and Xenium 1.4.0.6 cell RNA/centroids audited; Xenium additional layers/versions and remaining four families pending |
 | Reconstruction/resegmentation | Actual image/molecule processing, retained membership and QC | constructed Bin2cell verified; fullres native image execution verified with partial visual QC; real HD/molecule registration and independent quality evidence pending |
 | Benchmark evaluation and plugin SDK | Isolated evaluation, fixed splits, failure/undefined reporting; third-party plugin example | pending |
 | MCP and Skill | Protocol invocation and bounded execution checks; usable documented Skill | typed operations/Skill/jobs implemented and tested; broad client integration pending |
