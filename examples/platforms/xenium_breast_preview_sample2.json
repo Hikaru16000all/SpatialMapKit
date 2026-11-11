@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "platform": "xenium",
+  "source": "/data/linzishu/spatialmapkit/data/xenium_breast_sample2_v1",
+  "output": "/data/linzishu/spatialmapkit/outputs/xenium_breast_linux_v1",
+  "dataset_id": "10x_xenium_breast_preview_sample2",
+  "export_version": "xenium-1.4.0.6",
+  "spatial_unit": "cell",
+  "coordinate_unit": "micrometer",
+  "coordinate_system": "xenium_native_cell_centroids",
+  "estimated_memory_gib": 4,
+  "reader_options": {
+    "cells_boundaries": true,
+    "nucleus_boundaries": true,
+    "cells_labels": false,
+    "nucleus_labels": false,
+    "cells_as_circles": false,
+    "transcripts": false,
+    "morphology_mip": false,
+    "morphology_focus": false,
+    "aligned_images": false,
+    "cells_table": true,
+    "gex_only": true
+  },
+  "save_spatialdata": true,
+  "budget": {
+    "memory_gib": 6,
+    "disk_gib": 0.1,
+    "threads": 1,
+    "timeout_seconds": 600,
+    "max_output_gib": 2
+  }
+}
