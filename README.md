@@ -15,7 +15,20 @@ Pearson and cosine are transparent reference comparators, **not certified best-p
 
 ## Run from source
 
-Use an environment with NumPy, SciPy, AnnData and psutil. The tested development environment is recorded in `environments/core-win-py313.txt`; the Linux Python 3.12 resolved package set is frozen in `environments/core-linux-py312.lock`. A clean isolated Linux install from this lock is still pending acceptance.
+The Linux Python 3.12 core set is frozen in `environments/core-linux-py312.lock` and was installed in a clean isolated venv on gs150. The lock targets x86_64 manylinux_2_28, including h5py 3.15.1. The separate platform and segmentation runtimes have their own requirements and are not covered by this core lock.
+
+Install the locked core on Linux:
+
+```bash
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install --only-binary=:all: -r environments/core-linux-py312.lock
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
+python -m spatialmapkit methods
+```
+
+The h5py 3.15.1 pin has a CPython 3.12 Linux wheel on [PyPI](https://pypi.org/project/h5py/3.15.1/). `--only-binary=:all:` makes installation fail clearly if a compatible wheel is unavailable instead of compiling native dependencies implicitly. The editable install uses the setuptools version pinned in the lock.
 
 ```powershell
 $env:PYTHONPATH = 'D:\SpatialMapKit\src'
