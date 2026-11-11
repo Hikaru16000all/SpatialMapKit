@@ -12,6 +12,10 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("methods", help="list actual implementation status")
+    reference = commands.add_parser("import-10x-reference", help="import complete source Gene Expression axis from 10x HDF5")
+    reference.add_argument("source", type=Path)
+    reference.add_argument("--output", type=Path, required=True)
+    reference.add_argument("--memory-gib", type=float, default=4)
     region = commands.add_parser("select-region", help="select all cells inside an explicit source-coordinate rectangle")
     region.add_argument("source", type=Path)
     region.add_argument("--output", type=Path, required=True)
@@ -99,7 +103,10 @@ def main(argv=None):
     modality.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "select-region":
+        if args.command == "import-10x-reference":
+            from .data import import_10x_reference
+            result = import_10x_reference(args.source, args.output, memory_gib=args.memory_gib)
+        elif args.command == "select-region":
             from .region import select_rectangle
             result = select_rectangle(args.source, args.output, bounds=args.bounds,
                                       coordinate_system=args.coordinate_system, reason=args.reason)

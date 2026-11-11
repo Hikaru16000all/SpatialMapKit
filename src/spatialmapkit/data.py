@@ -6,7 +6,7 @@ import h5py
 import numpy as np
 from scipy import sparse
 
-from .errors import ContractError
+from .errors import ContractError, ResourceLimit
 from .matching import checked_ids
 
 
@@ -41,6 +41,53 @@ def matrix_storage(path):
     # Include raw/count, float64 working, normalization and index copies.
     return {"shape": shape, "sparse": is_sparse, "stored_entries": entries,
             "working_bytes": entries * (64 if is_sparse else 32) + sum(shape) * 64}
+
+
+def import_10x_reference(source, output, *, memory_gib=4):
+    """Import the complete original Gene Expression axis from a 10x HDF5 matrix."""
+    source, output = Path(source).resolve(), Path(output).resolve()
+    if not source.is_file() or output.exists() or not output.parent.is_dir():
+        raise ContractError("source must exist and output must be new with an existing parent")
+    if not isinstance(memory_gib, (int, float)) or isinstance(memory_gib, bool) or not np.isfinite(memory_gib) or memory_gib <= 0:
+        raise ContractError("memory_gib must be finite and positive")
+    import pandas as pd
+    from .workflow import write_json
+    with h5py.File(source, "r") as handle:
+        matrix = handle["matrix"]
+        shape = tuple(int(value) for value in matrix["shape"][:])
+        estimated = int(matrix["data"].size) * 64 + sum(shape) * 256 + 256 * 1024**2
+        if estimated > memory_gib * 1024**3:
+            raise ResourceLimit("10x reference exceeds declared memory estimate")
+        cells = checked_ids(matrix["barcodes"].asstr()[:].tolist(), "10x barcodes")
+        feature_group = matrix["features"]
+        ids = feature_group["id"].asstr()[:].tolist()
+        names = feature_group["name"].asstr()[:].tolist()
+        kinds = feature_group["feature_type"].asstr()[:].tolist()
+        if shape != (len(ids), len(cells)) or len(names) != len(ids) or len(kinds) != len(ids):
+            raise ContractError("10x feature or barcode axes do not match matrix")
+        positions = [i for i, kind in enumerate(kinds) if kind == "Gene Expression"]
+        selected_ids = checked_ids([ids[i] for i in positions], "10x gene IDs")
+        values = matrix["data"][:]
+        if not np.isfinite(values).all() or (values < 0).any():
+            raise ContractError("10x counts must be finite and nonnegative")
+        original = sparse.csc_matrix((values, matrix["indices"][:], matrix["indptr"][:]), shape=shape).T.tocsr()[:, positions]
+    result = ad.AnnData(original, obs=pd.DataFrame(index=list(cells)),
+        var=pd.DataFrame({"source_name": [names[i] for i in positions]}, index=list(selected_ids)))
+    output.mkdir()
+    try:
+        result.write_h5ad(output / "reference_rna.h5ad")
+        written = ad.read_h5ad(output / "reference_rna.h5ad")
+        if written.obs_names.tolist() != list(cells) or written.var_names.tolist() != list(selected_ids) or (written.X != original).nnz:
+            raise ContractError("written reference differs from original source axis or values")
+        report = {"status": "completed", "source": str(source), "cells": len(cells), "gene_features": len(selected_ids),
+            "source_feature_types": sorted(set(kinds)), "excluded_non_gene_features": len(ids) - len(positions),
+            "original_counts_and_axes_roundtrip": True, "estimated_working_bytes": estimated,
+            "claim": "full original Gene Expression reference; identity and sample correspondence not inferred"}
+        write_json(output / "result.json", report)
+        return report
+    except Exception as exc:
+        write_json(output / "failure.json", {"status": "failed", "error_type": type(exc).__name__, "message": str(exc)})
+        raise
 
 
 def transfer_paired(result, modality, *, modality_name, paired_reference_ids=None):

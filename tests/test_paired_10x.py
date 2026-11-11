@@ -5,6 +5,7 @@ from scipy import sparse
 
 from spatialmapkit.errors import ContractError, ResourceLimit
 from spatialmapkit.paired_10x import read_paired_10x, prepare_assay_control
+from spatialmapkit.data import import_10x_reference
 
 
 def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
@@ -24,9 +25,12 @@ def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
     np.testing.assert_array_equal(assays["rna"].X.toarray(), [[1, 3], [2, 4]])
     np.testing.assert_array_equal(assays["protein"].X.toarray(), [[9], [8]])
     assert info["rna_features"] == 2 and info["protein_features"] == 1
+    imported = import_10x_reference(path, tmp_path / "reference")
+    assert imported["cells"] == 2 and imported["excluded_non_gene_features"] == 1
+    import anndata as ad
+    np.testing.assert_array_equal(ad.read_h5ad(tmp_path / "reference/reference_rna.h5ad").X.toarray(), [[1, 3], [2, 4]])
     report = prepare_assay_control(path, tmp_path / "control", query_cells=1)
     assert report["query_in_reference"] and report["complete_original_count_and_axis_roundtrip"]
-    import anndata as ad
     np.testing.assert_array_equal(ad.read_h5ad(tmp_path / "control/evaluator/observed_protein.h5ad").X.toarray(), [[9]])
     with pytest.raises(ResourceLimit):
         read_paired_10x(path, memory_gib=0.01)
