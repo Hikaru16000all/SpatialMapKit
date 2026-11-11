@@ -1,0 +1,147 @@
+"""One immutable run from a truth-free user configuration."""
+from dataclasses import fields
+from importlib.metadata import version
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+
+import numpy as np
+
+from . import __version__
+from .data import common_expression, matrix_shape, read_matrix, transfer_paired
+from .errors import ContractError
+from .matching import assign_cells, assign_spots
+from .methods import correlation_scores
+from .resources import Budget, estimate_dense, preflight
+
+
+def write_json(path, value):
+    with Path(path).open("x", encoding="utf-8") as stream:
+        json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.write("\n")
+
+
+def load_config(path):
+    config_path = Path(path).resolve()
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ContractError("configuration must be an object")
+    allowed = {"schema_version", "task", "method", "spatial", "reference", "output",
+               "budget", "capacities", "capacity_source", "paired_modalities"}
+    if set(config) - allowed:
+        raise ContractError(f"unknown/method-forbidden configuration fields: {sorted(set(config) - allowed)}")
+    if config.get("schema_version") != 1:
+        raise ContractError("schema_version must be 1")
+    if config.get("task") not in {"cell_unique", "spot_capacity"}:
+        raise ContractError("unknown task")
+    if config.get("method") not in {"pearson", "cosine"}:
+        raise ContractError("method not available; use methods to inspect validated routes")
+    for key in ("spatial", "reference", "output"):
+        if not isinstance(config.get(key), str) or not config[key]:
+            raise ContractError(f"{key} path required")
+        config[key] = str((config_path.parent / config[key]).resolve())
+    if config.get("capacity_source") == "benchmark_truth":
+        raise ContractError("benchmark truth capacities are forbidden in production run inputs")
+    if config["task"] == "cell_unique" and ("capacities" in config or "capacity_source" in config):
+        raise ContractError("capacity inputs only apply to the spot task")
+    if config["task"] == "spot_capacity" and ("capacities" not in config or "capacity_source" not in config):
+        raise ContractError("spot task requires capacities and capacity_source")
+    if not isinstance(config.get("budget", {}), dict):
+        raise ContractError("budget must be an object")
+    if set(config.get("budget", {})) - {f.name for f in fields(Budget)}:
+        raise ContractError("unknown budget field")
+    Budget(**config.get("budget", {}))
+    modalities = config.get("paired_modalities", {})
+    if not isinstance(modalities, dict) or set(modalities) - {"rna", "atac", "protein"}:
+        raise ContractError("paired_modalities must map rna/atac/protein to H5AD paths")
+    config["paired_modalities"] = {name: str((config_path.parent / value).resolve())
+                                    for name, value in modalities.items()}
+    return config
+
+
+def inspect_run(config):
+    ns, gs = matrix_shape(config["spatial"])
+    nr, gr = matrix_shape(config["reference"])
+    slots = None
+    if config["task"] == "spot_capacity":
+        capacities = np.asarray(config["capacities"])
+        if capacities.shape != (ns,) or capacities.dtype.kind not in "iu" or (capacities < 0).any():
+            raise ContractError("spot capacities must be aligned nonnegative integers")
+        slots = sum(int(x) for x in capacities)
+    if (slots if slots is not None else ns) > nr:
+        raise ContractError("not enough distinct reference cells for complete mapping")
+    estimated = estimate_dense(ns, nr, max(gs, gr), slots=slots)
+    # Include worst-case dense selected modality data in the memory estimate.
+    for path in config.get("paired_modalities", {}).values():
+        rows, columns = matrix_shape(path)
+        estimated += (rows + (slots if slots is not None else ns)) * columns * 16
+    output = Path(config["output"])
+    if output.exists():
+        raise ContractError("output already exists; use a new run directory")
+    if not output.parent.is_dir():
+        raise ContractError("create/select an existing output parent")
+    resource = preflight(estimated, Budget(**config.get("budget", {})), output.parent)
+    return dict(resource, spatial_shape=[ns, gs], reference_shape=[nr, gr])
+
+
+def code_identity():
+    root = Path(__file__).resolve().parents[2]
+    try:
+        commit = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"],
+                                          stderr=subprocess.DEVNULL, text=True).strip()
+        dirty = bool(subprocess.check_output(["git", "-C", str(root), "status", "--porcelain"], text=True).strip())
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        commit, dirty = "unavailable", None
+    return {"package_version": __version__, "git_commit": commit, "worktree_dirty": dirty,
+            "dependencies": {name: version(name) for name in ("numpy", "scipy", "anndata", "psutil")}}
+
+
+def execute(config):
+    inspection = inspect_run(config)
+    output = Path(config["output"])
+    output.mkdir()
+    started = time.monotonic()
+    write_json(output / "run_config.json", dict(config, code_version=code_identity()))
+    write_json(output / "preflight.json", inspection)
+    try:
+        spatial = read_matrix(config["spatial"])
+        reference = read_matrix(config["reference"])
+        left, right, genes = common_expression(spatial, reference)
+        scores, support = correlation_scores(left, right, metric=config["method"])
+        provenance = {"method": config["method"], "method_status": "reference_comparator",
+                      "score_semantics": "similarity", "shared_features": genes,
+                      "truth_read": False, "reference_pool_subsampled": False}
+        args = (scores, support, spatial.obs_names.tolist(), reference.obs_names.tolist())
+        if config["task"] == "cell_unique":
+            result = assign_cells(*args, provenance=provenance)
+        else:
+            result = assign_spots(*args, config["capacities"], capacity_source=config["capacity_source"],
+                                  provenance=provenance)
+        # Native comparator scores and explicit support remain available for audit.
+        np.savez_compressed(output / "native_scores.npz", scores=scores, support=support,
+                            spatial_ids=np.asarray(spatial.obs_names, dtype=str),
+                            reference_ids=np.asarray(reference.obs_names, dtype=str))
+        write_json(output / "mapping.json", result.as_dict())
+        reconstruction = transfer_paired(result, reference, modality_name="rna")
+        if "spatial" in spatial.obsm:
+            by_id = {name: i for i, name in enumerate(spatial.obs_names)}
+            reconstruction.obsm["spatial"] = np.asarray(spatial.obsm["spatial"])[[by_id[s] for s in result.spatial_ids]]
+        reconstruction.write_h5ad(output / "selected_reference_rna.h5ad")
+        for name, path in config.get("paired_modalities", {}).items():
+            paired = read_matrix(path)
+            transferred = transfer_paired(result, paired, modality_name=name)
+            if "spatial" in reconstruction.obsm:
+                transferred.obsm["spatial"] = reconstruction.obsm["spatial"].copy()
+            transferred.write_h5ad(output / f"transferred_{name}.h5ad")
+        report = {"status": "completed", "task": result.task, "assignments": len(result.reference_ids),
+                  "unique_reference_count": len(set(result.reference_ids)), "truth_read": False,
+                  "elapsed_seconds": time.monotonic() - started,
+                  "claim": "complete unique mapping and original measured-value transfer; accuracy not evaluated"}
+        write_json(output / "result.json", report)
+        return report
+    except Exception as exc:
+        write_json(output / "failure.json", {"status": "failed", "error_type": type(exc).__name__,
+                   "message": str(exc), "partial_outputs_are_not_success": True})
+        raise

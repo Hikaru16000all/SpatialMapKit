@@ -1,0 +1,83 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+import pytest
+
+from spatialmapkit.errors import ContractError, ResourceLimit
+from spatialmapkit.resources import Budget, preflight
+from spatialmapkit.workflow import execute, inspect_run, load_config
+
+
+def make_case(tmp_path):
+    reference = ad.AnnData(np.array([[1, 2, 7], [7, 2, 1], [2, 8, 1]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    spatial = reference[[1, 0], :].copy()
+    spatial.obs_names = ["s1", "s2"]
+    spatial.obsm["spatial"] = np.array([[10, 20], [30, 40]])
+    protein = ad.AnnData(np.array([[30, 31], [10, 11], [20, 21]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r3", "r1", "r2"]), var=pd.DataFrame(index=["p1", "p2"]))
+    for name, data in [("reference", reference), ("spatial", spatial), ("protein", protein)]:
+        data.write_h5ad(tmp_path / f"{name}.h5ad")
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"schema_version": 1, "task": "cell_unique", "method": "pearson",
+        "spatial": "spatial.h5ad", "reference": "reference.h5ad", "output": "run",
+        "paired_modalities": {"protein": "protein.h5ad"},
+        "budget": {"memory_gib": 2, "disk_gib": 0.001, "threads": 1, "timeout_seconds": 60}}))
+    return path
+
+
+def test_run_preserves_original_values_and_coordinates(tmp_path):
+    path = make_case(tmp_path)
+    config = load_config(path)
+    assert inspect_run(config)["spatial_shape"] == [2, 3]
+    result = execute(config)
+    assert result["status"] == "completed" and result["truth_read"] is False
+    mapping = json.loads((tmp_path / "run/mapping.json").read_text())
+    assert [p["reference_id"] for p in mapping["assignments"]] == ["r2", "r1"]
+    protein = ad.read_h5ad(tmp_path / "run/transferred_protein.h5ad")
+    np.testing.assert_array_equal(protein.X, [[20, 21], [10, 11]])
+    np.testing.assert_array_equal(protein.obsm["spatial"], [[10, 20], [30, 40]])
+    with pytest.raises(ContractError, match="already exists"):
+        execute(config)
+
+
+def test_truth_fields_rejected_before_any_run(tmp_path):
+    path = make_case(tmp_path)
+    config = json.loads(path.read_text())
+    config["identity_truth"] = "secret.json"
+    path.write_text(json.dumps(config))
+    with pytest.raises(ContractError, match="forbidden"):
+        load_config(path)
+    assert not (tmp_path / "run").exists()
+
+
+def test_preflight_blocks_budget_before_output_creation(tmp_path):
+    path = make_case(tmp_path)
+    config = load_config(path)
+    config["budget"]["memory_gib"] = 0.001
+    with pytest.raises(ResourceLimit):
+        execute(config)
+    assert not (tmp_path / "run").exists()
+
+
+def test_bounded_cli_real_subprocess_and_separate_evaluator(tmp_path):
+    path = make_case(tmp_path)
+    env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"), PYTHONDONTWRITEBYTECODE="1")
+    completed = subprocess.run([sys.executable, "-m", "spatialmapkit", "run", str(path)],
+                               env=env, capture_output=True, text=True, timeout=75)
+    assert completed.returncode == 0, completed.stderr
+    usage = json.loads((tmp_path / "run/resource_usage.json").read_text())
+    assert usage["worker_exit_code"] == 0 and usage["sampled_peak_tree_rss_bytes"] > 0
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({"s1": "r2", "s2": "r1"}))
+    evaluated = subprocess.run([sys.executable, "-m", "spatialmapkit", "evaluate",
+        str(tmp_path / "run/mapping.json"), "--identity-truth", str(truth),
+        "--output", str(tmp_path / "evaluation.json")], env=env, capture_output=True, text=True, timeout=30)
+    assert evaluated.returncode == 0, evaluated.stderr
+    assert json.loads((tmp_path / "evaluation.json").read_text())["value"] == 1

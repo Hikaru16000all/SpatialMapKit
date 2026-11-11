@@ -1,0 +1,45 @@
+# Agreed release requirements
+
+Status: implementation in progress. No public-release readiness claim.
+
+## Users and interfaces
+
+An independent research-quality toolkit for mapping users and mapping-method developers. CLI and Python are primary; MCP and Skill both expose the same bounded operations. Linux and Windows WSL2 are supported targets. Public licensing/distribution is deferred until internal validation. No hosted compute or public leaderboard service is required.
+
+## Scientific contract
+
+- Cell task: every measured/reconstructed spatial cell selects one distinct, observed reference cell. Reference leftovers are allowed. Infeasible support or insufficient reference cells fails without fabricated edges, copying or silent pool reduction.
+- Spot task: integer capacity-constrained assignment is separate; multiple distinct reference cells may occupy a spot. Capacity provenance is explicit and hidden evaluation truth cannot be production input.
+- RNA, ATAC and antibody-panel/spatial-protein workflows are all first-release requirements. Unique identities are selected before transferring paired measured modalities. Generated values are auxiliary and never called original measurements.
+- Preserve native scores/support and disclose independent unique decoding or other adaptations. Native hard assignments must be validated rather than replaced silently.
+- Subcellular data uses an appropriate reconstruction workflow (Bin2cell for qualified Visium HD inputs); reconstructed cells retain source-bin and segmentation provenance.
+- Read platform segmentations and support resegmentation. Validate representative Visium, Visium HD, Stereo-seq, Xenium, CosMx and MERFISH/MERSCOPE export versions; offer documented generic inputs.
+- Recommend approximately 2–3 validated complementary routes per task, using task-specific evidence and resources rather than a universal ranking. Experimental and restricted-license plugins are separate.
+
+## Evaluation and reproducibility
+
+Built-in standard tasks plus user datasets/method plugins; fixed splits, method/evaluator separation, exact ID alignment, uncertainty/undefined coverage reporting, resource statistics and reports. Direct identity/location/modality metrics require appropriate truth. Held-out features, regional agreement, stability and QC remain auxiliary. No false accuracy or universal composite score. Freeze source release/commit, dependency environment, model assets, feature links, parameters and implementation/adaptation identity.
+
+## Execution
+
+User-provided CPU/server resources, CPU-capable basic route and optional accelerators. Preflight RAM, disk, threads and time; stop and suggest explicit adjustments on budget failure. Do not silently approximate or subsample. Durable remote jobs and resumable stages must not imply arbitrary native training checkpoint support. Server-scale acceptance target: 10,000 spatial cells and 100,000 reference cells, with method-specific measured limits. Tiny bundled examples plus on-demand fixed-source standard datasets. All directions must pass phased acceptance before formal first release.
+
+## Current environment and boundaries
+
+Local code: `D:\SpatialMapKit`; remote project: `/data/linzishu/spatialmapkit`. Existing `/home/ug1128u9` sources can be read/reused but not modified. Existing D:\Benchmarking research worktree has unrelated changes and must remain untouched. Local disks were low at discovery; do not install large local environments or download biological data without adequate space.
+
+## Acceptance ledger
+
+| Requirement | Evidence needed | State |
+|---|---|---|
+| Unique cell and capacity spot mapping | Exhaustive small-graph correctness; forbidden-edge/infeasibility tests; actual workflow outputs | pending |
+| Paired RNA/ATAC/protein transfer | Reordered ID tests and original-value equality; real paired examples | pending |
+| Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | pending |
+| Scientific method routes/version isolation | Actual native runs, recorded versions, adaptations and licenses | pending |
+| Six platform families | Representative real export read and axis/coordinate validation per version | pending |
+| Reconstruction/resegmentation | Actual image/molecule processing, retained membership and QC | pending |
+| Benchmark evaluation and plugin SDK | Isolated evaluation, fixed splits, failure/undefined reporting; third-party plugin example | pending |
+| MCP and Skill | Protocol invocation and bounded execution checks; usable documented Skill | pending |
+| Resource controls/durable execution | Timeout/RAM/disk enforcement and disconnect-independent job evidence | pending |
+| Server scale | Measured 10k × 100k case; method-specific peak RSS/time | pending |
+| Full release | All preceding requirements verified; clean committed source and audited release artifacts | pending |

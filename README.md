@@ -1,0 +1,56 @@
+# SpatialMapKit
+
+Development-stage toolkit for unique reference-cell mapping and auditable paired-modality transfer. **Not yet a complete or validated first release.** Full agreed scope and pending acceptance evidence are tracked in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+
+## Working core
+
+- Cell mapping: one distinct observed reference cell per spatial cell; unused references allowed.
+- Spot mapping: separately declared integer capacities, with no reference reuse.
+- Explicit candidate support, exact maximum-score assignment and honest infeasibility.
+- Raw measured RNA reconstruction and paired ATAC/protein transfer by identity, not row order.
+- Resource estimation before matrix loading; sampled worker-tree memory and timeout enforcement.
+- Independent identity evaluation with partial-truth coverage; constant feature correlations remain undefined.
+
+Pearson and cosine are transparent reference comparators, **not certified best-performing methods**. Scientific adapters, real-platform validation, segmentation, production MCP/Skill, full benchmark SDK and scale acceptance remain under development.
+
+## Run from source
+
+Use an environment with NumPy, SciPy, AnnData and psutil. The tested development environment is recorded in `environments/core-win-py313.txt`; Linux will be validated separately.
+
+```powershell
+$env:PYTHONPATH = 'D:\SpatialMapKit\src'
+python -m spatialmapkit methods
+python -m spatialmapkit inspect path\to\config.json
+python -m spatialmapkit run path\to\config.json
+```
+
+Configuration paths resolve relative to the config file. Output must be a new child of an existing directory; existing runs are never overwritten.
+
+```json
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "pearson",
+  "spatial": "spatial.h5ad",
+  "reference": "reference_rna.h5ad",
+  "paired_modalities": {"atac": "reference_atac.h5ad", "protein": "reference_protein.h5ad"},
+  "output": "outputs/run_001",
+  "budget": {"memory_gib": 8, "disk_gib": 1, "threads": 1, "timeout_seconds": 1800}
+}
+```
+
+Inputs contain finite nonnegative measured values, unique `obs_names` and `var_names`; paired modalities use the same stable reference identity in `obs_names`, in any order. Mapping uses the explicit shared feature intersection (at least two), without implicit normalization. Raw reference values are preserved for reconstruction. Optional `obsm['spatial']` is copied to selected rows.
+
+For `spot_capacity`, add an integer `capacities` list in spatial row order and a `capacity_source` of `user`, `image_estimate` or `independent_estimate`. Benchmark-truth capacities are forbidden in production configs. Transferred spot-task output is one row per assigned reference cell with its `spatial_id`, not an automatically summed spot profile.
+
+Evaluation is separate:
+
+```text
+python -m spatialmapkit evaluate outputs/run_001/mapping.json --identity-truth truth.json --output evaluation.json
+```
+
+`truth.json` maps spatial IDs to reference IDs. Partial truth reports its denominator; this file never enters mapping configuration.
+
+## Resource limitations
+
+Estimates are conservative planning bounds, not measured guarantees. RSS is sampled every 0.2 seconds and may miss transients; native memory allocations can outrun sampling. Threads are configured through numerical runtime environment variables, not a scheduler-level CPU quota. Disk is preflighted, not yet continuously enforced. Dense assignment is exact but does not imply all methods scale to 10k × 100k. Interrupted worker artifacts are partial; success requires `result.json` plus a successful supervisor record.

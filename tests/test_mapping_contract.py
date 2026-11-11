@@ -1,0 +1,90 @@
+import itertools
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import sparse
+
+from spatialmapkit.data import transfer_paired
+from spatialmapkit.errors import ContractError, InfeasibleMapping
+from spatialmapkit.evaluation import feature_metrics, identity_metrics
+from spatialmapkit.matching import assign_cells, assign_spots
+from spatialmapkit.methods import correlation_scores
+
+
+def test_exact_assignment_matches_exhaustive_search():
+    rng = np.random.default_rng(12)
+    for n in range(1, 5):
+        for _ in range(10):
+            scores = rng.normal(size=(n, n + 1))
+            support = rng.random(scores.shape) > 0.3
+            possible = [p for p in itertools.permutations(range(n + 1), n)
+                        if all(support[i, j] for i, j in enumerate(p))]
+            args = (scores, support, [f"s{i}" for i in range(n)], [f"r{i}" for i in range(n + 1)])
+            if not possible:
+                with pytest.raises(InfeasibleMapping):
+                    assign_cells(*args)
+            else:
+                result = assign_cells(*args)
+                assert sum(result.scores) == pytest.approx(max(sum(scores[i, j] for i, j in enumerate(p)) for p in possible))
+                assert len(set(result.reference_ids)) == n
+
+
+def test_hall_deficiency_is_not_repaired():
+    with pytest.raises(InfeasibleMapping):
+        assign_cells([[1, 9], [2, 8]], np.array([[True, False], [True, False]]), ["a", "b"], ["x", "y"])
+
+
+def test_forbidden_and_signed_edges_preserved():
+    result = assign_cells([[-3, 100], [-2, -7]], np.array([[True, False], [True, True]]), ["a", "b"], ["x", "y"])
+    assert result.reference_ids == ("x", "y")
+    assert result.scores == (-3, -7)
+
+
+def test_explicit_support_and_unique_ids_required():
+    with pytest.raises(ContractError):
+        assign_cells([[1]], [[1]], ["a"], ["x"])
+    with pytest.raises(ContractError):
+        assign_cells([[1, 2]], [[True, True]], ["a"], ["x", "x"])
+
+
+def test_capacity_slots_use_references_once():
+    result = assign_spots([[8, 7, 1, 0], [0, 2, 8, 7]], np.ones((2, 4), dtype=bool),
+                          ["s1", "s2"], ["r1", "r2", "r3", "r4"], [2, 1], capacity_source="image_estimate")
+    assert result.spatial_ids == ("s1", "s1", "s2")
+    assert len(set(result.reference_ids)) == 3
+    assert result.provenance["capacity_source"] == "image_estimate"
+
+
+@pytest.mark.parametrize("capacities", [[-1], [1.2], [True]])
+def test_invalid_capacities_fail(capacities):
+    with pytest.raises(ContractError):
+        assign_spots([[1]], [[True]], ["s"], ["r"], capacities, capacity_source="user")
+
+
+def test_paired_transfer_uses_identity_not_row_order():
+    result = assign_cells([[3, 0], [0, 3]], np.ones((2, 2), dtype=bool), ["s1", "s2"], ["r1", "r2"])
+    source = ad.AnnData(sparse.csr_matrix([[9, 8], [1, 2]]),
+                        obs=pd.DataFrame(index=["r2", "r1"]), var=pd.DataFrame(index=["p1", "p2"]))
+    selected = transfer_paired(result, source, modality_name="protein")
+    np.testing.assert_array_equal(selected.X.toarray(), [[1, 2], [9, 8]])
+    np.testing.assert_array_equal(source.X.toarray(), [[9, 8], [1, 2]])
+    with pytest.raises(ContractError, match="lacks"):
+        transfer_paired(result, source[:1], modality_name="protein")
+
+
+def test_constant_pearson_rows_have_no_invented_candidates():
+    scores, support = correlation_scores([[1, 1, 1], [1, 2, 3]], [[1, 2, 3], [3, 2, 1]])
+    assert not support[0].any()
+    np.testing.assert_allclose(scores[1], [1, -1])
+
+
+def test_evaluation_keeps_undefined_and_partial_truth():
+    metrics = feature_metrics([[1, 1], [2, 1], [3, 1]], [[1, 1], [2, 1], [3, 1]])
+    assert metrics["pearson"][0] == pytest.approx(1)
+    assert metrics["pearson"][1] is None
+    assert metrics["valid"] == 1
+    result = assign_cells([[1, 0], [0, 1]], np.ones((2, 2), dtype=bool), ["s1", "s2"], ["r1", "r2"])
+    report = identity_metrics(result, {"s1": "r1"})
+    assert report["valid"] == 1 and report["total"] == 2 and report["value"] == 1

@@ -1,0 +1,57 @@
+import argparse
+import json
+from pathlib import Path
+import sys
+
+from . import __version__
+from .errors import ContractError, ResourceLimit
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="spatialmapkit")
+    parser.add_argument("--version", action="version", version=__version__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("methods", help="list actual implementation status")
+    for name in ("inspect", "run"):
+        command = commands.add_parser(name)
+        command.add_argument("config", type=Path)
+    evaluate = commands.add_parser("evaluate", help="separate identity-truth evaluation")
+    evaluate.add_argument("mapping", type=Path)
+    evaluate.add_argument("--identity-truth", type=Path, required=True)
+    evaluate.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "methods":
+            result = {"available": [{"id": name, "status": "reference_comparator", "recommended_best": False}
+                                     for name in ("pearson", "cosine")],
+                      "scientific_method_adapters": "not yet validated"}
+        elif args.command in {"inspect", "run"}:
+            from .workflow import inspect_run, load_config
+            config = load_config(args.config)
+            if args.command == "inspect":
+                result = inspect_run(config)
+            else:
+                from .runner import run_bounded
+                result = run_bounded(args.config, config)
+        else:
+            from .evaluation import identity_metrics
+            from .matching import MappingResult
+            from .workflow import write_json
+            payload = json.loads(args.mapping.read_text(encoding="utf-8"))
+            pairs = payload["assignments"]
+            mapping = MappingResult(tuple(p["spatial_id"] for p in pairs),
+                tuple(p["reference_id"] for p in pairs), tuple(p["score"] for p in pairs),
+                payload["task"], payload["provenance"])
+            truth = json.loads(args.identity_truth.read_text(encoding="utf-8"))
+            result = identity_metrics(mapping, truth)
+            write_json(args.output, result)
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+        return 0
+    except (ContractError, ResourceLimit, OSError, ValueError, KeyError) as exc:
+        print(json.dumps({"status": "failed", "error_type": type(exc).__name__, "message": str(exc)},
+                         ensure_ascii=False), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
