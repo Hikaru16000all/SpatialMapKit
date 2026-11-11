@@ -119,6 +119,8 @@ Read `docs/PLATFORM_INGESTION.md`, `docs/BIN2CELL_ADAPTATION.md` and `docs/IMAGE
 
 `spatialmapkit.score_io.write_score_graph` exports explicit sparse candidate edges, complete frozen spatial/reference axes, native score semantics, source version and adaptation disclosure. The `native_score_graph` workflow validates these axes, uses exact sparse full bipartite matching and transfers the selected original reference data. No top-k reduction is performed by the decoder. Producers must disclose any candidate restriction used by their own method. Probability/transport zero entries are not support. Duplicated edges, infeasible support and floating-point encodings that lose distinctions fail explicitly.
 
+Third-party method developers can run the minimal producer example at `examples/method_plugin/native_score_graph.py`. It writes a score graph outside the toolkit's execution process; point a `native_score_graph` mapping config at that graph and provide matching spatial/reference H5AD axes. The example's toy embedding is for schema/mechanics only. The toolkit imports scores and never installs or executes arbitrary plugin code.
+
 `python -m spatialmapkit benchmark-decoder OUTPUT_DIRECTORY` performs the constructed 10k spatial × 100k reference graph/IO acceptance case (32 edges per row). This measures sparse decoder and data transfer behavior, **not native-method scalability or biological accuracy**.
 
 ## Resource limitations
