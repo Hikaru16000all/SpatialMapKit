@@ -43,3 +43,7 @@ def test_result_alone_is_not_supervisor_verified_success(tmp_path):
     assert api.call("get_run_status", {"run_directory": "run"})["state"] == "worker_completed_supervisor_unverified"
     (run / "resource_usage.json").write_text('{"worker_exit_code":0,"termination_reason":null}')
     assert api.call("get_run_status", {"run_directory": "run"})["state"] == "completed"
+    (run / "visual_review.json").write_text('{"decision":"failed","review_type":"qualitative_visual","accuracy_estimate":null}')
+    reviewed = api.call("get_run_status", {"run_directory": "run"})
+    assert reviewed["state"] == "completed"
+    assert reviewed["visual_review.json"]["decision"] == "failed"

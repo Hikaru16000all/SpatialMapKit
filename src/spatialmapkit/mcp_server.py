@@ -78,7 +78,7 @@ class MappingTools:
         if name == "get_run_status":
             directory = self.confined(arguments["run_directory"])
             report = {"run_directory": str(directory), "state": "not_started_or_unknown"}
-            for filename in ("result.json", "failure.json", "resource_usage.json"):
+            for filename in ("result.json", "failure.json", "resource_usage.json", "visual_review.json"):
                 path = self.confined(str(directory / filename))
                 if path.is_file():
                     if path.stat().st_size > 1024**2:

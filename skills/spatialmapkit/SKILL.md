@@ -23,6 +23,8 @@ Platform imports must declare export version/schema, spatial unit, coordinate sy
 
 Success requires worker completion and a successful supervisor/resource record. Retained native scores, partial files or a missing job handle alone do not prove success. Never overwrite an existing run. Original RNA and transferred ATAC/protein values are selected measurements, not generated predictions; spot-task transferred rows are individual assignments rather than aggregated spot profiles.
 
+Execution completion is separate from scientific quality. Inspect any `visual_review.json` returned by `get_run_status` and source/boundary previews before describing segmentation as usable. The hires Visium demonstration completed natively but failed visual QC (mostly fiducials detected); preserve that negative result and use an appropriately resolved input for subsequent validation. Do not retune thresholds or delete predicted objects merely to make a failed example look successful.
+
 Evaluate truth separately with `evaluate MAPPING --identity-truth TRUTH --output REPORT`. Partial truth reports its denominator. Without identity truth, do not call regional agreement, correlation or confidence cell-identity accuracy. Synthetic examples prove workflow mechanics only.
 
 For this user's gs150 deployment, all new files, environments, caches, temporary files and outputs must stay under `/data/linzishu/spatialmapkit`; `/home/ug1128u9` is read-only reuse. Use the project runtime configuration, preserve existing research work and never start broad biological benchmarks just to verify an interface.
