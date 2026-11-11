@@ -45,6 +45,9 @@ def main(argv=None):
     for name in ("inspect-reconstruction", "reconstruct"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
+    for name in ("inspect-segmentation", "segment-image"):
+        command = commands.add_parser(name)
+        command.add_argument("config", type=Path)
     stage = commands.add_parser("stage-visium", help="safely stage spatial archive without copying original counts")
     stage.add_argument("--counts", type=Path, required=True)
     stage.add_argument("--spatial-archive", type=Path, required=True)
@@ -69,6 +72,15 @@ def main(argv=None):
             from .mcp_server import serve
             serve(args.root)
             return 0
+        elif args.command in {"inspect-segmentation", "segment-image"}:
+            from .segmentation import load_segmentation_config, inspect_segmentation
+            config = load_segmentation_config(args.config)
+            inspection = inspect_segmentation(config)
+            if args.command == "inspect-segmentation":
+                result = inspection
+            else:
+                from .runner import run_bounded
+                result = run_bounded(args.config, config, worker_module="spatialmapkit.segmentation_worker", inspection=inspection)
         elif args.command in {"inspect-reconstruction", "reconstruct"}:
             from .reconstruction import load_reconstruction_config, inspect_reconstruction
             config = load_reconstruction_config(args.config)

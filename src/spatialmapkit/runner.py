@@ -30,7 +30,7 @@ def stop_tree(process):
 
 
 def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", inspection=None):
-    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker"}:
+    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker", "spatialmapkit.segmentation_worker"}:
         raise ValueError("unregistered bounded operation worker")
     if inspection is None:
         inspect_run(config)
@@ -39,6 +39,9 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
         env[name] = str(budget.threads)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["TF_NUM_INTRAOP_THREADS"] = str(budget.threads)
+    env["TF_NUM_INTEROP_THREADS"] = "1"
+    env["CUDA_VISIBLE_DEVICES"] = ""
     started, peak = time.monotonic(), 0
     last_disk_check = started
     snapshot_path = Path(config["output"]).with_name(Path(config["output"]).name + ".submitted.json")
