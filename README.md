@@ -11,7 +11,7 @@ Development-stage toolkit for unique reference-cell mapping and auditable paired
 - Resource estimation before matrix loading; sampled worker-tree memory and timeout enforcement.
 - Independent identity evaluation with partial-truth coverage; constant feature correlations remain undefined.
 
-Pearson and cosine are transparent reference comparators, **not certified best-performing methods**. Tangram 1.0.4 has an experimental native-training adapter with a disclosed independent unique decoder (see `docs/TANGRAM_ADAPTATION.md`). Real-platform validation, segmentation, production MCP/Skill, full benchmark SDK and scale acceptance remain under development.
+Pearson and cosine are transparent reference comparators, **not certified best-performing methods**. Tangram 1.0.4 has an experimental native-training adapter with a disclosed independent unique decoder (see `docs/TANGRAM_ADAPTATION.md`). Real-platform validation, segmentation, full benchmark SDK and scale acceptance remain under development. A bounded stdio MCP interface and toolkit Skill are implemented; broad client interoperability remains to be checked.
 
 ## Run from source
 
@@ -50,6 +50,14 @@ python -m spatialmapkit evaluate outputs/run_001/mapping.json --identity-truth t
 ```
 
 `truth.json` maps spatial IDs to reference IDs. Partial truth reports its denominator; this file never enters mapping configuration.
+
+## Resource limitations
+
+## AI interface
+
+`python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute explicitly authorized configs and read run status. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Long training calls require an appropriate client timeout; asynchronous/durable submission is still pending.
+
+The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been installed into or changed the user's global skills directory.
 
 ## Resource limitations
 

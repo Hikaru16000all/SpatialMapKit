@@ -36,7 +36,12 @@ def run_bounded(config_path, config):
         env[name] = str(budget.threads)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     started, peak = time.monotonic(), 0
-    process = subprocess.Popen([sys.executable, "-m", "spatialmapkit.worker", str(Path(config_path).resolve())], env=env)
+    snapshot_path = Path(config["output"]).with_name(Path(config["output"]).name + ".submitted.json")
+    write_json(snapshot_path, config)
+    log_path = Path(config["output"]).with_name(Path(config["output"]).name + ".worker.log")
+    with log_path.open("x", encoding="utf-8") as log:
+        process = subprocess.Popen([sys.executable, "-m", "spatialmapkit.worker", str(snapshot_path)],
+                                   env=env, stdout=log, stderr=subprocess.STDOUT)
     reason = None
     try:
         root = psutil.Process(process.pid)
@@ -65,7 +70,7 @@ def run_bounded(config_path, config):
     output = Path(config["output"])
     monitor = {"worker_exit_code": process.returncode, "sampled_peak_tree_rss_bytes": peak,
                "sample_interval_seconds": 0.2, "wall_seconds": time.monotonic() - started,
-               "termination_reason": reason}
+               "termination_reason": reason, "worker_log": str(log_path)}
     if output.is_dir():
         write_json(output / "resource_usage.json", monitor)
     if reason:

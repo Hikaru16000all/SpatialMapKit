@@ -1,0 +1,130 @@
+"""Small stdio MCP server: structured tools confined to an explicit data root."""
+import json
+from pathlib import Path
+import sys
+
+from . import __version__
+from .errors import ContractError
+from .registry import method_catalog
+from .workflow import inspect_run, load_config
+
+PROTOCOL = "2025-06-18"
+
+
+def tools():
+    path_schema = {"type": "object", "properties": {"config_path": {"type": "string"}},
+                   "required": ["config_path"], "additionalProperties": False}
+    return [
+        {"name": "list_methods", "description": "List implementation, dependency and validation status; no universal best method.",
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "inspect_mapping", "description": "Read a truth-free config and estimate memory/disk needs without running mapping.", "inputSchema": path_schema},
+        {"name": "run_mapping", "description": "Execute an explicitly authorized config within declared budgets and this server's root. Produces new output files.",
+         "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"}, "execute": {"type": "boolean", "const": True}},
+                         "required": ["config_path", "execute"], "additionalProperties": False}},
+        {"name": "get_run_status", "description": "Read bounded supervisor/completion/failure metadata of a run inside the configured root.",
+         "inputSchema": {"type": "object", "properties": {"run_directory": {"type": "string"}},
+                         "required": ["run_directory"], "additionalProperties": False}},
+    ]
+
+
+class MappingTools:
+    def __init__(self, root):
+        self.root = Path(root).resolve(strict=True)
+        if not self.root.is_dir():
+            raise ContractError("MCP root must be an existing directory")
+
+    def confined(self, path):
+        if not isinstance(path, str) or not path:
+            raise ContractError("nonempty path required")
+        resolved = (self.root / path).resolve()
+        if not resolved.is_relative_to(self.root):
+            raise ContractError("path escapes configured MCP data root")
+        return resolved
+
+    def call(self, name, arguments):
+        if not isinstance(arguments, dict):
+            raise ContractError("tool arguments must be an object")
+        declarations = {item["name"]: item["inputSchema"] for item in tools()}
+        if name not in declarations:
+            raise ContractError("unknown tool")
+        schema = declarations[name]
+        if set(arguments) - set(schema["properties"]) or set(schema.get("required", [])) - set(arguments):
+            raise ContractError("tool arguments do not match declared schema")
+        if name == "list_methods":
+            return method_catalog()
+        if name == "get_run_status":
+            directory = self.confined(arguments["run_directory"])
+            report = {"run_directory": str(directory), "state": "not_started_or_unknown"}
+            for filename in ("result.json", "failure.json", "resource_usage.json"):
+                path = self.confined(str(directory / filename))
+                if path.is_file():
+                    if path.stat().st_size > 1024**2:
+                        raise ContractError("run metadata exceeds response size limit")
+                    report[filename] = json.loads(path.read_text(encoding="utf-8"))
+            usage = report.get("resource_usage.json", {})
+            if "failure.json" in report or usage.get("termination_reason") or usage.get("worker_exit_code", 0) != 0:
+                report["state"] = "failed"
+            elif "result.json" in report and usage.get("worker_exit_code") == 0:
+                report["state"] = "completed"
+            elif "result.json" in report:
+                report["state"] = "worker_completed_supervisor_unverified"
+            return report
+        path = self.confined(arguments["config_path"])
+        config = load_config(path)
+        for value in (config["spatial"], config["reference"], config["output"], *config["paired_modalities"].values()):
+            self.confined(value)
+        if name == "inspect_mapping":
+            return inspect_run(config)
+        if arguments["execute"] is not True:
+            raise ContractError("run_mapping requires explicit execute=true")
+        from .runner import run_bounded
+        return run_bounded(path, config)
+
+
+def serve(root, *, source=None, sink=None):
+    """Newline-delimited JSON-RPC over stdio; protocol responses only on stdout."""
+    source, sink = source or sys.stdin, sink or sys.stdout
+    api = MappingTools(root)
+    initialized = False
+    for line in source:
+        request = None
+        try:
+            if len(line) > 1024**2:
+                raise ContractError("request exceeds one MiB")
+            request = json.loads(line)
+            if not isinstance(request, dict) or request.get("jsonrpc") != "2.0":
+                raise ContractError("JSON-RPC 2.0 object required")
+            method = request.get("method")
+            if "id" not in request:
+                # Notifications require no response.
+                continue
+            if method == "initialize":
+                requested = request.get("params", {}).get("protocolVersion")
+                initialized = True
+                result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {"listChanged": False}},
+                          "serverInfo": {"name": "spatialmapkit", "version": __version__},
+                          "instructions": "Mapping tools operate only inside the configured root. Truth evaluation is separate. Native training may require long tool-call timeouts."}
+            elif not initialized:
+                raise ContractError("initialize must precede tool use")
+            elif method == "ping":
+                result = {}
+            elif method == "tools/list":
+                result = {"tools": tools()}
+            elif method == "tools/call":
+                params = request.get("params", {})
+                try:
+                    value = api.call(params.get("name"), params.get("arguments", {}))
+                    result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False, allow_nan=False)}], "isError": False}
+                except Exception as exc:
+                    result = {"content": [{"type": "text", "text": json.dumps({"error_type": type(exc).__name__, "message": str(exc)})}], "isError": True}
+            else:
+                response = {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32601, "message": "Method not found"}}
+                sink.write(json.dumps(response) + "\n")
+                sink.flush()
+                continue
+            response = {"jsonrpc": "2.0", "id": request["id"], "result": result}
+        except Exception as exc:
+            response = {"jsonrpc": "2.0", "id": request.get("id") if isinstance(request, dict) else None,
+                        "error": {"code": -32600, "message": str(exc)}}
+        sink.write(json.dumps(response, ensure_ascii=False, allow_nan=False) + "\n")
+        sink.flush()
