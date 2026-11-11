@@ -40,6 +40,8 @@ def declared_paths(kind, config):
             paths.append(config["labels_npz"])
     elif kind == "segmentation":
         paths.append(config["image"])
+        if "prepared_model_bundle" in config:
+            paths.extend(str(Path(config["prepared_model_bundle"]) / name) for name in ("source.json", "model.zip"))
     else:
         raise ContractError("unknown registered operation")
     return paths

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "image": "../../../data/visium_mouse_coronal/staged/spatial/tissue_hires_image.png",
+  "output": "../../../outputs/visium_hires_stardist_v2_offline",
+  "dataset_id": "V1_Adult_Mouse_Brain_hires",
+  "model": "2D_versatile_he",
+  "prepared_model_bundle": "../../../cache/model_bundles/stardist_he_v01",
+  "coordinate_system": "visium_hires_image_pixels",
+  "coordinate_unit": "pixel",
+  "block_size": 1024,
+  "min_overlap": 128,
+  "context": 128,
+  "budget": {"memory_gib": 4, "disk_gib": 0.1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 2}
+}

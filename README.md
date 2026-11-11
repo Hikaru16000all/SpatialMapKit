@@ -57,8 +57,6 @@ python -m spatialmapkit evaluate outputs/run_001/mapping.json --identity-truth t
 
 The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been installed into or changed the user's global skills directory.
 
-## Developer score interchange
-
 ## Platform, reconstruction and image stages
 
 ```text

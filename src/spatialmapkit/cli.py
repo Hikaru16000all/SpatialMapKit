@@ -49,6 +49,9 @@ def main(argv=None):
     for name in ("inspect-segmentation", "segment-image"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
+    fetch_model = commands.add_parser("fetch-model", help="prepare a fixed native release model for offline use")
+    fetch_model.add_argument("--model", choices=["2D_versatile_he", "2D_versatile_fluo"], required=True)
+    fetch_model.add_argument("--output", type=Path, required=True)
     stage = commands.add_parser("stage-visium", help="safely stage spatial archive without copying original counts")
     stage.add_argument("--counts", type=Path, required=True)
     stage.add_argument("--spatial-archive", type=Path, required=True)
@@ -73,6 +76,9 @@ def main(argv=None):
             from .mcp_server import serve
             serve(args.root)
             return 0
+        elif args.command == "fetch-model":
+            from .segmentation import fetch_model_bundle
+            result = fetch_model_bundle(args.model, args.output)
         elif args.command in {"inspect-segmentation", "segment-image"}:
             from .segmentation import load_segmentation_config, inspect_segmentation
             config = load_segmentation_config(args.config)
