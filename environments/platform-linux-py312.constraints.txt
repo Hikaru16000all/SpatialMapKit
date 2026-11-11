@@ -20,5 +20,5 @@ readfcs==2.0.1
 scanpy==1.12.1
 pandas==2.3.3
 ome-zarr==0.18.0
-xarray==2024.11.0
+xarray==2025.6.1
 zarr==3.2.1
