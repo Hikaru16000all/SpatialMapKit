@@ -1,0 +1,84 @@
+"""Experimental RNA-count latent bridge, not a native scVI mapping algorithm."""
+from importlib.metadata import version
+from pathlib import Path
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+from scipy import sparse
+from scipy.spatial.distance import cdist
+
+from .errors import ContractError
+
+
+def checked_parameters(parameters):
+    params = {"max_epochs": 200, "seed": 0, "batch_size": 128, "n_latent": 10}
+    if set(parameters) - set(params):
+        raise ContractError("scvi_latent accepts max_epochs, seed, batch_size and n_latent")
+    params.update(parameters)
+    for key, lower, upper in (("max_epochs", 1, 100000), ("seed", 0, 2**32 - 1),
+                               ("batch_size", 4, 65536), ("n_latent", 2, 256)):
+        value = params[key]
+        if not isinstance(value, int) or isinstance(value, bool) or not lower <= value <= upper:
+            raise ContractError(f"{key} must be an integer in [{lower}, {upper}]")
+    return params
+
+
+def count_matrix(data, genes):
+    matrix = sparse.csr_matrix(data[:, genes].X, copy=True)
+    values = matrix.data
+    if (not np.isfinite(values).all() or (values < 0).any()
+            or not np.equal(values, np.floor(values)).all()):
+        raise ContractError("scvi_latent requires original nonnegative integer RNA counts; no rounding")
+    if data.n_obs < 2 or np.any(np.asarray(matrix.sum(axis=1)).ravel() <= 0):
+        raise ContractError("scvi_latent requires at least two positive-count cells per domain")
+    return matrix
+
+
+def native_scores(spatial, reference, genes, parameters, *, artifact_dir):
+    params = checked_parameters(parameters)
+    ref_counts, target_counts = count_matrix(reference, genes), count_matrix(spatial, genes)
+    if version("scvi-tools") != "1.2.1":
+        raise ContractError("scvi_latent requires pinned scvi-tools==1.2.1")
+    import scvi
+    import torch
+
+    root = Path(artifact_dir)
+    root.mkdir()
+    scvi.settings.seed = params["seed"]
+    # Synthetic internal IDs avoid cross-domain collisions; no input annotations are copied.
+    nr, ns = reference.n_obs, spatial.n_obs
+    combined = ad.AnnData(sparse.vstack([ref_counts, target_counts], format="csr"),
+        obs=pd.DataFrame({"domain": ["reference"] * nr + ["spatial"] * ns},
+                         index=[f"internal:{i}" for i in range(nr + ns)]),
+        var=pd.DataFrame(index=genes))
+    scvi.model.SCVI.setup_anndata(combined, batch_key="domain")
+    model = scvi.model.SCVI(combined, n_latent=params["n_latent"], n_hidden=128,
+                           n_layers=1, gene_likelihood="zinb")
+    model.train(max_epochs=params["max_epochs"], accelerator="cpu", devices=1,
+        train_size=1.0, validation_size=0.0, batch_size=params["batch_size"],
+        early_stopping=False, enable_checkpointing=False, logger=False,
+        enable_progress_bar=False, default_root_dir=str(root))
+    latent = np.asarray(model.get_latent_representation(give_mean=True,
+                                                       batch_size=params["batch_size"]))
+    if latent.shape != (nr + ns, params["n_latent"]) or not np.isfinite(latent).all():
+        raise ContractError("native scVI latent output invalid; no rectification applied")
+    # Preserve the actual trained model and axes; no normalized/imputed counts are transferred.
+    model.save(str(root / "model"), overwrite=False, save_anndata=False)
+    np.savez_compressed(root / "latent.npz", reference=latent[:nr], spatial=latent[nr:],
+        reference_ids=np.asarray(reference.obs_names, dtype=str),
+        spatial_ids=np.asarray(spatial.obs_names, dtype=str), features=np.asarray(genes, dtype=str))
+    scores = -cdist(latent[nr:], latent[:nr], metric="sqeuclidean")
+    if not np.isfinite(scores).all():
+        raise ContractError("latent distances nonfinite; no rectification applied")
+    support = np.broadcast_to((np.ptp(scores, axis=1) > 0)[:, None], scores.shape).copy()
+    return scores, support, {"method": "scvi_latent", "method_status": "experimental_adapter",
+        "native_version": "1.2.1", "torch_version": torch.__version__, "parameters": params,
+        "score_semantics": "project_negative_squared_euclidean_of_native_posterior_mean",
+        "training_features": list(genes), "training_domains": ["reference", "spatial"],
+        "preprocessing": "shared raw RNA counts; domain batch covariate; no HVG selection or downsampling",
+        "native_mapping_scores": False, "native_objective_preserved": True,
+        "unsupported_policy": "flat target rows excluded; no candidate pruning",
+        "adaptation": "经改编: joint scVI RNA-count representation, project distance scores, exact unique decoder",
+        "scope": "RNA-anchored matching; paired measured ATAC/protein transfer only; not ATAC/protein-input integration",
+        "license": "BSD-3-Clause", "model_artifacts": "scvi_artifacts/model; scvi_artifacts/latent.npz"}

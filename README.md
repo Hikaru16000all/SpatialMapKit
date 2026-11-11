@@ -51,6 +51,8 @@ python -m spatialmapkit evaluate outputs/run_001/mapping.json --identity-truth t
 
 `truth.json` maps spatial IDs to reference IDs. Partial truth reports its denominator; this file never enters mapping configuration.
 
+The experimental `scvi_latent` cell route requires `scvi-tools==1.2.1` and original integer RNA counts in both domains. Set `method_parameters` to `{"max_epochs": 200, "seed": 0, "batch_size": 128, "n_latent": 10}` or explicitly revise those controls. It uses a joint native RNA representation followed by disclosed project distance scores and exact unique matching. Paired observed ATAC/protein rows are transferred after matching; ATAC-only/protein-only query integration is not implemented by this route. See [adaptation and qualification limits](docs/SCVI_LATENT_ADAPTATION.md). No validated recommendation is claimed.
+
 ## AI interface
 
 `python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute or submit explicitly authorized configs and read run/job status. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Prefer detached `submit_mapping` for long training calls, then query `get_job_status`.

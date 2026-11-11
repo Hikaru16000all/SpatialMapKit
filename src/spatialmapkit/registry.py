@@ -2,6 +2,9 @@
 from importlib.metadata import PackageNotFoundError, version
 
 METHODS = {
+    "scvi_latent": {"status": "experimental_adapter", "source": "scvi-tools", "version": "1.2.1",
+                    "tasks": ["cell_unique"], "license": "BSD-3-Clause",
+                    "adaptation": "joint raw-RNA scVI representation, project latent distance, exact unique decoding"},
     "native_score_graph": {"status": "developer_interchange", "source": "project", "version": "1", "tasks": ["cell_unique"]},
     "pearson": {"status": "reference_comparator", "source": "project", "version": "1", "tasks": ["cell_unique", "spot_capacity"]},
     "cosine": {"status": "reference_comparator", "source": "project", "version": "1", "tasks": ["cell_unique", "spot_capacity"]},

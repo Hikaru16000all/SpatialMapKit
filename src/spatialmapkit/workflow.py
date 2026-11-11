@@ -48,6 +48,9 @@ def load_config(path):
     if config["method"] == "tangram":
         from .tangram_adapter import checked_parameters
         checked_parameters(parameters)
+    elif config["method"] == "scvi_latent":
+        from .scvi_adapter import checked_parameters
+        checked_parameters(parameters)
     elif parameters:
         raise ContractError("reference comparators accept no method_parameters")
     for key in ("spatial", "reference", "output"):
@@ -99,6 +102,8 @@ def inspect_run(config):
         estimated = estimate_dense(ns, nr, max(gs, gr), slots=slots)
     if config["method"] == "tangram":
         estimated += ns * nr * 48 + 1024**3
+    elif config["method"] == "scvi_latent":
+        estimated += (ns + nr) * max(gs, gr) * 32 + ns * nr * 16 + 2 * 1024**3
     # Include worst-case dense selected modality data in the memory estimate.
     for path in config.get("paired_modalities", {}).values():
         rows, columns = matrix_shape(path)
@@ -157,6 +162,11 @@ def execute(config):
         elif config["method"] == "tangram":
             from .tangram_adapter import native_scores
             scores, support, native_provenance = native_scores(spatial, reference, genes, config.get("method_parameters", {}))
+            provenance.update(native_provenance)
+        elif config["method"] == "scvi_latent":
+            from .scvi_adapter import native_scores
+            scores, support, native_provenance = native_scores(spatial, reference, genes,
+                config.get("method_parameters", {}), artifact_dir=output / "scvi_artifacts")
             provenance.update(native_provenance)
         else:
             scores, support = correlation_scores(left, right, metric=config["method"])
