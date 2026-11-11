@@ -97,9 +97,13 @@ def audit_xenium_boundaries(source_directory, sdata):
 
 def audit_10x_import(counts_path, imported_path, *, positions_path=None, memory_gib=2):
     imported = ad.read_h5ad(imported_path)
+    estimated = 0
     with h5py.File(counts_path, "r") as handle:
         matrix = handle["matrix"]
         estimated = sum(matrix[key].size * matrix[key].dtype.itemsize for key in ("data", "indices", "indptr")) * 5
+        if positions_path is not None:
+            positions_path = Path(positions_path)
+            estimated += positions_path.stat().st_size * (10 if positions_path.suffix.lower() == ".parquet" else 2)
         if estimated > memory_gib * 1024**3:
             raise ResourceLimit("original-file audit exceeds declared memory budget")
         original = sparse.csc_matrix((matrix["data"][:], matrix["indices"][:], matrix["indptr"][:]),
@@ -122,11 +126,20 @@ def audit_10x_import(counts_path, imported_path, *, positions_path=None, memory_
         raise ContractError("imported measurement values differ from original counts")
     coordinate_match = None
     if positions_path is not None:
-        positions = pd.read_csv(positions_path, header=None, index_col=0)
-        if str(positions.index[0]) == "barcode":
-            positions = pd.read_csv(positions_path, header=0, index_col=0)
-            positions = positions[["in_tissue", "array_row", "array_col", "pxl_row_in_fullres", "pxl_col_in_fullres"]]
-        coordinates = positions.loc[barcodes].iloc[:, [4, 3]].to_numpy(dtype=float)
+        if positions_path.suffix.lower() == ".parquet":
+            positions = pd.read_parquet(positions_path,
+                columns=["barcode", "pxl_col_in_fullres", "pxl_row_in_fullres"])
+            positions = positions[positions["barcode"].isin(barcodes)]
+            if positions["barcode"].duplicated().any() or set(positions["barcode"]) != set(barcodes):
+                raise ContractError("original Parquet positions do not cover filtered barcodes exactly once")
+            coordinates = positions.set_index("barcode").loc[barcodes,
+                ["pxl_col_in_fullres", "pxl_row_in_fullres"]].to_numpy(dtype=float)
+        else:
+            positions = pd.read_csv(positions_path, header=None, index_col=0)
+            if str(positions.index[0]) == "barcode":
+                positions = pd.read_csv(positions_path, header=0, index_col=0)
+                positions = positions[["in_tissue", "array_row", "array_col", "pxl_row_in_fullres", "pxl_col_in_fullres"]]
+            coordinates = positions.loc[barcodes].iloc[:, [4, 3]].to_numpy(dtype=float)
         coordinate_match = np.array_equal(coordinates, imported.obsm["spatial"])
         if not coordinate_match:
             raise ContractError("imported x/y coordinates differ from original positions")

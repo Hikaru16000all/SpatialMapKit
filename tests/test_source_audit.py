@@ -32,6 +32,31 @@ def test_original_count_audit_detects_numerical_corruption(tmp_path):
         audit_10x_import(source, target)
 
 
+def test_visium_hd_parquet_coordinates_are_aligned_to_filtered_barcodes(tmp_path):
+    expression = sparse.csc_matrix([[1, 0], [0, 2]], dtype=np.int32)
+    source = tmp_path / "filtered.h5"
+    with h5py.File(source, "w") as handle:
+        matrix = handle.create_group("matrix")
+        for name, value in (("data", expression.data), ("indices", expression.indices),
+                            ("indptr", expression.indptr), ("shape", expression.shape)):
+            matrix.create_dataset(name, data=value)
+        matrix.create_dataset("barcodes", data=np.array([b"b2", b"b1"]))
+        matrix.create_group("features").create_dataset("id", data=np.array([b"g1", b"g2"]))
+    imported = ad.AnnData(expression.T.tocsr(), obs=pd.DataFrame(index=["b2", "b1"]),
+        var=pd.DataFrame(index=["g1", "g2"]), obsm={"spatial": np.array([[20., 200.], [10., 100.]])})
+    target = tmp_path / "canonical.h5ad"
+    imported.write_h5ad(target)
+    positions = tmp_path / "tissue_positions.parquet"
+    pd.DataFrame({"barcode": ["b1", "unused", "b2"], "pxl_col_in_fullres": [10., 999., 20.],
+                  "pxl_row_in_fullres": [100., 999., 200.]}).to_parquet(positions)
+    report = audit_10x_import(source, target, positions_path=positions)
+    assert report["coordinates_equal_original"] is True
+    imported.obsm["spatial"][0, 0] += 1
+    imported.write_h5ad(target)
+    with pytest.raises(ContractError, match="coordinates"):
+        audit_10x_import(source, target, positions_path=positions)
+
+
 def test_xenium_audit_checks_full_coordinates_and_rna_feature_coverage(tmp_path):
     original = sparse.csc_matrix([[1, 2], [3, 4], [5, 6]], dtype=np.int32)
     with h5py.File(tmp_path / "cell_feature_matrix.h5", "w") as handle:
