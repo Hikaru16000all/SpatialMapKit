@@ -80,6 +80,23 @@ def test_constant_pearson_rows_have_no_invented_candidates():
     np.testing.assert_allclose(scores[1], [1, -1])
 
 
+def test_sparse_cosine_matches_dense_without_densifying_expression(monkeypatch):
+    left = np.array([[1., 0., 4., 0.], [0., 0., 0., 0.], [-2., 1., 0., 3.]])
+    right = np.array([[0., 2., 1., 0.], [1., 0., 4., 0.], [0., 0., 0., 0.], [3., -1., 0., 2.], [0., 0., -1., 1.]])
+    expected, expected_support = correlation_scores(left, right, metric="cosine")
+    original = sparse.csr_matrix.toarray
+    conversions = []
+    def toarray(matrix, *args, **kwargs):
+        conversions.append(matrix.shape)
+        return original(matrix, *args, **kwargs)
+    monkeypatch.setattr(sparse.csr_matrix, "toarray", toarray)
+    actual, support = correlation_scores(sparse.csr_matrix(left), sparse.csr_matrix(right), metric="cosine")
+    np.testing.assert_allclose(actual, expected, rtol=1e-14, atol=1e-15)
+    np.testing.assert_array_equal(support, expected_support)
+    assert conversions == [(3, 5)]
+    assert not support[1].any() and not support[:, 2].any()
+
+
 def test_evaluation_keeps_undefined_and_partial_truth():
     metrics = feature_metrics([[1, 1], [2, 1], [3, 1]], [[1, 1], [2, 1], [3, 1]])
     assert metrics["pearson"][0] == pytest.approx(1)

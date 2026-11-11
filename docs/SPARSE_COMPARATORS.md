@@ -1,0 +1,7 @@
+# Exact sparse cosine comparator
+
+`cosine` now keeps sparse RNA expression sparse: CSR float64 normalization followed by the full spatial-by-reference product. Only the complete score matrix is dense. This is the same cosine objective as the dense comparator, within ordinary floating-point reduction-order differences. No top-k candidate restriction, reference sampling, feature selection, score clipping or approximate nearest-neighbour search is introduced. Zero-library cells remain unsupported; numerical norm overflow fails. Pearson currently retains its existing dense centered calculation.
+
+Preflight reads H5AD X storage metadata and bounds stored sparse entries, axes, normalization/index copies and the full dense score/solver workspace. Paired measured modalities also use their actual sparse/dense storage rather than assuming every reference-by-peak entry is stored. The selected distinct-reference rows cannot contain more nonzeros than their complete original matrix; their additional allocation is conservatively bounded. These estimates are planning bounds, not measured peaks or hard memory guarantees. Dense score/solver costs remain quadratic; this change does not certify a dense 10k-by-100k run under arbitrary budgets.
+
+Seventeen associated mapping/workflow tests passed, including sparse-vs-dense signed cosine equality, zero support, expression non-densification, storage metadata estimates and bounded mapping/evaluation subprocesses. This improves a transparent comparator's memory use, not scientific recommendation status.

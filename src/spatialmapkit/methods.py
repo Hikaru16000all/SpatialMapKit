@@ -7,6 +7,21 @@ from .errors import ContractError
 
 def correlation_scores(spatial, reference, *, metric="pearson"):
     """All-reference Pearson/cosine candidates; undefined pairs are unsupported."""
+    if metric == "cosine" and (sparse.issparse(spatial) or sparse.issparse(reference)):
+        left = sparse.csr_matrix(spatial, dtype=np.float64, copy=True)
+        right = sparse.csr_matrix(reference, dtype=np.float64, copy=True)
+        left.sum_duplicates()
+        right.sum_duplicates()
+        if left.shape[1] != right.shape[1] or not np.isfinite(left.data).all() or not np.isfinite(right.data).all():
+            raise ContractError("feature axes must match and method inputs must be finite")
+        norms = [np.sqrt(np.asarray(matrix.multiply(matrix).sum(axis=1)).ravel()) for matrix in (left, right)]
+        if any(not np.isfinite(norm).all() for norm in norms):
+            raise ContractError("cosine norm overflow; no clipping or rectification")
+        valid_left, valid_right = norms[0] > 0, norms[1] > 0
+        left = sparse.diags(np.divide(1., norms[0], out=np.zeros_like(norms[0]), where=valid_left)) @ left
+        right = sparse.diags(np.divide(1., norms[1], out=np.zeros_like(norms[1]), where=valid_right)) @ right
+        scores = (left @ right.T).toarray()
+        return scores, valid_left[:, None] & valid_right[None, :]
     left = spatial.toarray() if sparse.issparse(spatial) else np.asarray(spatial)
     right = reference.toarray() if sparse.issparse(reference) else np.asarray(reference)
     left, right = left.astype(np.float64), right.astype(np.float64)

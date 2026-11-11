@@ -12,6 +12,8 @@ import pytest
 from spatialmapkit.errors import ContractError, ResourceLimit
 from spatialmapkit.resources import Budget, preflight
 from spatialmapkit.workflow import execute, inspect_run, load_config
+from spatialmapkit.data import matrix_storage
+from scipy import sparse
 
 
 def make_case(tmp_path):
@@ -64,6 +66,17 @@ def test_preflight_blocks_budget_before_output_creation(tmp_path):
     with pytest.raises(ResourceLimit):
         execute(config)
     assert not (tmp_path / "run").exists()
+
+
+def test_storage_estimate_reads_sparse_entries_and_full_axes(tmp_path):
+    matrix = sparse.csr_matrix(([3., 4.], ([0, 2], [10, 20])), shape=(3, 100))
+    ad.AnnData(matrix).write_h5ad(tmp_path / "sparse.h5ad")
+    ad.AnnData(matrix.toarray()).write_h5ad(tmp_path / "dense.h5ad")
+    sparse_info = matrix_storage(tmp_path / "sparse.h5ad")
+    dense_info = matrix_storage(tmp_path / "dense.h5ad")
+    assert sparse_info["shape"] == (3, 100) and sparse_info["sparse"]
+    assert sparse_info["stored_entries"] == 2 and dense_info["stored_entries"] == 300
+    assert sparse_info["working_bytes"] < dense_info["working_bytes"]
 
 
 def test_bounded_cli_real_subprocess_and_separate_evaluator(tmp_path):

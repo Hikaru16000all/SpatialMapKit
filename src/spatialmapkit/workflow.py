@@ -11,7 +11,7 @@ import zipfile
 import numpy as np
 
 from . import __version__
-from .data import common_expression, matrix_shape, read_matrix, transfer_paired
+from .data import common_expression, matrix_shape, matrix_storage, read_matrix, transfer_paired
 from .errors import ContractError
 from .matching import assign_cells, assign_spots
 from .methods import correlation_scores
@@ -98,16 +98,24 @@ def inspect_run(config):
         with zipfile.ZipFile(graph / "edges.npz") as archive:
             edge_bytes = sum(item.file_size for item in archive.infolist())
         estimated = edge_bytes * 24 + (ns + nr) * max(gs, gr) * 32 + 256 * 1024**2
+    elif config["method"] == "cosine":
+        storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
+        estimated = sum(item["working_bytes"] for item in storage) + (slots if slots is not None else ns) * nr * 48 + 256 * 1024**2
+        if any(item["sparse"] for item in storage):
+            # Dense inputs converted to sparse can require extra index storage.
+            estimated += sum(item["stored_entries"] * 32 for item in storage if not item["sparse"])
     else:
         estimated = estimate_dense(ns, nr, max(gs, gr), slots=slots)
     if config["method"] == "tangram":
         estimated += ns * nr * 48 + 1024**3
     elif config["method"] == "scvi_latent":
         estimated += (ns + nr) * max(gs, gr) * 32 + ns * nr * 16 + 2 * 1024**3
-    # Include worst-case dense selected modality data in the memory estimate.
+    # Bound original paired storage plus selected rows without assuming all assays are dense.
     for path in config.get("paired_modalities", {}).values():
-        rows, columns = matrix_shape(path)
-        estimated += (rows + (slots if slots is not None else ns)) * columns * 16
+        storage = matrix_storage(path)
+        rows, columns = storage["shape"]
+        selected = slots if slots is not None else ns
+        estimated += storage["working_bytes"] + min(storage["stored_entries"], selected * columns) * 32
     output = Path(config["output"])
     if output.exists():
         raise ContractError("output already exists; use a new run directory")

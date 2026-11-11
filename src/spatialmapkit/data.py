@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import anndata as ad
+import h5py
 import numpy as np
 from scipy import sparse
 
@@ -25,6 +26,21 @@ def matrix_shape(path):
         return data.shape
     finally:
         data.file.close()
+
+
+def matrix_storage(path):
+    """Read only X metadata for a conservative in-memory sparse/dense representation bound."""
+    shape = matrix_shape(path)
+    with h5py.File(path, "r") as handle:
+        matrix = handle["X"]
+        encoding = matrix.attrs.get("encoding-type", "array")
+        if isinstance(encoding, bytes):
+            encoding = encoding.decode("utf-8")
+        is_sparse = encoding in {"csr_matrix", "csc_matrix"}
+        entries = int(matrix["data"].size) if is_sparse else int(shape[0]) * int(shape[1])
+    # Include raw/count, float64 working, normalization and index copies.
+    return {"shape": shape, "sparse": is_sparse, "stored_entries": entries,
+            "working_bytes": entries * (64 if is_sparse else 32) + sum(shape) * 64}
 
 
 def transfer_paired(result, modality, *, modality_name, paired_reference_ids=None):
