@@ -3,10 +3,13 @@ from pathlib import Path
 
 from .errors import ContractError
 
-OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation")
+OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control")
 
 
 def operation_api(kind):
+    if kind == "snare_control":
+        from .snare_control import load_control_config, inspect_control
+        return load_control_config, inspect_control, "spatialmapkit.snare_control_worker"
     if kind == "mapping":
         from .workflow import load_config, inspect_run
         return load_config, inspect_run, "spatialmapkit.worker"
@@ -24,7 +27,10 @@ def operation_api(kind):
 
 def declared_paths(kind, config):
     paths = [config["output"]]
-    if kind == "mapping":
+    if kind == "snare_control":
+        from .snare_control import source_paths
+        paths.extend(str(path) for path in source_paths(config["source"]).values())
+    elif kind == "mapping":
         paths.extend([config["spatial"], config["reference"], *config["paired_modalities"].values()])
         if "score_graph" in config:
             paths.extend(str(Path(config["score_graph"]) / name) for name in ("manifest.json", "edges.npz"))

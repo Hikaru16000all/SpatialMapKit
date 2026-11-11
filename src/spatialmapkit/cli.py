@@ -36,7 +36,7 @@ def main(argv=None):
     submit = commands.add_parser("submit", help="submit a detached bounded job")
     submit.add_argument("config", type=Path)
     submit.add_argument("--job-directory", type=Path, required=True)
-    submit.add_argument("--operation", choices=["mapping", "platform_import", "reconstruction", "segmentation"], default="mapping")
+    submit.add_argument("--operation", choices=["mapping", "platform_import", "reconstruction", "segmentation", "snare_control"], default="mapping")
     for name in ("job-status", "job-cancel"):
         command = commands.add_parser(name)
         command.add_argument("job_directory", type=Path)
