@@ -1,6 +1,6 @@
 # Mapping task and method research
 
-Updated 2026-11-12. This note supports the user decision on task scope. It does not change the current strict identity-assignment contract or claim a method ranking for SpatialMapKit.
+Updated 2026-11-13. This note supports the user decision on task scope. It does not change the current strict identity-assignment contract or claim a method ranking for SpatialMapKit.
 
 ## Product users
 
@@ -30,6 +30,7 @@ The read-only `/home/ug1128u9/single_cell_st_mapping_benchmark/CytoSPACE_fixed_d
 - **Kizhakeyil DLBCL CosMx F2_1** is a valuable existing cell-table import and resource case: the clean import contains 775,829 cells × 1,208 features. Its paired reference has 107,677 cells, and the manifest reports no verifiable sample-ID mapping. It therefore cannot enter the current one-to-one identity task: the query is larger than the reference before any score computation. Its spatial cell-type annotations are reported as reproduced from a marker-scoring workflow, so they are not independent per-cell identity truth. A separately defined, leakage-controlled cell-type transfer task could be considered, but needs an explicit truth and feature-leakage policy.
 - **M068 animal-13 MERFISH** has a 5,726-cell query and a 16,288-cell same-sex reference; exact cosine assignment and transferred-RNA audit already completed with `truth_read=false`. It is technical execution/transfer evidence, not accuracy evidence.
 - **Xenium breast region / Chromium Flex** has a 7,860-cell query and 30,365-cell reference; cosine, Tangram and scVI engineering routes exist, but the pair is cross-sample and lacks independent identity truth. It supports resource and adapter comparison only.
+- **Existing spatial MOStA plus paired RNA/ATAC H5MU candidate** was inspected without copying or downloading assets. `/data/linzishu/ST-RNA-ATAC_Palate/data/big_data/multiomic/2025-06-22_python.h5mu` has 34,700 cells with exactly matching ordered RNA/ATAC cell IDs (33,696 RNA features and 196,043 ATAC peaks). The existing spatial MOStA H5AD has 54,134 bins × 2,000 RNA features, no ATAC modality, and zero observation-ID overlap with the paired H5MU. It is therefore not an admissible spatial RNA→ATAC identity benchmark: the reference pool is also smaller than the full query under the current one-to-one contract, and there is no spatial ATAC truth. This is a useful paired-modality asset for separately scoped nonspatial workflows only after its sample provenance and evaluation contract are established.
 - The existing Visium HD segmentation chain has a retained negative completeness finding; Bin2cell must remain experimental here until source-bin membership and segmentation quality are qualified.
 - Native Stereo-seq GEF/cell-bin and native MERSCOPE exports remain absent from the existing data inventory. A processed generic H5AD or MERFISH-derived CSV does not substitute for those formats.
 
