@@ -4,7 +4,7 @@
   "output": "../../../outputs/visium_hd_gex_labels_v1",
   "dataset_id": "visium_hd_tiny_mouse_brain_sr401_v1",
   "model": "2D_versatile_fluo",
-  "prepared_model_bundle": "../../../outputs/stardist_fluo_v01_offline_bundle",
+  "prepared_model_bundle": "../../../cache/model_bundles/stardist_fluo_v01_offline",
   "coordinate_system": "visium_hd_array_grid_mpp_0.5",
   "coordinate_unit": "pixel",
   "block_size": 4096,

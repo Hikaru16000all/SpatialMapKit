@@ -192,9 +192,18 @@ def inspect_segmentation(config):
             if not page.is_memmappable:
                 raise ContractError("selected OME plane is not directly memory-mappable; refusing implicit full-plane decode")
     else:
-        with Image.open(config["image"]) as image:
-            width, height = image.size
-            channels = len(image.getbands())
+        # This is header-only metadata access. Large declared images are
+        # admitted only after the explicit memory/disk preflight below; the
+        # default Pillow decompression-bomb threshold is lower than valid
+        # server-scale image inputs supported by the bounded worker.
+        max_image_pixels = Image.MAX_IMAGE_PIXELS
+        try:
+            Image.MAX_IMAGE_PIXELS = None
+            with Image.open(config["image"]) as image:
+                width, height = image.size
+                channels = len(image.getbands())
+        finally:
+            Image.MAX_IMAGE_PIXELS = max_image_pixels
     expected_channels = 3 if config["model"] == "2D_versatile_he" else 1
     if channels != expected_channels:
         raise ContractError("provide a single 2-D RGB H&E or single-channel fluorescence image matching the model")
