@@ -25,6 +25,8 @@ def test_native_scale_preparation_keeps_truth_in_separate_evaluator(tmp_path, mo
     for case in run_manifest["cases"]:
         method_config = json.loads((Path(prepared["run_manifest"]).parent / case["config"]).read_text())
         assert "synthetic_identity_truth" not in json.dumps(method_config)
+    run_operation = json.loads((Path(prepared["run_manifest"]).parent / "run_operation.json").read_text())
+    assert run_operation["budget"]["memory_gib"] == 5
 
     campaign = run_campaign(prepared["run_manifest"], output_parent / "scale_v1" / "campaign")
     assert campaign["completed"] == 2 and campaign["truth_read"] is False

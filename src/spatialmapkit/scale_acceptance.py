@@ -81,7 +81,7 @@ def prepare_native_method_scale_case(directory, output_directory, *, n_spatial=1
         for method in selected_methods]
     evaluator_manifest_path = prepared / "evaluator_manifest.json"
     write_json(evaluator_manifest_path, {"schema_version": 1, "cases": evaluation_cases})
-    run_operation_budget = {"memory_gib": memory_gib, "disk_gib": disk_gib, "threads": threads,
+    run_operation_budget = {"memory_gib": memory_gib + 1, "disk_gib": disk_gib, "threads": threads,
         "timeout_seconds": run_total_timeout + 60,
         "max_output_gib": max_output_gib * len(selected_methods) + 1}
     write_json(prepared / "run_operation.json", {"schema_version": 1,
