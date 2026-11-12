@@ -27,6 +27,32 @@ coordinate transform. Bin2cell's own OpenCV 8-bit conversion and native
 percentile normalization remain unchanged. Unsupported OME layouts fail rather
 than silently selecting a page or loading the full multi-channel image.
 
+The existing 10x Visium DAPI mouse-brain source was reused from prior
+benchmarking data; no biological source data were downloaded. The original
+three-channel 24,240 × 24,240 OME-TIFF was staged under
+`/data/linzishu/spatialmapkit/data/visium_dapi_mouse_brain_section_1/source`.
+The `DAPI` plane at zero-based channel 0 was selected explicitly and losslessly
+staged. `jobs/visium-dapi-mouse-brain-stardist-v2` completed with the fixed
+`2D_versatile_fluo` release and native StarDist thresholds, 4-CPU affinity,
+32-GiB declared memory budget, and 1,543.08 s wall time. The sparse output
+contains 64,025 objects / 41,493,192 assigned pixels over 587,577,600 image
+pixels; sampled peak process-tree RSS was 9,827,856,384 bytes and output size
+was 1,196,670,680 bytes. Runtime versions were Bin2cell 0.3.5, StarDist 0.9.2,
+TensorFlow CPU 2.18.0, and CSBDeep 0.8.2. The full overview and original-pixel
+ROI `[10500,10500,11500,11500]` are retained as
+`outputs/visium_dapi_mouse_brain_section_1_stardist_v2/segmentation_preview.png`
+and `segmentation_preview_roi.png`. At this ROI, many DAPI-positive nuclei
+have closely corresponding outlines, while crowded regions and large bright
+clusters remain visually ambiguous. No independent nuclear boundary truth is
+available, so this is exploratory visual evidence only, not an accuracy claim
+or segmentation quality acceptance. Spot-overlap statistics are separately
+documented in `SEGMENTATION_SPOT_AGGREGATION.md`.
+
+The preview renderer uses memory-mapped TIFF sampling for large, uncompressed
+grayscale/RGB TIFFs, avoiding full-image loading and Pillow's generic
+decompression-bomb rejection for trusted, explicitly supplied microscopy
+inputs. It samples only the display grid; stored labels are never modified.
+
 Pinned runtime: Bin2cell 0.3.5, StarDist 0.9.2, CSBDeep 0.8.2 and TensorFlow CPU 2.18.0. Supported models are `2D_versatile_he` (RGB H&E) and `2D_versatile_fluo` (single-channel 2-D fluorescence). Their fixed `stardist-models` v0.1 release ZIP URLs must match the pinned native registry. Assets are downloaded and expanded within the supervised run output, capped at 128 MiB compressed / 256 MiB expanded, checked for traversal and links, and loaded through the official custom-model constructor. No weights are redistributed in source, rewritten, or modified. Project verification does not calculate file hashes.
 
 Coordinate units are explicitly image pixels. `pixel_size_um` is optional declared calibration, not an inferred fact. Model thresholds stay native unless explicitly supplied as valid [0,1] parameters; no truth tuning or output cleanup is performed. Background and object-area counts are reported; boundary accuracy remains undefined without independent masks. A zero-object segmentation remains a zero-object result and must not be fabricated into cells.

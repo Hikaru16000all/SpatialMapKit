@@ -48,3 +48,17 @@ descriptive only. The source is H&E rather than DAPI, has no independent
 boundary truth, and its previous visual review was partial. These results do
 not qualify segmentation quality or cell mapping and should not be used to
 rank methods.
+
+The OME-TIFF DAPI example is a separate source-aligned diagnostic. It reused
+the same 4,992 Visium positions and scale factors with DAPI StarDist labels at
+`/data/linzishu/spatialmapkit/outputs/visium_dapi_mouse_brain_section_1_stardist_v2/labels.npz`.
+The MCP-registerable `segmentation_spot_evaluation` operation completed in
+210.38 s under a 1-CPU affinity and a declared 512 MiB working-memory cap;
+sampled peak tree RSS was 473,137,152 bytes. Its report is
+`/data/linzishu/spatialmapkit/outputs/visium_dapi_spot_overlap_v1/summary.json`.
+Of 2,903 in-tissue spots, 2,884 intersected at least one positive label, 613
+centroids landed on a label, and 2,842 intersected multiple objects. Mean
+labelled-pixel fraction was 0.2143. The preflight working-set estimate was
+436,300,932 bytes. These measurements describe nominal 178.5987-pixel spot
+circles against predicted labels; they do not measure whether boundaries are
+correct. No independent nuclear masks are available.
