@@ -26,6 +26,7 @@ python -m pip install --only-binary=:all: -r environments/core-linux-py312.lock
 python -m pip install --no-deps --no-build-isolation -e .
 python -m pip check
 python -m spatialmapkit methods
+python -m spatialmapkit tasks
 ```
 
 The h5py 3.15.1 pin has a CPython 3.12 Linux wheel on [PyPI](https://pypi.org/project/h5py/3.15.1/). `--only-binary=:all:` makes installation fail clearly if a compatible wheel is unavailable instead of compiling native dependencies implicitly. The editable install uses the setuptools version pinned in the lock.
@@ -78,6 +79,7 @@ The isolated Linux CPU installation and two-test synthetic training/transfer wor
 ```powershell
 $env:PYTHONPATH = 'D:\SpatialMapKit\src'
 python -m spatialmapkit methods
+python -m spatialmapkit tasks
 python -m spatialmapkit inspect path\to\config.json
 python -m spatialmapkit run path\to\config.json
 ```

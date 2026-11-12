@@ -13,6 +13,24 @@ METHODS = {
                 "adaptation": "native cells-mode scores followed by independent exact unique decoding"},
 }
 
+TASKS = {
+    "cell_unique": {"status": "implemented_core", "unit": "one spatial cell to one observed reference cell",
+        "capacity": "one distinct reference per spatial cell; unused references allowed",
+        "production_truth_policy": "identity truth is evaluation-only and must not guide prediction",
+        "direct_evaluation": "requires independent spatial-cell to reference-cell identity truth",
+        "auxiliary_evaluation": ["held-out feature recovery", "regional agreement", "stability", "resource use"]},
+    "spot_capacity": {"status": "implemented_core", "unit": "distinct reference cells assigned to each spatial spot",
+        "capacity": "integer capacity per spot with explicit user, image, or independent-estimate provenance",
+        "production_truth_policy": "hidden evaluation capacities and identities are forbidden as prediction inputs",
+        "direct_evaluation": "requires independent spot composition or identity truth",
+        "auxiliary_evaluation": ["held-out feature recovery", "regional agreement", "stability", "resource use"]},
+}
+
+
+def task_catalog():
+    return {"tasks": [dict(record, id=name) for name, record in TASKS.items()],
+            "recommendation_evidence": "task-specific cross-dataset validation pending; no universal best method"}
+
 
 def method_catalog():
     items = []
