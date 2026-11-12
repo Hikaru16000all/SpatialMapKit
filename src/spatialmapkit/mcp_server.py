@@ -13,9 +13,10 @@ PROTOCOL = "2025-06-18"
 
 
 def tools():
+    object_output = {"type": "object", "additionalProperties": True}
     path_schema = {"type": "object", "properties": {"config_path": {"type": "string"}},
                    "required": ["config_path"], "additionalProperties": False}
-    return [
+    tools_list = [
         {"name": "list_methods", "description": "List implementation, dependency and validation status; no universal best method.",
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "inspect_mapping", "description": "Read a truth-free config and estimate memory/disk needs without running mapping.", "inputSchema": path_schema},
@@ -42,6 +43,9 @@ def tools():
              "execute": {"type": "boolean", "const": True}},
              "required": ["config_path", "operation", "job_directory", "execute"], "additionalProperties": False}},
     ]
+    for tool in tools_list:
+        tool["outputSchema"] = object_output
+    return tools_list
 
 
 class MappingTools:

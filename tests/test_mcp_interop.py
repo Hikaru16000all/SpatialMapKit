@@ -29,6 +29,9 @@ def test_official_mcp_sdk_stdio_client_can_list_and_call_tools(tmp_path):
     listed, response = asyncio.run(exercise_client())
     names = {tool.name for tool in listed.tools}
     assert {"list_methods", "inspect_operation", "submit_operation"} <= names
+    assert all(tool.output_schema == {"type": "object", "additionalProperties": True}
+               for tool in listed.tools)
     assert response.is_error is False
     payload = json.loads(response.content[0].text)
+    assert response.structured_content == payload
     assert {method["id"] for method in payload["methods"]} >= {"pearson", "cosine", "tangram"}
