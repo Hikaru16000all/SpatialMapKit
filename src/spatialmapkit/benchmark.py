@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 
-from .errors import ContractError
+from .errors import ContractError, ResourceLimit
 from .evaluation import identity_metrics
 from .matching import MappingResult
 from .runner import run_bounded
@@ -33,6 +33,117 @@ def frozen_group_split(units, *, group_kind, seed=0):
         "groups": group_assignment, "group_by_unit": dict(units),
         "units": {k: group_assignment[v] for k, v in units.items()},
         "generalization_claim": f"{group_kind}-held-out only; other independence requires evidence"}
+
+
+def prepare_split_dataset(source_path, split_path, output_path, *, unit_column, partition,
+                          memory_mib=4096, unit_id=None, include_obs_columns=()):
+    """Materialize one frozen partition from an H5AD without mixing biological units."""
+    from .data import matrix_storage
+    from .matching import checked_ids
+    import anndata as ad
+
+    source = Path(source_path).resolve()
+    split_file = Path(split_path).resolve()
+    output = Path(output_path).resolve()
+    if not source.is_file() or not split_file.is_file() or output.exists() or not output.parent.is_dir():
+        raise ContractError("source/split must exist and output must be new under an existing directory")
+    if source == output or not isinstance(unit_column, str) or not unit_column:
+        raise ContractError("source/output must differ and unit_column must be nonempty")
+    if partition not in {"train", "validation", "test"}:
+        raise ContractError("partition must be train, validation or test")
+    if not isinstance(memory_mib, int) or isinstance(memory_mib, bool) or memory_mib <= 0:
+        raise ContractError("memory_mib must be a positive integer")
+    if (not isinstance(include_obs_columns, (list, tuple))
+            or any(not isinstance(name, str) or not name for name in include_obs_columns)
+            or len(set(include_obs_columns)) != len(include_obs_columns)):
+        raise ContractError("include_obs_columns must be a unique list of nonempty obs column names")
+    try:
+        split = json.loads(split_file.read_text(encoding="utf-8"))
+        if (not isinstance(split, dict) or split.get("schema_version") != 2
+                or split.get("group_kind") not in {"donor", "animal", "section"}
+                or not isinstance(split.get("groups"), dict)
+                or not isinstance(split.get("group_by_unit"), dict)
+                or not isinstance(split.get("units"), dict)):
+            raise ValueError("expected frozen group split schema version 2")
+        seed = split.get("seed")
+        if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 2**32:
+            raise ValueError("invalid frozen split seed")
+        if (len(split["groups"]) < 3 or any(not isinstance(group, str) or not group
+                or assigned not in {"train", "validation", "test"}
+                for group, assigned in split["groups"].items())):
+            raise ValueError("invalid frozen group assignments")
+        units = split["units"]
+        for unit, group in split["group_by_unit"].items():
+            assigned = units.get(unit)
+            if (not isinstance(unit, str) or not unit or not isinstance(group, str) or not group
+                    or assigned not in {"train", "validation", "test"}
+                    or split["groups"].get(group) != assigned):
+                raise ValueError(f"invalid frozen assignment for unit {unit!r}")
+        if set(units) != set(split["group_by_unit"]):
+            raise ValueError("unit and group axes differ")
+        if set(units.values()) != {"train", "validation", "test"}:
+            raise ValueError("frozen split must contain all three partitions")
+    except Exception as exc:
+        raise ContractError(f"invalid frozen split: {exc}") from exc
+    selected_units = sorted(unit for unit, assigned in units.items() if assigned == partition)
+    if unit_id is not None:
+        if not isinstance(unit_id, str) or unit_id not in units:
+            raise ContractError("unit_id must exist in frozen split")
+        if units[unit_id] != partition:
+            raise ContractError(f"unit {unit_id} belongs to {units[unit_id]}, not {partition}")
+        selected_units = [unit_id]
+    if not selected_units:
+        raise ContractError(f"frozen split contains no units for {partition}")
+    estimate = matrix_storage(source)["working_bytes"]
+    if estimate > memory_mib * 1024**2:
+        raise ResourceLimit("source H5AD exceeds declared split-preparation memory estimate")
+    data = ad.read_h5ad(source, backed="r")
+    try:
+        checked_ids(data.obs_names.tolist(), "source observation IDs")
+        checked_ids(data.var_names.tolist(), "source feature IDs")
+        if unit_column not in data.obs:
+            raise ContractError(f"source H5AD lacks unit column {unit_column}")
+        missing_metadata = set(include_obs_columns) - set(data.obs.columns)
+        if missing_metadata:
+            raise ContractError(f"requested obs metadata columns are missing: {sorted(missing_metadata)}")
+        source_units = data.obs[unit_column].tolist()
+        if any(not isinstance(value, str) or not value for value in source_units):
+            raise ContractError("source unit column must contain nonempty string IDs")
+        unknown = sorted(set(source_units) - set(units))
+        if unknown:
+            raise ContractError(f"source contains {len(unknown)} units absent from frozen split")
+        selected_unit_set = set(selected_units)
+        keep = [index for index, unit in enumerate(source_units) if unit in selected_unit_set]
+        if not keep:
+            raise ContractError(f"source H5AD contains no observations assigned to {partition}")
+        materialized_units = sorted({source_units[index] for index in keep})
+        selected_view = data[keep, :]
+        retained_obs_columns = list(dict.fromkeys([unit_column, *include_obs_columns]))
+        retained_obsm = {}
+        if "spatial" in data.obsm:
+            retained_obsm["spatial"] = data.obsm["spatial"][keep].copy()
+        selected = ad.AnnData(X=selected_view.X, obs=selected_view.obs[retained_obs_columns].copy(),
+            var=data.var.copy(), obsm=retained_obsm)
+        selected.uns["spatialmapkit_frozen_split"] = {
+            "schema_version": 1, "split_manifest": str(split_file), "split_seed": split.get("seed"),
+            "group_kind": split["group_kind"], "partition": partition, "unit_column": unit_column,
+            "selected_units": materialized_units, "source_observations": int(data.n_obs),
+            "selected_observations": int(selected.n_obs), "source_features": int(data.n_vars),
+            "retained_obs_columns": retained_obs_columns,
+            "excluded_obs_columns": [name for name in data.obs.columns if name not in retained_obs_columns],
+            "retained_obsm": sorted(retained_obsm), "excluded_uns_layers_obsp_varm_varp": True,
+            "train_only_fit_boundary": "fit on train partition artifact only; validation/test artifacts are held out"}
+        selected.write_h5ad(output)
+        return {"status": "prepared", "source": str(source), "split_manifest": str(split_file),
+            "output": str(output), "partition": partition, "group_kind": split["group_kind"],
+            "selected_units": materialized_units, "selected_observations": int(selected.n_obs),
+            "requested_units": selected_units,
+            "source_observations": int(data.n_obs), "features": int(data.n_vars),
+            "retained_obs_columns": retained_obs_columns, "excluded_source_metadata": True,
+            "estimated_working_bytes": estimate, "memory_mib": memory_mib,
+            "claim": "only explicitly assigned frozen split units materialized; train-only fitting remains caller responsibility"}
+    finally:
+        data.file.close()
 
 
 def read_manifest(path, kind):

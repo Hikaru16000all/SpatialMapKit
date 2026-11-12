@@ -1,10 +1,13 @@
 import json
 from pathlib import Path
 
+import anndata as ad
+import numpy as np
+import pandas as pd
 import pytest
 
-from spatialmapkit.benchmark import evaluate_campaign, frozen_group_split, read_manifest, run_campaign
-from spatialmapkit.errors import ContractError
+from spatialmapkit.benchmark import evaluate_campaign, frozen_group_split, prepare_split_dataset, read_manifest, run_campaign
+from spatialmapkit.errors import ContractError, ResourceLimit
 from spatialmapkit.examples import create_example
 
 
@@ -17,6 +20,70 @@ def test_frozen_splits_keep_donor_groups_together():
     assert set(split["units"].values()) == {"train", "validation", "test"}
     with pytest.raises(ContractError, match="three independent"):
         frozen_group_split({"s1": "d1", "s2": "d1"}, group_kind="donor")
+
+
+def test_split_dataset_materializes_only_requested_partition_and_unit(tmp_path):
+    sample_ids = ["sample_a", "sample_b", "sample_c", "sample_d", "sample_e"]
+    split = frozen_group_split({sample: f"donor_{sample[-1]}" for sample in sample_ids},
+                               group_kind="donor", seed=1)
+    split_path = tmp_path / "split.json"
+    split_path.write_text(json.dumps(split))
+    source = ad.AnnData(np.arange(15, dtype=np.float32).reshape(5, 3),
+        obs=pd.DataFrame({"sample_id": sample_ids, "truth_label": ["hidden"] * 5,
+                          "batch": ["b1", "b2", "b1", "b2", "b1"]},
+            index=[f"cell_{i}" for i in range(5)]),
+        var=pd.DataFrame(index=["g1", "g2", "g3"]),
+        obsm={"spatial": np.arange(10, dtype=float).reshape(5, 2)})
+    source.uns["source_marker"] = "kept"
+    source.uns["identity_truth"] = {"cell_0": "hidden_reference"}
+    source_path = tmp_path / "source.h5ad"
+    source.write_h5ad(source_path)
+
+    for partition in ("train", "validation", "test"):
+        output_path = tmp_path / f"{partition}.h5ad"
+        report = prepare_split_dataset(source_path, split_path, output_path,
+            unit_column="sample_id", partition=partition, memory_mib=128,
+            include_obs_columns=["batch"])
+        selected = ad.read_h5ad(output_path)
+        expected_units = {unit for unit, assigned in split["units"].items() if assigned == partition}
+        assert set(selected.obs["sample_id"]) == expected_units
+        assert report["selected_observations"] == len(expected_units)
+        assert selected.uns["spatialmapkit_frozen_split"]["partition"] == partition
+        assert selected.obs.columns.tolist() == ["sample_id", "batch"]
+        assert "truth_label" not in selected.obs and "source_marker" not in selected.uns
+        assert "identity_truth" not in selected.uns
+        assert np.array_equal(selected.obsm["spatial"], source[selected.obs_names].obsm["spatial"])
+        assert selected.var_names.tolist() == ["g1", "g2", "g3"]
+        assert np.array_equal(selected.X, source[selected.obs_names].X)
+
+    test_unit = next(unit for unit, assigned in split["units"].items() if assigned == "test")
+    one_unit_path = tmp_path / "one_test_unit.h5ad"
+    one_unit = prepare_split_dataset(source_path, split_path, one_unit_path,
+        unit_column="sample_id", partition="test", unit_id=test_unit, memory_mib=128)
+    assert one_unit["selected_units"] == [test_unit]
+    with pytest.raises(ContractError, match="belongs to"):
+        prepare_split_dataset(source_path, split_path, tmp_path / "wrong.h5ad",
+            unit_column="sample_id", partition="train", unit_id=test_unit, memory_mib=128)
+
+
+def test_split_dataset_rejects_unknown_units_and_insufficient_memory(tmp_path):
+    split = frozen_group_split({"a": "d1", "b": "d2", "c": "d3"}, group_kind="donor")
+    split_path = tmp_path / "split.json"
+    split_path.write_text(json.dumps(split))
+    samples = ["a"] * 254 + ["b", "other"]
+    data = ad.AnnData(np.ones((256, 256)), obs=pd.DataFrame({"sample": samples},
+        index=[f"cell_{i}" for i in range(256)]),
+        var=pd.DataFrame(index=[f"g{i}" for i in range(256)]))
+    source = tmp_path / "source.h5ad"
+    data.write_h5ad(source)
+    with pytest.raises(ContractError, match="absent from frozen split"):
+        prepare_split_dataset(source, split_path, tmp_path / "unknown.h5ad",
+            unit_column="sample", partition="train", memory_mib=128)
+    data.obs["sample"] = ["a"] * 254 + ["b", "c"]
+    data.write_h5ad(source)
+    with pytest.raises(ResourceLimit, match="memory estimate"):
+        prepare_split_dataset(source, split_path, tmp_path / "small_budget.h5ad",
+            unit_column="sample", partition="train", memory_mib=1)
 
 
 def test_split_bound_campaign_selects_partition_and_evaluator_must_match(tmp_path, monkeypatch):

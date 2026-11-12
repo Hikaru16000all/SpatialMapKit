@@ -43,6 +43,16 @@ def main(argv=None):
     split.add_argument("--group-kind", choices=["donor", "animal", "section"], required=True)
     split.add_argument("--seed", type=int, default=0)
     split.add_argument("--output", type=Path, required=True)
+    split_data = commands.add_parser("prepare-split-data", help="materialize one frozen biological split from H5AD")
+    split_data.add_argument("source", type=Path)
+    split_data.add_argument("--split-manifest", type=Path, required=True)
+    split_data.add_argument("--unit-column", required=True, help="obs column containing the frozen split unit ID")
+    split_data.add_argument("--partition", choices=["train", "validation", "test"], required=True)
+    split_data.add_argument("--unit-id", help="optionally materialize only one unit from the selected partition")
+    split_data.add_argument("--include-obs-column", action="append", default=[],
+        help="retain an explicitly selected non-truth obs covariate; repeat as needed")
+    split_data.add_argument("--memory-mib", type=int, default=4096)
+    split_data.add_argument("--output", type=Path, required=True)
     submit = commands.add_parser("submit", help="submit a detached bounded job")
     submit.add_argument("config", type=Path)
     submit.add_argument("--job-directory", type=Path, required=True)
@@ -187,6 +197,11 @@ def main(argv=None):
             from .workflow import write_json
             result = frozen_group_split(json.loads(args.units.read_text(encoding="utf-8")), group_kind=args.group_kind, seed=args.seed)
             write_json(args.output, result)
+        elif args.command == "prepare-split-data":
+            from .benchmark import prepare_split_dataset
+            result = prepare_split_dataset(args.source, args.split_manifest, args.output,
+                unit_column=args.unit_column, partition=args.partition, memory_mib=args.memory_mib,
+                unit_id=args.unit_id, include_obs_columns=args.include_obs_column)
         elif args.command in {"benchmark-run", "benchmark-evaluate"}:
             from .benchmark import run_campaign, evaluate_campaign
             result = (run_campaign if args.command == "benchmark-run" else evaluate_campaign)(args.manifest, args.output)
