@@ -147,7 +147,8 @@ def serve(root, *, source=None, sink=None):
                 params = request.get("params", {})
                 try:
                     value = api.call(params.get("name"), params.get("arguments", {}))
-                    result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False, allow_nan=False)}], "isError": False}
+                    result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False, allow_nan=False)}],
+                              "structuredContent": value, "isError": False}
                 except Exception as exc:
                     result = {"content": [{"type": "text", "text": json.dumps({"error_type": type(exc).__name__, "message": str(exc)})}], "isError": True}
             else:

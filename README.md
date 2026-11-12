@@ -123,7 +123,7 @@ The experimental `scvi_latent` cell route requires `scvi-tools==1.2.1` and origi
 
 ## AI interface
 
-`python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute or submit explicitly authorized configs and read run/job status. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Prefer detached `submit_mapping` for long training calls, then query `get_job_status`.
+`python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute or submit explicitly authorized configs and read run/job status. Successful tool calls return both readable JSON text and the same native JSON value in `structuredContent` for clients that consume structured results. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Prefer detached `submit_mapping` for long training calls, then query `get_job_status`.
 
 The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been installed into or changed the user's global skills directory.
 
