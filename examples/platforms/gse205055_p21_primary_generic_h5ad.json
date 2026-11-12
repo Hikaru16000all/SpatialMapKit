@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "platform": "generic_h5ad",
+  "source": "../../../data/gse205055_p21_primary_spatial_atac_v1/source/spatial/P21_primary/ST.h5ad",
+  "output": "../../../data/gse205055_p21_primary_spatial_atac_v1/spatialmapkit_import_v1",
+  "dataset_id": "gse205055_p21_primary_spatial_atac_v1",
+  "export_version": "preexisting_processed_h5ad_from_spatial_rna_atac_preflight",
+  "spatial_unit": "bin",
+  "coordinate_unit": "source_unit",
+  "coordinate_system": "source-provided 20um pixel x-y; orientation, origin and physical calibration are not independently verified",
+  "estimated_memory_gib": 2,
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 0.1,
+    "threads": 1,
+    "timeout_seconds": 900,
+    "max_output_gib": 1
+  }
+}
