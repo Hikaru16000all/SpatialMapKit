@@ -1,4 +1,5 @@
 import csv
+import json
 
 import anndata as ad
 import numpy as np
@@ -42,6 +43,7 @@ def test_merfish_csv_staging_preserves_full_count_axis_and_audits_originals(tmp_
     assert audited["exact_original_counts_and_axes"] is True
     assert audited["label_column_excluded"] is True
     assert audited["software_version_reported_by_source"] is False
+    json.dumps(audited, allow_nan=False)
 
 
 @pytest.mark.parametrize("column,error", [

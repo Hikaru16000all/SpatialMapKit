@@ -146,6 +146,12 @@ def audit_merfish_csv(counts_path, genes_path, imported_path, *, memory_mib=512,
                 or metadata.get("source_gene_list_filename") != Path(genes_path).name
                 or not isinstance(identity, dict) or not identity.get("git_commit")):
             raise ContractError("MERFISH provenance disclosure is missing or inconsistent")
+        identity = {
+            "package_version": str(identity["package_version"]),
+            "git_commit": str(identity["git_commit"]),
+            "worktree_dirty": None if identity.get("worktree_dirty") is None else bool(identity["worktree_dirty"]),
+            "dependencies": {str(name): str(version) for name, version in identity.get("dependencies", {}).items()},
+        }
     finally:
         imported.file.close()
     return {"status": "passed", "cells": len(cell_ids), "features": len(features),
