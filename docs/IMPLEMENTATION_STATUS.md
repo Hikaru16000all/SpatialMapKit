@@ -5,6 +5,7 @@ Updated 2026-11-12. The full first-release objective is **active and incomplete*
 ## Implemented and exercised
 
 - Independent Git project `D:\SpatialMapKit`, branch `codex/initial-release`. Existing `D:\Benchmarking` files were not modified by this project.
+- WSL2 core install now verified: temporary CPython 3.12.14 from uv installed all 13 packages in `core-linux-py312.lock` plus the editable project (14 packages total); `uv pip check` passed, and `spatialmapkit --version`, `methods`, paired example creation, mapping and separate identity evaluation ran successfully (synthetic 6/6). The environment and example were created under `/tmp` because the Windows project disks were nearly full, then removed after validation; they were not used to claim any optional runtime compatibility. Reproduction steps are in README.
 - Dense exact cell assignment and capacity-slot spot assignment, explicit boolean support, infeasibility without fabricated edges, negative-score preservation and original full-reference reconstruction.
 - Sparse exact matching over producer-supplied native edges; exhaustive small-graph checks cover signed/zero scores, Hall deficiency and duplicate-edge rejection. Zero-weight encoding refuses loss of score distinctions. The decoder never prunes candidates.
 - Strict complete axes and source/adaptation disclosures for developer native-score graph interchange; no model installation or arbitrary shell invocation needed for this import path.
@@ -77,7 +78,7 @@ Xenium Sample 2 / Chromium Flex regional technical case: the full Xenium slide h
 3. Platforms: real Visium counts/positions and Xenium cell counts/centroids have original-file audits. Qualify real HD, Stereo-seq, CosMx and MERFISH/MERSCOPE exports, expand Xenium layers/versions, physical calibration and membership evidence. Match export versions, not platform names alone.
 4. Reconstruction/resegmentation: full-resolution image execution is verified with partial visual QC. Qualify actual HD reconstruction, molecule/image registration and needed molecule backends; obtain appropriate independent quality evidence before recommending segmentation. Preserve failed/partial QC; reconstructed cells are not ground-truth boundaries.
 5. Scientific workflows: qualify approximately 2–3 complementary legal, maintained routes per task; source/environment/asset/version locks and native identity/adapter disclosures; paired RNA/ATAC/protein biological cases and resource measurements. Restricted MaxFuse/MARIO are not default integrated dependencies. No silent reversal of older project-specific method exclusions.
-6. Release: clean isolated environment installation from the committed Linux lock; WSL2 installation; other MCP host/client integration; full docs and examples; full requirement audit. Public release/licensing decision remains deferred as agreed.
+6. Release: core Linux and WSL2 locks are installed; clean platform/segmentation and optional-method environment qualifications remain; check other MCP host/client integration; complete docs/examples and full requirement audit. Public release/licensing decision remains deferred as agreed.
 
 ## Known implementation limits
 

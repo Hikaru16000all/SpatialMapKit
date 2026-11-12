@@ -30,6 +30,28 @@ python -m spatialmapkit methods
 
 The h5py 3.15.1 pin has a CPython 3.12 Linux wheel on [PyPI](https://pypi.org/project/h5py/3.15.1/). `--only-binary=:all:` makes installation fail clearly if a compatible wheel is unavailable instead of compiling native dependencies implicitly. The editable install uses the setuptools version pinned in the lock.
 
+The same locked core was installed and exercised in WSL2 with CPython 3.12.14. If the distribution does not provide Python 3.12, `uv` can install it without changing the system Python:
+
+```bash
+uv python install 3.12
+uv venv --python 3.12 runtime/core-wsl-py312
+uv pip install --python runtime/core-wsl-py312/bin/python --no-cache \
+  -r environments/core-linux-py312.lock -e .
+uv pip check --python runtime/core-wsl-py312/bin/python
+runtime/core-wsl-py312/bin/spatialmapkit methods
+```
+
+This WSL2 check covers the Linux core lock and CLI. Optional method, MCP, platform and segmentation environments remain separate qualifications. Exercise the bundled paired demo and its separate identity evaluator with:
+
+```bash
+runtime/core-wsl-py312/bin/spatialmapkit example NEW_DIRECTORY
+runtime/core-wsl-py312/bin/spatialmapkit run NEW_DIRECTORY/mapping.json
+runtime/core-wsl-py312/bin/spatialmapkit evaluate \
+  NEW_DIRECTORY/run_pearson/mapping.json \
+  --identity-truth NEW_DIRECTORY/identity_truth.json \
+  --output NEW_DIRECTORY/identity-evaluation.json
+```
+
 Tangram is an optional, isolated experimental runtime. It has a separate Linux Python 3.12 lock with CPU-only PyTorch 2.5.1 and native `tangram-sc` 1.0.4; install it separately so the core environment does not inherit Scanpy/PyTorch dependencies:
 
 ```bash

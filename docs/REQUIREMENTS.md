@@ -34,7 +34,7 @@ Local code: `D:\SpatialMapKit`; remote project: `/data/linzishu/spatialmapkit`. 
 |---|---|---|
 | Unique cell and capacity spot mapping | Exhaustive small-graph correctness; forbidden-edge/infeasibility tests; actual workflow outputs | core verified; one real HER2ST A1 spot-capacity run and exact transfer audit passed; independent accuracy acceptance pending |
 | Paired RNA/ATAC/protein transfer | Reordered ID tests and original-value equality; real paired examples | synthetic and real RNA/ATAC and RNA/protein assay self-controls passed; independent spatial/biological qualification pending |
-| Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | local Windows and gs150 Linux verified; clean WSL2 installation pending |
+| Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | local Windows, gs150 Linux, and WSL2 CPython 3.12.14 core lock verified; optional WSL2 method/platform stacks remain separate |
 | Scientific method routes/version isolation | Actual native runs, recorded versions, adaptations and licenses | pending |
 | Six platform families | Representative real export read and axis/coordinate validation per version | real Visium 1.1.0, Visium HD Space Ranger 4.0.1 developer-format bins and Xenium 1.4.0.6 cell RNA/centroids audited; Xenium additional layers/versions plus Stereo-seq, CosMx and MERFISH/MERSCOPE remain pending |
 | Reconstruction/resegmentation | Actual image/molecule processing, retained membership and QC | real HD 2 µm reader→StarDist→Bin2cell chain executes and membership sums pass, but segmentation completeness fails badly (106 units from 330,035 bins, 311,978 unassigned); independent quality evidence and qualified biological reconstruction remain pending |
