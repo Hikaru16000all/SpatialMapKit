@@ -7,8 +7,10 @@ This deliberately tiny embedding example documents the interchange only; it is
 not a biological method recommendation or a production-scale implementation.
 """
 import sys
+import platform
 
 import numpy as np
+from importlib.metadata import version
 
 from spatialmapkit.score_io import write_score_graph
 
@@ -28,7 +30,11 @@ def main(output_directory):
     write_score_graph(output_directory, row_indices=rows.ravel(), column_indices=columns.ravel(),
         scores=scores.ravel(), spatial_ids=spatial_ids, reference_ids=reference_ids,
         method_id="developer_embedding_demo", source_version="example-1.0.0",
-        score_semantics="negative_distance", adaptation="toy negative squared Euclidean distance")
+        score_semantics="negative_distance", adaptation="toy negative squared Euclidean distance",
+        environment={"python": platform.python_version(), "packages": {
+            "numpy": np.__version__, "spatialmapkit": version("spatialmapkit")}},
+        method_parameters={"embedding_dimensions": 2, "distance": "squared_euclidean"},
+        model_assets={})
 
 
 if __name__ == "__main__":
