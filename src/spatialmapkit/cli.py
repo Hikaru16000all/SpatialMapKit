@@ -87,10 +87,12 @@ def main(argv=None):
     xenium_stage.add_argument("--archive", type=Path, required=True)
     xenium_stage.add_argument("--output", type=Path, required=True)
     xenium_stage.add_argument("--dataset-id", required=True)
-    xenium_audit = commands.add_parser("audit-xenium-import", help="compare every original RNA value, cell ID and centroid")
+    xenium_audit = commands.add_parser("audit-xenium-import", help="compare every original panel count, cell ID and centroid")
     xenium_audit.add_argument("--source", type=Path, required=True)
     xenium_audit.add_argument("--imported", type=Path, required=True)
     xenium_audit.add_argument("--spatialdata", type=Path)
+    xenium_audit.add_argument("--genes-only", action="store_true", help="require and audit the complete Gene Expression axis while allowing controls to be excluded")
+    xenium_audit.add_argument("--memory-gib", type=float, default=2)
     xenium_audit.add_argument("--output", type=Path, required=True)
     audit = commands.add_parser("audit-10x-import", help="compare canonical values and IDs against original 10x HDF5")
     audit.add_argument("--counts", type=Path, required=True)
@@ -185,9 +187,13 @@ def main(argv=None):
             result = audit_10x_import(args.counts, args.imported, positions_path=args.positions)
             write_json(args.output, result)
         elif args.command == "audit-xenium-import":
-            from .source_audit import audit_xenium_import
+            from .source_audit import audit_xenium_gene_panel, audit_xenium_import
             from .workflow import write_json
-            result = audit_xenium_import(args.source, args.imported, spatialdata_path=args.spatialdata)
+            if args.spatialdata and args.genes_only:
+                raise ContractError("--spatialdata geometry audit is unavailable for the cells.csv-only export route")
+            result = (audit_xenium_gene_panel(args.source, args.imported, memory_gib=args.memory_gib)
+                      if args.genes_only else audit_xenium_import(args.source, args.imported,
+                          memory_gib=args.memory_gib, spatialdata_path=args.spatialdata))
             write_json(args.output, result)
         elif args.command == "audit-h5ad-import":
             from .source_audit import audit_h5ad_import

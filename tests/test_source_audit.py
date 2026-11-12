@@ -1,4 +1,5 @@
 import anndata as ad
+import gzip
 import h5py
 import numpy as np
 import pandas as pd
@@ -85,6 +86,68 @@ def test_xenium_audit_checks_full_coordinates_and_rna_feature_coverage(tmp_path)
     canonical[:, :1].write_h5ad(target)
     with pytest.raises(ContractError, match="coverage"):
         audit_xenium_import(tmp_path, target)
+
+
+def test_xenium_cells_csv_audit_preserves_panel_controls_and_centroids(tmp_path):
+    original = sparse.csc_matrix([[1, 2], [3, 4], [5, 6]], dtype=np.int32)
+    with h5py.File(tmp_path / "cell_feature_matrix.h5", "w") as handle:
+        matrix = handle.create_group("matrix")
+        for name, value in (("data", original.data), ("indices", original.indices),
+                            ("indptr", original.indptr), ("shape", original.shape)):
+            matrix.create_dataset(name, data=value)
+        matrix.create_dataset("barcodes", data=np.array([b"c1", b"c2"]))
+        features = matrix.create_group("features")
+        features.create_dataset("id", data=np.array([b"g1", b"g2", b"control"]))
+        features.create_dataset("name", data=np.array([b"Gene A", b"Gene B", b"Control"]))
+        features.create_dataset("feature_type", data=np.array([b"Gene Expression", b"Gene Expression", b"Negative Control Probe"]))
+    cells = pd.DataFrame({"cell_id": ["c1", "c2"], "x_centroid": [1., 2.], "y_centroid": [3., 4.]})
+    with gzip.open(tmp_path / "cells.csv.gz", "wt", encoding="utf-8", newline="") as stream:
+        cells.to_csv(stream, index=False)
+    with gzip.open(tmp_path / "gene_panel.json.gz", "wt", encoding="utf-8") as stream:
+        json.dump({"panel": "test"}, stream)
+    canonical = ad.AnnData(original.T.tocsr(), obs=pd.DataFrame(index=["c1", "c2"]),
+        var=pd.DataFrame({"feature_type": ["Gene Expression", "Gene Expression", "Negative Control Probe"],
+                          "feature_name": ["Gene A", "Gene B", "Control"]},
+                         index=["g1", "g2", "control"]))
+    canonical.obsm["spatial"] = cells[["x_centroid", "y_centroid"]].to_numpy()
+    target = tmp_path / "canonical.h5ad"
+    canonical.write_h5ad(target)
+    report = audit_xenium_import(tmp_path, target)
+    assert report["all_original_features_preserved"] is True
+    assert report["coordinates_equal_original"] is True
+    assert report["segmentation_geometry_present"] is False
+    canonical[:, :2].write_h5ad(target)
+    with pytest.raises(ContractError, match="complete source feature axis"):
+        audit_xenium_import(tmp_path, target)
+
+
+def test_xenium_gene_panel_audit_requires_complete_gene_axis_but_allows_controls_excluded(tmp_path):
+    from spatialmapkit.source_audit import audit_xenium_gene_panel
+    original = sparse.csc_matrix([[1, 2], [3, 4], [5, 6]], dtype=np.int32)
+    with h5py.File(tmp_path / "cell_feature_matrix.h5", "w") as handle:
+        matrix = handle.create_group("matrix")
+        for name, value in (("data", original.data), ("indices", original.indices),
+                            ("indptr", original.indptr), ("shape", original.shape)):
+            matrix.create_dataset(name, data=value)
+        matrix.create_dataset("barcodes", data=np.array([b"c1", b"c2"]))
+        features = matrix.create_group("features")
+        features.create_dataset("id", data=np.array([b"g1", b"g2", b"control"]))
+        features.create_dataset("name", data=np.array([b"Gene A", b"Gene B", b"Control"]))
+        features.create_dataset("feature_type", data=np.array([b"Gene Expression", b"Gene Expression", b"Negative Control Probe"]))
+    cells = pd.DataFrame({"cell_id": ["c1", "c2"], "x_centroid": [1., 2.], "y_centroid": [3., 4.]})
+    with gzip.open(tmp_path / "cells.csv.gz", "wt", encoding="utf-8", newline="") as stream:
+        cells.to_csv(stream, index=False)
+    canonical = ad.AnnData(original[:2].T.tocsr(), obs=pd.DataFrame(index=["c1", "c2"]),
+        var=pd.DataFrame(index=["g1", "g2"]))
+    canonical.obsm["spatial"] = cells[["x_centroid", "y_centroid"]].to_numpy()
+    target = tmp_path / "genes.h5ad"
+    canonical.write_h5ad(target)
+    report = audit_xenium_gene_panel(tmp_path, target)
+    assert report["all_gene_expression_features_preserved"] is True
+    assert report["excluded_non_gene_features"] == 1
+    canonical[:, :1].write_h5ad(target)
+    with pytest.raises(ContractError, match="every ordered Gene Expression ID"):
+        audit_xenium_gene_panel(tmp_path, target)
 
 
 def test_source_polygon_audit_detects_vertex_and_transform_changes(tmp_path):

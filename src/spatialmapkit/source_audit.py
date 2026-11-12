@@ -1,5 +1,6 @@
 """Original-file value/axis audit for 10x HDF5 imports; no file hashes."""
 from pathlib import Path
+import gzip
 import json
 
 import anndata as ad
@@ -15,6 +16,8 @@ from .matching import checked_ids
 def audit_xenium_import(source_directory, imported_path, *, memory_gib=2, spatialdata_path=None):
     """Independently compare every original RNA value/ID and centroid, not a sampled check."""
     source = Path(source_directory)
+    if not (source / "experiment.xenium").is_file() and (source / "cells.csv.gz").is_file():
+        return audit_xenium_cell_csv_import(source, imported_path, memory_gib=memory_gib)
     report = audit_10x_import(source / "cell_feature_matrix.h5", imported_path, memory_gib=memory_gib)
     imported = ad.read_h5ad(imported_path)
     metadata = pd.read_parquet(source / "cells.parquet", columns=["cell_id", "x_centroid", "y_centroid"])
@@ -40,6 +43,95 @@ def audit_xenium_import(source_directory, imported_path, *, memory_gib=2, spatia
         coordinates_equal_original=True, all_original_rna_features_preserved=True,
         original_coordinate_unit="micrometer", pixel_size_micrometer_declared=specs.get("pixel_size"),
         calibration_status="source_declared_not_independently_calibrated", boundary_audit=boundaries)
+
+
+def audit_xenium_cell_csv_import(source_directory, imported_path, *, memory_gib=2):
+    """Audit a Xenium 10x HDF5 + cells.csv export without claiming unavailable geometry."""
+    source = Path(source_directory)
+    counts_path = source / "cell_feature_matrix.h5"
+    cells_path = source / "cells.csv.gz"
+    panel_path = source / "gene_panel.json.gz"
+    imported = ad.read_h5ad(imported_path)
+    try:
+        with h5py.File(counts_path, "r") as handle:
+            matrix = handle["matrix"]
+            shape = tuple(int(value) for value in matrix["shape"][:])
+            estimated = int(matrix["data"].size) * 64 + sum(shape) * 256 + 256 * 1024**2
+        if estimated > memory_gib * 1024**3:
+            raise ResourceLimit("Xenium source audit estimate exceeds declared memory budget")
+        report = audit_10x_import(counts_path, imported_path, memory_gib=memory_gib)
+        if report["features"] != report["original_features"]:
+            raise ContractError("Xenium panel import must preserve the complete source feature axis, including controls")
+        metadata = pd.read_csv(cells_path, compression="gzip",
+                               usecols=["cell_id", "x_centroid", "y_centroid"])
+        ids = metadata["cell_id"].astype(str).tolist()
+        checked_ids(ids, "Xenium cells.csv cell IDs")
+        if ids != imported.obs_names.tolist():
+            raise ContractError("Xenium cells.csv cell order/coverage differs from imported identities")
+        coordinates = metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=float)
+        if not np.isfinite(coordinates).all() or not np.array_equal(coordinates, imported.obsm["spatial"]):
+            raise ContractError("Xenium imported coordinates differ from cells.csv centroids")
+        with h5py.File(counts_path, "r") as handle:
+            features = handle["matrix/features"]
+            ids = features["id"].asstr()[:].tolist()
+            kinds = features["feature_type"].asstr()[:].tolist()
+            names = features["name"].asstr()[:].tolist()
+        if imported.var_names.tolist() != ids:
+            raise ContractError("Xenium imported complete feature IDs/order differ from source HDF5")
+        feature_type_column = "feature_type" if "feature_type" in imported.var else "feature_types"
+        if feature_type_column not in imported.var:
+            raise ContractError("Xenium import lacks source feature-type annotations")
+        observed_kinds = imported.var[feature_type_column].astype(str).tolist()
+        if observed_kinds and isinstance(imported.var[feature_type_column].iloc[0], (list, tuple, np.ndarray)):
+            observed_kinds = [value[0] if len(value) == 1 else list(value) for value in imported.var[feature_type_column]]
+        if observed_kinds != kinds:
+            raise ContractError("Xenium imported feature-type annotations differ from source HDF5")
+        name_column = "feature_name" if "feature_name" in imported.var else "gene_symbols"
+        if name_column not in imported.var or imported.var[name_column].astype(str).tolist() != names:
+            raise ContractError("Xenium imported feature names differ from source HDF5")
+        panel = None
+        if panel_path.is_file():
+            with gzip.open(panel_path, "rt", encoding="utf-8") as stream:
+                panel = json.load(stream)
+        return dict(report, all_original_features_preserved=True,
+            complete_feature_type_and_name_annotations=True, coordinates_equal_original=True,
+            original_coordinate_unit="micrometer", export_version="not_recorded_in_supplied_assets",
+            panel_metadata_present=panel is not None,
+            segmentation_geometry_present=False,
+            estimated_working_bytes=estimated, memory_gib=memory_gib,
+            claim="exact HDF5 matrix, complete ordered feature/barcode axes and cells.csv centroids; no polygons, masks, images, export-version or segmentation-accuracy claim")
+    finally:
+        imported.file.close()
+
+
+def audit_xenium_gene_panel(source_directory, imported_path, *, memory_gib=2):
+    """Audit only Gene Expression features when non-gene panel rows are explicitly excluded."""
+    source = Path(source_directory)
+    imported = ad.read_h5ad(imported_path)
+    try:
+        with h5py.File(source / "cell_feature_matrix.h5", "r") as handle:
+            kinds = handle["matrix/features/feature_type"].asstr()[:]
+            gene_ids = handle["matrix/features/id"].asstr()[:][kinds == "Gene Expression"].tolist()
+            expected_total = int(handle["matrix/features/id"].shape[0])
+        if imported.var_names.tolist() != gene_ids:
+            raise ContractError("Xenium import must preserve every ordered Gene Expression ID")
+        report = audit_10x_import(source / "cell_feature_matrix.h5", imported_path, memory_gib=memory_gib)
+        if report["original_features"] != expected_total:
+            raise ContractError("Xenium source HDF5 feature axis changed during audit")
+        metadata = pd.read_csv(source / "cells.csv.gz", compression="gzip",
+                               usecols=["cell_id", "x_centroid", "y_centroid"])
+        ids = metadata["cell_id"].astype(str).tolist()
+        if ids != imported.obs_names.tolist():
+            raise ContractError("Xenium cells.csv cell order/coverage differs from imported identities")
+        if not np.array_equal(metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=float), imported.obsm["spatial"]):
+            raise ContractError("Xenium imported coordinates differ from cells.csv centroids")
+        return dict(report, all_gene_expression_features_preserved=True,
+            excluded_non_gene_features=expected_total-len(gene_ids),
+            coordinates_equal_original=True, export_version="not_recorded_in_supplied_assets",
+            segmentation_geometry_present=False,
+            claim="exact HDF5 RNA values, complete ordered RNA feature IDs/barcodes and cells.csv centroids; non-gene controls excluded explicitly; no geometry or biological-accuracy claim")
+    finally:
+        imported.file.close()
 
 
 def audit_xenium_boundaries(source_directory, sdata):
