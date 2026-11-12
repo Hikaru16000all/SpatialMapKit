@@ -18,7 +18,7 @@ from spatialmapkit.errors import ContractError, ResourceLimit
 def prepare(source_path, output_path, audit_path, *, memory_mib=8192):
     source, output, audit = map(lambda value: Path(value).resolve(),
                                 (source_path, output_path, audit_path))
-    project_root = Path(__file__).resolve().parents[2]
+    project_root = Path(__file__).resolve().parents[3]
     if not source.is_file() or output.exists() or audit.exists():
         raise ContractError("source must exist and output/audit paths must be new")
     if (output.parent != audit.parent or not output.parent.is_dir()
