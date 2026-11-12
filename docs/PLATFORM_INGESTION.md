@@ -8,6 +8,14 @@ Native entrypoints exist for `visium`, `visium_hd`, `xenium`, `cosmx`, `merscope
 
 The canonical `spatial.h5ad` validates unique observation/feature IDs, finite nonnegative measurements and aligned finite x/y[/z] coordinates. Original `gene_ids` become the default stable feature axis when provided; upstream display names remain in `var['reader_feature_name']`. Duplicate stable IDs fail rather than being renamed. CosMx uses `obsm['global']` by default, avoiding cross-FOV local-coordinate overlap. Coordinate calibration is declared provenance until independently checked; the importer does not infer physical units or transform values silently. The original SpatialData remains separately available with its image/label/shape/point transformations.
 
+For processed H5AD inputs, `audit-h5ad-import --source ORIGINAL.h5ad --imported OUTPUT/spatial.h5ad --output NEW_REPORT.json` performs a separate bounded row-block comparison of every matrix value, complete observation and stable-feature order, and the declared source coordinate array. It follows the feature ID column and coordinate key recorded by the importer. This verifies preservation of the supplied H5AD object only; it cannot establish how that object was generated or validate a vendor-native platform export.
+
+## Existing MOStA processed H5AD generic-input case
+
+The already available `/data/linzishu/ST-RNA-ATAC_Palate/data/ref_data/mosta.h5ad` was reused without downloading or modifying the source. The official [MOStA portal](https://db.cngb.org/stomics/mosta/) describes the collection as Stereo-seq; this local file is a processed H5AD with no trustworthy native export version embedded, so it was deliberately imported as `generic_h5ad`, declared spatial unit `bin`, and left in source coordinate units. This is not a native GEF/cell-bin reader qualification and does not verify coordinate calibration.
+
+The import at `data/mosta_processed_h5ad_v1` completed for 54,134 observations × 2,000 features. It used one enforced CPU, 16.80 s worker wall time, 541,933,568-byte sampled peak process-tree RSS and 196,573,454 output bytes. `source_audit.json` passed exact comparison of all matrix values, complete observation and feature axes, and `obsm['spatial']` coordinates against the original H5AD. The bounded audit estimated 87,213,440 working bytes with a 512 MiB declared budget. This qualifies generic processed-H5AD preservation only; source platform processing, annotation validity, native export provenance and biological mapping accuracy remain unverified.
+
 ## Real qualified example: Visium Space Ranger 1.1.0
 
 Existing local official V1 Adult Mouse Brain assets were read without modifying the source or copying the original 21 MB count matrix. `stage-visium` safely unpacked only the 9.2 MB spatial asset archive, rejecting traversal, links, non-spatial paths and oversized expansion before extraction. The count path remains an external original-file reference.

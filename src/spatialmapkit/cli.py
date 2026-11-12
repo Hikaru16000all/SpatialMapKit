@@ -97,6 +97,12 @@ def main(argv=None):
     audit.add_argument("--imported", type=Path, required=True)
     audit.add_argument("--positions", type=Path)
     audit.add_argument("--output", type=Path, required=True)
+    h5ad_audit = commands.add_parser("audit-h5ad-import", help="compare a generic H5AD import to its source values, IDs and coordinates")
+    h5ad_audit.add_argument("--source", type=Path, required=True)
+    h5ad_audit.add_argument("--imported", type=Path, required=True)
+    h5ad_audit.add_argument("--output", type=Path, required=True)
+    h5ad_audit.add_argument("--memory-mib", type=int, default=512)
+    h5ad_audit.add_argument("--block-rows", type=int, default=256)
     transfer_audit = commands.add_parser("audit-mapping-transfer", help="compare every selected reference row to original values by stable IDs")
     transfer_audit.add_argument("--reference", type=Path, required=True)
     transfer_audit.add_argument("--selected", type=Path, required=True)
@@ -163,6 +169,12 @@ def main(argv=None):
             from .source_audit import audit_xenium_import
             from .workflow import write_json
             result = audit_xenium_import(args.source, args.imported, spatialdata_path=args.spatialdata)
+            write_json(args.output, result)
+        elif args.command == "audit-h5ad-import":
+            from .source_audit import audit_h5ad_import
+            from .workflow import write_json
+            result = audit_h5ad_import(args.source, args.imported,
+                memory_mib=args.memory_mib, block_rows=args.block_rows)
             write_json(args.output, result)
         elif args.command == "audit-mapping-transfer":
             from .source_audit import audit_mapping_transfer

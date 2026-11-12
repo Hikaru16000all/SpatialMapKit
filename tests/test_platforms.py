@@ -7,6 +7,7 @@ import pytest
 
 from spatialmapkit.errors import ContractError
 from spatialmapkit.platforms import canonical_table, execute_import, load_import_config, link_xenium_boundaries
+from spatialmapkit.source_audit import audit_h5ad_import
 
 
 def config_for(tmp_path, **updates):
@@ -36,6 +37,35 @@ def test_generic_import_preserves_values_stable_ids_and_units(tmp_path):
     np.testing.assert_array_equal(result.X, source.X)
     assert result.uns["spatialmapkit_input"]["coordinate_unit"] == "micrometer"
     assert report["coordinate_calibration_verified"] is False
+
+
+def test_generic_h5ad_import_source_audit_checks_full_axes_values_and_coordinates(tmp_path):
+    source = table()
+    source.write_h5ad(tmp_path / "input.h5ad")
+    execute_import(load_import_config(config_for(tmp_path)))
+    result = audit_h5ad_import(tmp_path / "input.h5ad", tmp_path / "imported/spatial.h5ad",
+                               memory_mib=128, block_rows=1)
+    assert result["status"] == "passed"
+    assert result["exact_original_values"] is True
+    assert result["complete_observation_and_feature_axes"] is True
+    assert result["coordinates_equal_original"] is True
+
+
+def test_generic_h5ad_source_audit_rejects_changed_values_and_coordinates(tmp_path):
+    source = table()
+    source.write_h5ad(tmp_path / "input.h5ad")
+    execute_import(load_import_config(config_for(tmp_path)))
+    imported_path = tmp_path / "imported/spatial.h5ad"
+    changed = ad.read_h5ad(imported_path)
+    changed.X[0, 0] += 1
+    changed.write_h5ad(imported_path)
+    with pytest.raises(ContractError, match="measurement values"):
+        audit_h5ad_import(tmp_path / "input.h5ad", imported_path, memory_mib=128)
+    changed.X[0, 0] -= 1
+    changed.obsm["spatial"][0, 0] += 1
+    changed.write_h5ad(imported_path)
+    with pytest.raises(ContractError, match="coordinates"):
+        audit_h5ad_import(tmp_path / "input.h5ad", imported_path, memory_mib=128)
 
 
 def test_cosmx_uses_global_coordinates_and_refuses_missing_global(tmp_path):

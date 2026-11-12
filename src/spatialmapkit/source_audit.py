@@ -228,3 +228,71 @@ def audit_10x_import(counts_path, imported_path, *, positions_path=None, memory_
         "all_original_observations_preserved": True, "exact_original_values": True,
         "original_feature_ids": True, "coordinates_equal_original": coordinate_match,
         "claim": "source-value/ID/coordinate preservation; not biological correctness or segmentation accuracy"}
+
+
+def audit_h5ad_import(source_path, imported_path, *, memory_mib=512, block_rows=256):
+    """Compare a generic H5AD import to its declared source, without loading the full matrix."""
+    for name, value in (("memory_mib", memory_mib), ("block_rows", block_rows)):
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise ContractError(f"{name} must be a positive integer")
+    source = ad.read_h5ad(source_path, backed="r")
+    try:
+        imported = ad.read_h5ad(imported_path, backed="r")
+        try:
+            if source.shape != imported.shape or source.n_obs < 1 or source.n_vars < 1:
+                raise ContractError("source and imported H5AD axes must have the same nonempty shape")
+            if source.X is None or imported.X is None:
+                raise ContractError("source and imported H5AD matrices are required")
+            source_obs = checked_ids(source.obs_names.tolist(), "source H5AD observations")
+            imported_obs = checked_ids(imported.obs_names.tolist(), "imported H5AD observations")
+            if source_obs != imported_obs:
+                raise ContractError("imported observation order/coverage differs from source H5AD")
+            metadata = imported.uns.get("spatialmapkit_input")
+            if not isinstance(metadata, dict):
+                raise ContractError("imported H5AD lacks SpatialMapKit input provenance")
+            feature_source = metadata.get("feature_id_source", "reader_index")
+            if feature_source == "reader_index":
+                expected_features = checked_ids(source.var_names.tolist(), "source H5AD features")
+            else:
+                if feature_source not in source.var or source.var[feature_source].isna().any():
+                    raise ContractError("declared source stable feature ID column is absent or undefined")
+                expected_features = checked_ids(source.var[feature_source].tolist(), "source stable feature IDs")
+            imported_features = checked_ids(imported.var_names.tolist(), "imported H5AD features")
+            if imported_features != expected_features:
+                raise ContractError("imported feature order/coverage differs from source H5AD")
+            coordinate_key = metadata.get("source_coordinate_key")
+            if not isinstance(coordinate_key, str) or coordinate_key not in source.obsm or "spatial" not in imported.obsm:
+                raise ContractError("declared source/imported spatial coordinates are missing")
+            source_coordinates = np.asarray(source.obsm[coordinate_key])
+            imported_coordinates = np.asarray(imported.obsm["spatial"])
+            if (source_coordinates.shape != imported_coordinates.shape
+                    or not np.isfinite(source_coordinates).all() or not np.isfinite(imported_coordinates).all()
+                    or not np.array_equal(source_coordinates, imported_coordinates)):
+                raise ContractError("imported coordinates differ from declared source coordinates")
+            rows = min(block_rows, source.n_obs)
+            # Dense blocks plus sparse conversion/index overhead for both matrices.
+            estimated = rows * source.n_vars * 32 + source.n_obs * 64 + source.n_vars * 128 + 64 * 1024**2
+            if estimated > memory_mib * 1024**2:
+                raise ResourceLimit("H5AD import audit estimate exceeds memory_mib; explicitly revise budget")
+            for start in range(0, source.n_obs, block_rows):
+                stop = min(start + block_rows, source.n_obs)
+                expected = source.X[start:stop, :]
+                observed = imported.X[start:stop, :]
+                if sparse.issparse(expected) or sparse.issparse(observed):
+                    difference = sparse.csr_matrix(expected) - sparse.csr_matrix(observed)
+                    difference.eliminate_zeros()
+                    if difference.nnz and np.any(difference.data != 0):
+                        raise ContractError(f"imported H5AD measurement values differ from source rows {start}:{stop}")
+                elif not np.array_equal(np.asarray(expected), np.asarray(observed)):
+                    raise ContractError(f"imported H5AD measurement values differ from source rows {start}:{stop}")
+            return {"status": "passed", "source": str(Path(source_path).resolve()),
+                "imported": str(Path(imported_path).resolve()), "observations": source.n_obs,
+                "features": source.n_vars, "spatial_coordinate_key": coordinate_key,
+                "exact_original_values": True, "complete_observation_and_feature_axes": True,
+                "coordinates_equal_original": True, "estimated_working_bytes": estimated,
+                "memory_mib": memory_mib, "block_rows": block_rows,
+                "claim": "exact processed H5AD matrix, ID axes and coordinates preserved; does not verify native platform export provenance or biological correctness"}
+        finally:
+            imported.file.close()
+    finally:
+        source.file.close()
