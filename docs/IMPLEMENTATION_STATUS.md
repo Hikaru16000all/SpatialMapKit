@@ -120,3 +120,11 @@ Memory monitoring is sampled, not a hard kernel limit. Worker CPU affinity is en
 
 
 Optional scVI Linux runtime: `environments/scvi-linux-py312.lock` installed into isolated `runtime/scvi-py312-v1`; `pip check` passed, scvi-tools 1.2.1 / CPU PyTorch 2.5.1 / NumPy 1.26.4 / JAX 0.4.38 imported, CUDA unavailable, and the two-test synthetic adapter file passed in 7.04 s. The existing Xenium/Flex engineering run measured real-input resource use; it is not convergence or biological accuracy validation.
+
+## M068 animal-12 Tangram label evaluation
+
+The existing native Tangram mapping at `outputs/m068_animal12_tangram_native_default_v1` has a supervisor-verified completed outcome: 5,787 assignments and 5,787 unique reference cells, worker exit code 0, no termination reason, one enforced CPU, sampled peak process-tree RSS 3,187,458,048 bytes, and `truth_read=false` during mapping. Its run config records the held-out animal-12 spatial query, training-reference H5AD, Tangram 1,000 epochs/seed 0/learning rate 0.1, package version 0.1.0.dev1 and source commit `123ec190f2e2681e06d31fc4ec184a4012abaa0d`.
+
+A separate one-case `benchmark_evaluation` job used only evaluator-side animal-12 cell-type labels. Supervisor outcome is `completed`, 1/1 evaluated, 0 unscored, with `truth_read=evaluator_only`. The report gives adjusted Rand index 0.1375744287; 5,787/5,787 mapped query cells were annotated, reference label coverage was 1.0, with 15 observed and 14 predicted categories. This is categorical label agreement only; it is not cell-identity accuracy, a cross-method comparison or a method recommendation. Artifacts: `jobs/m068_animal12_tangram_label_eval_only_v2` and `outputs/m068_animal12_tangram_label_eval_only_v2` on gs150.
+
+The first evaluation-only attempt was correctly marked unscored because evaluator split-binding validation expects a campaign-level `manifest.json` beside the run directory, while Tangram was submitted as a standalone mapping job. The successful label-only evaluator manifest omitted that campaign-specific binding; the source split and run inputs remain recorded in the original run config. No mapping was repeated and no method process accessed label truth.
