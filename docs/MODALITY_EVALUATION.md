@@ -4,6 +4,8 @@
 
 For an existing 10x multiome HDF5 with `Gene Expression` and `Peaks` feature types, `prepare-10x-multiome-reference SOURCE.h5 --output NEW_DIRECTORY --memory-gib 16 --disk-gib 1 --max-output-gib 8` writes `reference_rna.h5ad` and `reference_atac.h5ad` with the same complete barcode order. It retains source feature IDs and original nonnegative integer counts and audits every written value in bounded row blocks. Preflight estimates RAM and output size and requires free disk for the projected outputs plus the declared `--disk-gib` reserve. This prepares an RNA-anchored paired reference for supported mapping methods; it does not stage spatial coordinates, create query truth, validate biological pairing, or admit a dataset to formal ranking. Keep source provenance and assay-specific admission evidence with the generated reference. MCP/Skill users can inspect and submit the same bounded operation as `multiome_reference_prepare` with a `source`, new `output`, and standard resource `budget`.
 
+The existing-data GSE233153 development reference configuration is `examples/benchmark/gse233153_mge_multiome_reference_prepare_v1.json`. Its sample-specific condition/region conflict is retained in the dataset catalog; this reference is not admitted to formal accuracy ranking.
+
 ```text
 spatialmapkit evaluate-modality --predicted RUN/transferred_atac.h5ad --observed EVALUATOR/observed_atac.h5ad --evidence paired_measured_modality --memory-mib 512 --block-features 64 --output NEW_REPORT.json
 ```
