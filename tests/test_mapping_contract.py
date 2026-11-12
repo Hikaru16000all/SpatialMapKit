@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import sparse
+from scipy.stats import pearsonr, spearmanr
 
 from spatialmapkit.data import transfer_paired
 from spatialmapkit.errors import ContractError, InfeasibleMapping
@@ -105,3 +106,21 @@ def test_evaluation_keeps_undefined_and_partial_truth():
     result = assign_cells([[1, 0], [0, 1]], np.ones((2, 2), dtype=bool), ["s1", "s2"], ["r1", "r2"])
     report = identity_metrics(result, {"s1": "r1"})
     assert report["valid"] == 1 and report["total"] == 2 and report["value"] == 1
+
+
+def test_vectorized_feature_metrics_match_scipy_with_ties_and_constants():
+    rng = np.random.default_rng(20261112)
+    predicted = rng.integers(0, 5, size=(41, 37)).astype(float)
+    observed = rng.integers(0, 5, size=(41, 37)).astype(float)
+    predicted[:, -1] = 3
+    observed[:, -1] = np.arange(41)
+
+    actual = feature_metrics(predicted, observed)
+    for column in range(predicted.shape[1] - 1):
+        assert actual["pearson"][column] == pytest.approx(
+            pearsonr(predicted[:, column], observed[:, column]).statistic)
+        assert actual["spearman"][column] == pytest.approx(
+            spearmanr(predicted[:, column], observed[:, column]).statistic)
+    assert actual["pearson"][-1] is None
+    assert actual["spearman"][-1] is None
+    assert actual["valid"] == predicted.shape[1] - 1
