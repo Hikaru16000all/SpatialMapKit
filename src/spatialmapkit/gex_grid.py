@@ -103,6 +103,11 @@ def execute_gex_grid(config):
                 adjust_counts=False)
         elif config["value_key"] != config["counts_key"]:
             data.obs[config["value_key"]] = data.obs[config["counts_key"]].to_numpy(copy=True)
+        values = data.obs[config["value_key"]].to_numpy(dtype=np.float64)
+        if not np.isfinite(values).all():
+            raise ContractError("GEX display values contain non-finite values after optional destriping")
+        if values.min() == values.max():
+            raise ContractError("GEX display values are constant; refusing to write a blank grid image")
         image_path = output / "gex_grid.tiff"
         b2c.check_array_coordinates(data)
         b2c.grid_image(data, config["value_key"], mpp=config["mpp"], sigma=config["sigma"],
