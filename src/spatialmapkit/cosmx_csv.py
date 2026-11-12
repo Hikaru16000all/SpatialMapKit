@@ -39,6 +39,9 @@ def read_cosmx_cell_table(config):
     unmatched_policy = options.get("unmatched_policy", "fail")
     if unmatched_policy not in {"fail", "exclude"}:
         raise ContractError("CosMx unmatched_policy must be 'fail' or 'exclude'")
+    duplicate_policy = options.get("duplicate_policy", "fail")
+    if duplicate_policy not in {"fail", "exclude"}:
+        raise ContractError("CosMx duplicate_policy must be 'fail' or 'exclude'")
 
     opener = gzip.open if expression_path.suffix == ".gz" else open
     with opener(expression_path, "rt", encoding="utf-8", newline="") as stream:
@@ -65,8 +68,25 @@ def read_cosmx_cell_table(config):
 
     expression_ids = stable_ids(expression)
     metadata_ids = stable_ids(metadata)
-    if len(set(expression_ids)) != len(expression_ids) or len(set(metadata_ids)) != len(metadata_ids):
+    source_expression_rows = len(expression_ids)
+    source_metadata_rows = len(metadata_ids)
+    expression_id_index = pd.Index(expression_ids)
+    metadata_id_index = pd.Index(metadata_ids)
+    duplicate_expression_mask = expression_id_index.duplicated(keep=False)
+    duplicate_metadata_mask = metadata_id_index.duplicated(keep=False)
+    duplicate_expression_ids = sorted(set(expression_id_index[duplicate_expression_mask].tolist()))
+    duplicate_metadata_ids = sorted(set(metadata_id_index[duplicate_metadata_mask].tolist()))
+    expression_keep_rows = np.arange(len(expression_ids))
+    metadata_keep_rows = np.arange(len(metadata_ids))
+    if (duplicate_expression_ids or duplicate_metadata_ids) and duplicate_policy == "fail":
         raise ContractError("CosMx composite FOV/cell IDs must be unique in each source table")
+    if duplicate_policy == "exclude":
+        expression_keep_rows = expression_keep_rows[~duplicate_expression_mask]
+        metadata_keep_rows = metadata_keep_rows[~duplicate_metadata_mask]
+        expression_ids = [cell_id for cell_id, duplicated in zip(expression_ids, duplicate_expression_mask)
+                          if not duplicated]
+        metadata_ids = [cell_id for cell_id, duplicated in zip(metadata_ids, duplicate_metadata_mask)
+                        if not duplicated]
     expression_lookup = set(expression_ids)
     metadata_lookup = set(metadata_ids)
     expression_only = [identifier for identifier in expression_ids if identifier not in metadata_lookup]
@@ -79,8 +99,8 @@ def read_cosmx_cell_table(config):
 
     expression_index = pd.Index(expression_ids)
     metadata_index = pd.Index(metadata_ids)
-    row_indices = expression_index.get_indexer(matched_ids)
-    metadata_rows = metadata_index.get_indexer(matched_ids)
+    row_indices = expression_keep_rows[expression_index.get_indexer(matched_ids)]
+    metadata_rows = metadata_keep_rows[metadata_index.get_indexer(matched_ids)]
     values_frame = expression.iloc[row_indices][feature_columns].apply(pd.to_numeric, errors="coerce")
     values = values_frame.to_numpy()
     if values.dtype.kind not in "iuf" or not np.isfinite(values).all() or (values < 0).any():
@@ -99,10 +119,14 @@ def read_cosmx_cell_table(config):
     provenance = {
         "adapter": "spatialmapkit_cosmx_cell_csv_v1",
         "expression_file": str(expression_path), "metadata_file": str(metadata_path),
-        "source_expression_rows": len(expression_ids), "source_metadata_rows": len(metadata_ids),
+        "source_expression_rows": source_expression_rows, "source_metadata_rows": source_metadata_rows,
         "imported_cells": len(matched_ids), "features": len(feature_columns),
         "expression_only_ids": expression_only, "metadata_only_ids": metadata_only,
-        "unmatched_policy": unmatched_policy,
+        "unmatched_policy": unmatched_policy, "duplicate_policy": duplicate_policy,
+        "duplicate_expression_ids": duplicate_expression_ids,
+        "duplicate_metadata_ids": duplicate_metadata_ids,
+        "duplicate_expression_rows_excluded": int(duplicate_expression_mask.sum()),
+        "duplicate_metadata_rows_excluded": int(duplicate_metadata_mask.sum()),
         "coordinate_columns": [x_column, y_column], "coordinate_unit": "pixel",
         "geometry_scope": "cell-table centroids and source metadata only; no images, cell masks or polygon boundaries imported",
     }
