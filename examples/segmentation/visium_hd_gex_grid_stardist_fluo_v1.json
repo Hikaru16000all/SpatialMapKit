@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "image": "../../../outputs/visium_hd_gex_grid_v1/gex_grid.tiff",
+  "image": "../../../outputs/visium_hd_gex_grid_v2/gex_grid.tiff",
   "output": "../../../outputs/visium_hd_gex_labels_v1",
   "dataset_id": "visium_hd_tiny_mouse_brain_sr401_v1",
   "model": "2D_versatile_fluo",

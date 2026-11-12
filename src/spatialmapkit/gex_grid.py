@@ -117,6 +117,7 @@ def execute_gex_grid(config):
             "destripe_quantile": config["destripe_quantile"] if config["destripe"] else None,
             "raw_count_matrix_modified": False,
             "claim": "native Bin2cell GEX grid only; fluorescence segmentation and biological cell-boundary quality are separate"}
+        write_json(output / "result.json", report)
         write_json(output / "gex_grid_manifest.json", report)
         return report
     except Exception as exc:
