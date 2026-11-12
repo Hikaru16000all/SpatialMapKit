@@ -101,10 +101,15 @@ def read_cosmx_cell_table(config):
     metadata_index = pd.Index(metadata_ids)
     row_indices = expression_keep_rows[expression_index.get_indexer(matched_ids)]
     metadata_rows = metadata_keep_rows[metadata_index.get_indexer(matched_ids)]
-    values_frame = expression.iloc[row_indices][feature_columns].apply(pd.to_numeric, errors="coerce")
-    values = values_frame.to_numpy()
-    if values.dtype.kind not in "iuf" or not np.isfinite(values).all() or (values < 0).any():
-        raise ContractError("CosMx expression values must be numeric, finite and nonnegative")
+    matrix_chunks = []
+    for start in range(0, len(row_indices), 2048):
+        rows = row_indices[start:start + 2048]
+        values_frame = expression.iloc[rows][feature_columns].apply(pd.to_numeric, errors="coerce")
+        values = values_frame.to_numpy()
+        if values.dtype.kind not in "iuf" or not np.isfinite(values).all() or (values < 0).any():
+            raise ContractError("CosMx expression values must be numeric, finite and nonnegative")
+        matrix_chunks.append(sparse.csr_matrix(values))
+    matrix = sparse.vstack(matrix_chunks, format="csr")
     metadata = metadata.iloc[metadata_rows].copy()
     for column in (fov_column, cell_column):
         metadata[column] = pd.Series(metadata[column].astype(str).to_numpy(dtype=object), index=metadata.index)
@@ -113,7 +118,7 @@ def read_cosmx_cell_table(config):
         raise ContractError("CosMx global centroid coordinates must be numeric and finite")
     index = [f"{config['dataset_id']}:{identifier}" for identifier in matched_ids]
     metadata.index = pd.Index(index)
-    table = ad.AnnData(sparse.csr_matrix(values), obs=metadata,
+    table = ad.AnnData(matrix, obs=metadata,
                        var=pd.DataFrame(index=pd.Index(feature_columns)))
     table.obsm["global"] = coordinates
     provenance = {
