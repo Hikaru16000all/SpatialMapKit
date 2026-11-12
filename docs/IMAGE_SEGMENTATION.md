@@ -16,12 +16,23 @@ For offline reuse, `fetch-model --model 2D_versatile_he --output NEW_BUNDLE_DIRE
 
 `inspect-segmentation CONFIG` checks dependencies, explicit image coordinates, channel count, tiling and RAM/disk budget. `segment-image CONFIG` invokes the unchanged `bin2cell.stardist` image normalization, tiling and inference routine under the common supervised worker. This stage produces a sparse `labels.npz`, native asset manifest, configuration, QC and resources, not an expression matrix or an accuracy score.
 
+For a single-series 2-D OME-TIFF with one plane per channel, fluorescence
+configs may provide both `image_channel_index` (zero-based) and
+`image_channel_name`. Preflight checks the requested name against OME metadata,
+requires one page per channel and a directly memory-mappable source plane, and
+accounts for a lossless single-channel TIFF staged inside the supervised output
+directory. The selected plane keeps the original pixel values and XY geometry;
+the staging manifest records the channel, physical pixel metadata, and identity
+coordinate transform. Bin2cell's own OpenCV 8-bit conversion and native
+percentile normalization remain unchanged. Unsupported OME layouts fail rather
+than silently selecting a page or loading the full multi-channel image.
+
 Pinned runtime: Bin2cell 0.3.5, StarDist 0.9.2, CSBDeep 0.8.2 and TensorFlow CPU 2.18.0. Supported models are `2D_versatile_he` (RGB H&E) and `2D_versatile_fluo` (single-channel 2-D fluorescence). Their fixed `stardist-models` v0.1 release ZIP URLs must match the pinned native registry. Assets are downloaded and expanded within the supervised run output, capped at 128 MiB compressed / 256 MiB expanded, checked for traversal and links, and loaded through the official custom-model constructor. No weights are redistributed in source, rewritten, or modified. Project verification does not calculate file hashes.
 
 Coordinate units are explicitly image pixels. `pixel_size_um` is optional declared calibration, not an inferred fact. Model thresholds stay native unless explicitly supplied as valid [0,1] parameters; no truth tuning or output cleanup is performed. Background and object-area counts are reported; boundary accuracy remains undefined without independent masks. A zero-object segmentation remains a zero-object result and must not be fabricated into cells.
 
 The real-image example uses the official Visium mouse-brain **hires** PNG. Its coordinate system differs from the original full-resolution image. Such a mask cannot be applied to full-resolution bin coordinates without a declared, verified scale/registration. The example is image-stage validation, not a Visium HD reconstruction dataset.
 
-Whole-image header dimensions are used for preflight; native normalization still loads the image in memory even though inference is tiled. This version does not claim streaming support for terabyte images. Oversized images must fail resource preflight, rather than silently downsample. Inputs are single 2-D RGB/single-channel files, not arbitrary multi-channel/3-D stacks.
+Whole-image header dimensions are used for preflight; native normalization still loads the image in memory even though inference is tiled. This version does not claim streaming support for terabyte images. Oversized images must fail resource preflight, rather than silently downsample. Direct inputs are single 2-D RGB/single-channel files; multi-channel input is limited to the explicit single-series OME-TIFF channel-selection path described above, not arbitrary multi-channel/3-D stacks.
 
 `scripts/segmentation_environment.sh` installs into the project-owned Linux runtime with caches/temporary files redirected under `/data/linzishu/spatialmapkit`. This environment uses NumPy 1.26.4 and a single headless OpenCV 4.10 provider; it is separate from the NumPy 2 / SpatialData environment. Bin2cell is installed without dependency resolution after supplying its required APIs explicitly, avoiding its metadata-triggered competing GUI cv2 wheel. Full runtime versions are retained after import checks. Environment preparation and real native-image execution are separate milestones.

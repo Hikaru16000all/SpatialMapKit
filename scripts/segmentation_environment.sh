@@ -16,7 +16,7 @@ fi
 PYTHON="$PROJECT/runtime/segmentation-py312-v1/bin/python"
 "$PYTHON" -m pip install --disable-pip-version-check --only-binary=tensorflow-cpu,stardist,cramjam,opencv-python-headless \
   'numpy==1.26.4' 'scipy==1.13.1' 'anndata==0.11.1' 'psutil==7.0.0' \
-  'opencv-python-headless==4.10.0.84' 'scikit-image==0.24.0' 'fastparquet==2024.11.0' 'cramjam==2.9.0' \
+  'opencv-python-headless==4.10.0.84' 'scikit-image==0.24.0' 'tifffile==2026.3.3' 'fastparquet==2024.11.0' 'cramjam==2.9.0' \
   'tensorflow-cpu==2.18.0' 'stardist==0.9.2' 'csbdeep==0.8.2'
 "$PYTHON" -m pip install --disable-pip-version-check --no-deps 'bin2cell==0.3.5'
 "$PYTHON" -m pip install --disable-pip-version-check --no-deps --no-build-isolation -e "$PROJECT/source"

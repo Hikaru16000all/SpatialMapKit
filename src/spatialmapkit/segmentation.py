@@ -7,12 +7,13 @@ import urllib.request
 import zipfile
 import stat
 import shutil
+import xml.etree.ElementTree as ET
 
 import numpy as np
 from PIL import Image
 from scipy import sparse
 
-from .errors import ContractError
+from .errors import ContractError, ResourceLimit
 from .resources import Budget, preflight
 from .workflow import code_identity, write_json
 
@@ -111,7 +112,7 @@ def load_segmentation_config(path):
     path = Path(path).resolve()
     config = json.loads(path.read_text(encoding="utf-8"))
     required = {"schema_version", "image", "output", "dataset_id", "model", "coordinate_system", "coordinate_unit"}
-    allowed = required | {"pixel_size_um", "block_size", "min_overlap", "context", "prob_thresh", "nms_thresh", "budget", "prepared_model_bundle"}
+    allowed = required | {"pixel_size_um", "block_size", "min_overlap", "context", "prob_thresh", "nms_thresh", "budget", "prepared_model_bundle", "image_channel_index", "image_channel_name"}
     if not isinstance(config, dict) or not required <= set(config) or set(config) - allowed:
         raise ContractError("segmentation config has missing or unknown fields")
     if config["schema_version"] != 1 or config["model"] not in MODELS or config["coordinate_unit"] != "pixel":
@@ -119,6 +120,16 @@ def load_segmentation_config(path):
     for key in ("dataset_id", "coordinate_system"):
         if not isinstance(config[key], str) or not config[key]:
             raise ContractError("dataset and coordinate system provenance required")
+    channel_fields = ("image_channel_index", "image_channel_name")
+    if any(key in config for key in channel_fields):
+        if not all(key in config for key in channel_fields):
+            raise ContractError("multichannel image selection requires both zero-based index and metadata name")
+        if (not isinstance(config["image_channel_index"], int) or isinstance(config["image_channel_index"], bool)
+                or config["image_channel_index"] < 0 or not isinstance(config["image_channel_name"], str)
+                or not config["image_channel_name"]):
+            raise ContractError("image channel index and metadata name are invalid")
+        if config["model"] != "2D_versatile_fluo":
+            raise ContractError("explicit OME channel extraction is supported only by the single-channel fluorescence model")
     for key in ("image", "output"):
         if not isinstance(config[key], str) or not config[key]:
             raise ContractError("image/output paths required")
@@ -151,15 +162,56 @@ def inspect_segmentation(config):
     output = Path(config["output"])
     if output.exists() or not output.parent.is_dir():
         raise ContractError("segmentation output must be new with an existing parent")
-    with Image.open(config["image"]) as image:
-        width, height = image.size
-        channels = len(image.getbands())
+    channel_info = None
+    if "image_channel_index" in config:
+        import tifffile
+        with tifffile.TiffFile(config["image"]) as image:
+            if not image.is_ome or image.ome_metadata is None or len(image.series) != 1:
+                raise ContractError("explicit channel selection requires a single-series OME-TIFF")
+            root = ET.fromstring(image.ome_metadata)
+            pixels = root.find(".//{*}Pixels")
+            if pixels is None:
+                raise ContractError("OME-TIFF lacks Pixels metadata")
+            sizes = {key: int(pixels.attrib[key]) for key in ("SizeX", "SizeY", "SizeC", "SizeZ", "SizeT")}
+            channels_meta = pixels.findall("{*}Channel")
+            index = config["image_channel_index"]
+            if (sizes["SizeZ"] != 1 or sizes["SizeT"] != 1 or len(channels_meta) != sizes["SizeC"]
+                    or len(image.pages) != sizes["SizeC"] or index >= len(channels_meta)):
+                raise ContractError("only one 2-D OME plane per declared channel is supported")
+            channel_name = channels_meta[index].attrib.get("Name")
+            if channel_name != config["image_channel_name"]:
+                raise ContractError("selected channel name does not match OME metadata at the requested index")
+            page = image.pages[index]
+            if tuple(page.shape) != (sizes["SizeY"], sizes["SizeX"]):
+                raise ContractError("selected OME page geometry differs from declared XY dimensions")
+            width, height = sizes["SizeX"], sizes["SizeY"]
+            channels = 1
+            channel_info = {"index_zero_based": index, "name": channel_name, "shape_yx": [height, width],
+                "dtype": str(page.dtype), "pixel_size_x_um": pixels.attrib.get("PhysicalSizeX"),
+                "pixel_size_y_um": pixels.attrib.get("PhysicalSizeY"), "source_page_memmappable": bool(page.is_memmappable)}
+            if not page.is_memmappable:
+                raise ContractError("selected OME plane is not directly memory-mappable; refusing implicit full-plane decode")
+    else:
+        with Image.open(config["image"]) as image:
+            width, height = image.size
+            channels = len(image.getbands())
     expected_channels = 3 if config["model"] == "2D_versatile_he" else 1
     if channels != expected_channels:
         raise ContractError("provide a single 2-D RGB H&E or single-channel fluorescence image matching the model")
     estimate = width * height * 32 + config["block_size"] ** 2 * 64 + 1024**3
-    return dict(preflight(estimate, Budget(**config.get("budget", {})), output.parent),
-                image_shape=[height, width, channels], native_axes=MODELS[config["model"]])
+    budget = Budget(**config.get("budget", {}))
+    result = preflight(estimate, budget, output.parent)
+    extracted_bytes = 0
+    if channel_info is not None:
+        extracted_bytes = width * height * int(np.dtype(channel_info["dtype"]).itemsize)
+        free = shutil.disk_usage(output.parent).free
+        if free < extracted_bytes + budget.disk_gib * 1024**3:
+            raise ResourceLimit("insufficient disk for lossless selected-channel staging plus declared reserve")
+        if extracted_bytes > budget.max_output_gib * 1024**3:
+            raise ResourceLimit("selected-channel staging exceeds declared output budget")
+    return dict(result, image_shape=[height, width, channels], native_axes=MODELS[config["model"]],
+                selected_ome_channel=channel_info, selected_channel_staging_bytes=extracted_bytes,
+                image_resampling=False)
 
 
 def execute_segmentation(config):
@@ -171,9 +223,29 @@ def execute_segmentation(config):
     start = time.monotonic()
     try:
         import bin2cell as b2c
+        image_path = config["image"]
+        if "image_channel_index" in config:
+            import tifffile
+            image_path = str(output / "selected_channel.tif")
+            channel = tifffile.memmap(config["image"], page=config["image_channel_index"], mode="r")
+            tifffile.imwrite(image_path, channel, photometric="minisblack", metadata=None,
+                             compression=None, rowsperstrip=256)
+            staged_image = tifffile.memmap(image_path, mode="r")
+            for row_start in range(0, channel.shape[0], 256):
+                row_stop = min(channel.shape[0], row_start + 256)
+                if not np.array_equal(channel[row_start:row_stop], staged_image[row_start:row_stop]):
+                    raise ContractError("selected-channel TIFF differs from the source OME plane")
+            staged = {"path": image_path, "source_path": config["image"],
+                "channel_index_zero_based": config["image_channel_index"], "channel_name": config["image_channel_name"],
+                "pixel_values_preserved": True, "pixel_geometry_preserved": True,
+                "source_pixel_size_x_um": inspection["selected_ome_channel"]["pixel_size_x_um"],
+                "source_pixel_size_y_um": inspection["selected_ome_channel"]["pixel_size_y_um"],
+                "coordinate_transform": "identity; no crop, rotation, resampling or registration applied",
+                "upstream_loader": "Bin2cell 0.3.5 OpenCV image loader; native 8-bit conversion and percentile normalization are unchanged"}
+            write_json(output / "selected_channel.json", staged)
         model = load_release_model(config["model"], output, config.get("prepared_model_bundle"))
         kwargs = {key: config[key] for key in ("prob_thresh", "nms_thresh") if key in config}
-        b2c.stardist(config["image"], str(output / "labels.npz"), stardist_model=config["model"],
+        b2c.stardist(image_path, str(output / "labels.npz"), stardist_model=config["model"],
             model=model, model_axes=MODELS[config["model"]], block_size=config["block_size"],
             min_overlap=config["min_overlap"], context=config["context"], **kwargs)
         mask = sparse.load_npz(output / "labels.npz")
@@ -191,6 +263,7 @@ def execute_segmentation(config):
             "csbdeep_version": "0.8.2",
             "elapsed_seconds": time.monotonic() - start, "qc": qc,
             "coordinate_unit": "pixel", "coordinate_system": config["coordinate_system"],
+            "selected_ome_channel": inspection["selected_ome_channel"],
             "claim": "native image segmentation only; mask quality and bin/molecule registration need separate validation"}
         write_json(output / "result.json", report)
         return report
