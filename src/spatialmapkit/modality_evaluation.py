@@ -61,8 +61,15 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 group_rows = {}
                 for index, spatial_id in enumerate(raw_pred_ids):
                     group_rows.setdefault(spatial_id, []).append(index)
-                pred_ids = tuple(group_rows)
-                groups = [group_rows[spatial_id] for spatial_id in pred_ids]
+                declared_spatial_ids = transfer.get("expected_spatial_ids")
+                if declared_spatial_ids is None:
+                    pred_ids = tuple(group_rows)
+                    groups = [group_rows[spatial_id] for spatial_id in pred_ids]
+                else:
+                    pred_ids = checked_ids(declared_spatial_ids, "declared spot IDs")
+                    if not set(group_rows).issubset(pred_ids):
+                        raise ContractError("assigned spot IDs are absent from declared spot axis")
+                    groups = [group_rows.get(spatial_id, []) for spatial_id in pred_ids]
                 if evidence != "generated_auxiliary":
                     raise ContractError("spot sums are generated auxiliary predictions; declare generated_auxiliary evidence")
                 if (not transfer or bool(transfer.get("generated_values", True))

@@ -106,9 +106,12 @@ def transfer_paired(result, modality, *, modality_name, paired_reference_ids=Non
     selected.obs["reference_id"] = list(result.reference_ids)
     selected.obs["spatial_id"] = list(result.spatial_ids)
     selected.obs_names = [f"assignment:{i}" for i in range(selected.n_obs)]
+    spatial_units = list(dict.fromkeys(result.spatial_ids))
+    if result.task == "spot_capacity" and isinstance(result.provenance.get("capacities"), dict):
+        spatial_units = list(result.provenance["capacities"])
     selected.uns["spatialmapkit_transfer"] = {"modality": modality_name,
         "value_semantics": "selected_original_measurements", "generated_values": False,
-        "task": result.task}
+        "task": result.task, "expected_spatial_ids": spatial_units}
     return selected
 
 
