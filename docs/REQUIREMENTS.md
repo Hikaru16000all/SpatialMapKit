@@ -32,7 +32,7 @@ Local code: `D:\SpatialMapKit`; remote project: `/data/linzishu/spatialmapkit`. 
 
 | Requirement | Evidence needed | State |
 |---|---|---|
-| Unique cell and capacity spot mapping | Exhaustive small-graph correctness; forbidden-edge/infeasibility tests; actual workflow outputs | core verified; real-data acceptance pending |
+| Unique cell and capacity spot mapping | Exhaustive small-graph correctness; forbidden-edge/infeasibility tests; actual workflow outputs | core verified; one real HER2ST A1 spot-capacity run and exact transfer audit passed; independent accuracy acceptance pending |
 | Paired RNA/ATAC/protein transfer | Reordered ID tests and original-value equality; real paired examples | synthetic and real RNA/ATAC and RNA/protein assay self-controls passed; independent spatial/biological qualification pending |
 | Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | local Windows and gs150 Linux verified; clean WSL2 installation pending |
 | Scientific method routes/version isolation | Actual native runs, recorded versions, adaptations and licenses | pending |
