@@ -8,11 +8,11 @@ import pytest
 from scipy import sparse
 
 from spatialmapkit.errors import ContractError, ResourceLimit
-from spatialmapkit.modality_evaluation import evaluate_modality
+from spatialmapkit.modality_evaluation import evaluate_modality, _detection_metrics
 
 
 def make_pair(tmp_path):
-    measured = ad.AnnData(sparse.csr_matrix([[1., 4., 7.], [3., 4., 1.], [2., 4., 9.]]),
+    measured = ad.AnnData(sparse.csr_matrix([[1., 4., 7.], [0., 4., 1.], [2., 4., 0.]]),
         obs=pd.DataFrame(index=["s1", "s2", "s3"]), var=pd.DataFrame(index=["a", "constant", "b"]))
     predicted = measured[[1, 2, 0], :].copy()
     predicted.obs["spatial_id"] = predicted.obs_names
@@ -31,7 +31,20 @@ def test_both_axes_align_by_ids_and_constants_remain_undefined(tmp_path):
     assert report["feature_ids"] == ["a", "constant", "b"]
     assert report["pearson"] == [pytest.approx(1), None, pytest.approx(1)]
     assert report["mse"] == 0 and report["valid"] == 2 and report["undefined"] == 1
+    assert report["average_precision"] == [pytest.approx(1), None, pytest.approx(1)]
+    assert report["auroc"] == [pytest.approx(1), None, pytest.approx(1)]
+    assert report["detection_valid"] == 2 and report["detection_undefined"] == 1
     assert report["provenance_verified_against_reference"] is False
+
+
+def test_detection_metrics_handle_ranking_ties_and_undefined_classes():
+    observed = np.asarray([[1, 0, 1], [0, 1, 1], [1, 0, 1], [0, 1, 1]], dtype=float)
+    predicted = np.asarray([[0.9, 0.5, 1], [0.8, 0.5, 1], [0.2, 0.5, 1], [0.1, 0.5, 1]])
+    ap, auroc = _detection_metrics(observed, predicted)
+    assert ap[0] == pytest.approx(5 / 6)
+    assert auroc[0] == pytest.approx(0.75)
+    assert ap[1] == pytest.approx(0.5) and auroc[1] == pytest.approx(0.5)
+    assert ap[2] is None and auroc[2] is None
 
 
 def test_modality_evaluation_rejects_missing_axes_generated_claims_and_budget(tmp_path):

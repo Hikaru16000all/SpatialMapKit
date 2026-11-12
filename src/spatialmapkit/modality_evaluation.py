@@ -10,6 +10,35 @@ from .evaluation import feature_metrics
 from .matching import checked_ids
 
 
+def _detection_metrics(observed, predicted):
+    """Per-feature binary detection AP/AUROC using measured values as scores."""
+    average_precision, auroc = [], []
+    for column in range(observed.shape[1]):
+        labels = observed[:, column] > 0
+        scores = predicted[:, column]
+        positives = int(labels.sum())
+        negatives = len(labels) - positives
+        if positives == 0 or negatives == 0:
+            average_precision.append(None)
+            auroc.append(None)
+            continue
+        order = np.argsort(-scores, kind="mergesort")
+        ranked_scores, ranked_labels = scores[order], labels[order]
+        ends = np.r_[np.flatnonzero(ranked_scores[1:] != ranked_scores[:-1]) + 1, len(labels)]
+        cumulative_true = np.cumsum(ranked_labels, dtype=np.int64)[ends - 1]
+        cumulative_seen = ends
+        precision = cumulative_true / cumulative_seen
+        recall_increment = np.diff(np.r_[0.0, cumulative_true / positives])
+        average_precision.append(float(np.sum(precision * recall_increment)))
+        # Mann-Whitney rank statistic with average ranks for tied prediction scores.
+        starts = np.r_[0, ends[:-1]]
+        average_ranks = (starts + 1 + ends) / 2.0
+        group_positives = np.add.reduceat(ranked_labels.astype(np.int64), starts)
+        positive_rank_sum = float(np.sum((len(labels) + 1 - average_ranks) * group_positives))
+        auroc.append((positive_rank_sum - positives * (positives + 1) / 2) / (positives * negatives))
+    return average_precision, auroc
+
+
 def evaluate_modality(predicted_path, observed_path, *, evidence, block_features=64, memory_mib=512):
     if evidence not in {"paired_measured_modality", "heldout_features", "generated_auxiliary"}:
         raise ContractError("declare paired_measured_modality, heldout_features or generated_auxiliary evidence")
@@ -43,7 +72,7 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             if evidence == "paired_measured_modality" and (not transfer or bool(transfer.get("generated_values", True))
                     or transfer.get("value_semantics") != "selected_original_measurements"):
                 raise ContractError("paired measured evaluation requires disclosed original-value transfer provenance")
-            pearson, spearman, mse = [], [], []
+            pearson, spearman, mse, average_precision, auroc = [], [], [], [], []
             for start in range(0, len(features), block_features):
                 stop = min(start + block_features, len(features))
                 x = predicted[:, start:stop].X
@@ -59,11 +88,23 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 if not np.isfinite(errors).all():
                     raise ContractError("modality error overflow; no clipping or replacement")
                 mse.extend(errors.tolist())
+                block_ap, block_auroc = _detection_metrics(y, x)
+                average_precision.extend(block_ap)
+                auroc.extend(block_auroc)
             valid = [value for value in pearson if value is not None]
+            valid_ap = [value for value in average_precision if value is not None]
+            valid_auroc = [value for value in auroc if value is not None]
             return {"metric": "modality_feature_recovery", "evidence": evidence,
                 "predicted": str(Path(predicted_path).resolve()), "observed": str(Path(observed_path).resolve()),
                 "spatial_ids": list(pred_ids), "feature_ids": list(features), "cells": len(pred_ids),
                 "pearson": pearson, "spearman": spearman, "feature_mse": mse,
+                "detection_target": "observed_value_greater_than_zero",
+                "detection_score": "predicted_nonnegative_measured_value",
+                "average_precision": average_precision, "auroc": auroc,
+                "detection_valid": len(valid_ap), "detection_total": len(features),
+                "detection_undefined": len(features) - len(valid_ap),
+                "mean_average_precision": float(np.mean(valid_ap)) if valid_ap else None,
+                "mean_auroc": float(np.mean(valid_auroc)) if valid_auroc else None,
                 "valid": len(valid), "total": len(features), "undefined": len(features) - len(valid),
                 "mean_pearson": float(np.mean(valid)) if valid else None, "mse": float(np.mean(mse)),
                 "alignment": "complete stable cell and feature IDs; observed order explicitly aligned",
