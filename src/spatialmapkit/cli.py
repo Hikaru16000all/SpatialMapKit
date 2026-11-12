@@ -125,6 +125,17 @@ def main(argv=None):
     merfish_audit.add_argument("--output", type=Path, required=True)
     merfish_audit.add_argument("--memory-mib", type=int, default=512)
     merfish_audit.add_argument("--block-rows", type=int, default=256)
+    segmented_merfish = commands.add_parser("import-segmented-merfish", help="import source cell-by-gene counts with linked Cellpose multi-z polygons")
+    segmented_merfish.add_argument("--source", type=Path, required=True)
+    segmented_merfish.add_argument("--dataset-id", required=True)
+    segmented_merfish.add_argument("--output", type=Path, required=True)
+    segmented_merfish.add_argument("--memory-mib", type=int, default=4096)
+    segmented_merfish_audit = commands.add_parser("audit-segmented-merfish", help="audit counts, centroids and linked source polygons")
+    segmented_merfish_audit.add_argument("--source", type=Path, required=True)
+    segmented_merfish_audit.add_argument("--imported", type=Path, required=True)
+    segmented_merfish_audit.add_argument("--boundaries", type=Path, required=True)
+    segmented_merfish_audit.add_argument("--output", type=Path, required=True)
+    segmented_merfish_audit.add_argument("--memory-mib", type=int, default=4096)
     transfer_audit = commands.add_parser("audit-mapping-transfer", help="compare every selected reference row to original values by stable IDs")
     transfer_audit.add_argument("--reference", type=Path, required=True)
     transfer_audit.add_argument("--selected", type=Path, required=True)
@@ -221,6 +232,15 @@ def main(argv=None):
             from .workflow import write_json
             result = audit_merfish_csv(args.counts, args.genes, args.imported,
                 memory_mib=args.memory_mib, block_rows=args.block_rows)
+        elif args.command == "import-segmented-merfish":
+            from .merfish_segmentation import import_segmented_merfish
+            result = import_segmented_merfish(args.source, args.output,
+                dataset_id=args.dataset_id, memory_mib=args.memory_mib)
+        elif args.command == "audit-segmented-merfish":
+            from .merfish_segmentation import audit_segmented_merfish
+            from .workflow import write_json
+            result = audit_segmented_merfish(args.source, args.imported, args.boundaries,
+                memory_mib=args.memory_mib)
             write_json(args.output, result)
         elif args.command == "audit-mapping-transfer":
             from .source_audit import audit_mapping_transfer
