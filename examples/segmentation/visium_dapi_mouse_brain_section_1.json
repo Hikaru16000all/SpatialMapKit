@@ -9,7 +9,7 @@
   "coordinate_system": "Space_Ranger_1.1_full_resolution_pixels_aligned_to_OME_DAPI_image",
   "coordinate_unit": "pixel",
   "pixel_size_um": 0.366748,
-  "prepared_model_bundle": "../../cache/model_bundles/stardist_fluo_v01",
+  "prepared_model_bundle": "../../cache/model_bundles/stardist_fluo_v01_offline",
   "block_size": 1024,
   "min_overlap": 128,
   "context": 128,
