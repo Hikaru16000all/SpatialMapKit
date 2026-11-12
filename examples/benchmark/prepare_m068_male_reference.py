@@ -1,8 +1,8 @@
-"""Materialize the existing male M068 reference with donor IDs for split prep.
+"""Materialize the existing male M068 reference with split units for split prep.
 
 This is data preparation only. It reads no annotations and does not train a
 mapping method. The downstream prepare-split-data command removes all obs
-columns except the frozen replicate unit before mapping.
+columns except the frozen split unit and replicate ID before mapping.
 """
 import argparse
 import json
@@ -41,6 +41,7 @@ def prepare(source_path, output_path, audit_path, *, memory_mib=8192):
         if set(counts) != {"4", "5", "6"} or not all(count > 0 for count in counts.values()):
             raise ContractError("expected male reference replicates 4, 5 and 6")
         selected = data[keep.to_numpy(), :].to_memory()
+        selected.obs["split_unit"] = "reference_" + selected.obs["replicate"].astype(str)
         if selected.n_obs != int(keep.sum()) or not np.array_equal(
                 selected.obs_names.to_numpy(), data.obs_names[keep.to_numpy()].to_numpy()):
             raise ContractError("materialized reference IDs differ from the declared male replicate rows")
@@ -59,7 +60,7 @@ def prepare(source_path, output_path, audit_path, *, memory_mib=8192):
             "feature_count": int(data.n_vars), "selection_columns": ["sex", "replicate"],
             "mapping_truth_columns_used": [], "estimated_working_bytes": int(estimated),
             "memory_mib": memory_mib,
-            "downstream_policy": "prepare-split-data retains replicate only and excludes all other obs/uns/layers"}
+            "downstream_policy": "prepare-split-data retains split_unit and replicate only; other obs/uns/layers are excluded"}
     finally:
         data.file.close()
     audit.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
