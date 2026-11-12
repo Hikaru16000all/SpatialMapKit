@@ -26,6 +26,14 @@ def main(argv=None):
     reference.add_argument("source", type=Path)
     reference.add_argument("--output", type=Path, required=True)
     reference.add_argument("--memory-gib", type=float, default=4)
+    multiome_reference = commands.add_parser("prepare-10x-multiome-reference",
+        help="split 10x Gene Expression and Peaks into exact paired reference H5ADs")
+    multiome_reference.add_argument("source", type=Path)
+    multiome_reference.add_argument("--output", type=Path, required=True)
+    multiome_reference.add_argument("--memory-gib", type=float, default=16)
+    multiome_reference.add_argument("--disk-gib", type=float, default=1,
+        help="free-disk reserve kept after the projected outputs")
+    multiome_reference.add_argument("--max-output-gib", type=float, default=8)
     reference.add_argument("--cells-csv", type=Path, help="optional Xenium cells.csv[.gz] to retain cell metadata and centroids")
     region = commands.add_parser("select-region", help="select all cells inside an explicit source-coordinate rectangle")
     region.add_argument("source", type=Path)
@@ -208,7 +216,12 @@ def main(argv=None):
     modality.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "import-10x-reference":
+        if args.command == "prepare-10x-multiome-reference":
+            from .paired_10x import prepare_10x_multiome_reference
+            result = prepare_10x_multiome_reference(args.source, args.output,
+                memory_gib=args.memory_gib, disk_gib=args.disk_gib,
+                max_output_gib=args.max_output_gib)
+        elif args.command == "import-10x-reference":
             from .data import import_10x_reference
             result = import_10x_reference(args.source, args.output, memory_gib=args.memory_gib,
                                           cells_csv=args.cells_csv)

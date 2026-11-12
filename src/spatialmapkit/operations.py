@@ -5,7 +5,8 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "feature_link_prepare")
+              "benchmark_run", "benchmark_evaluation", "feature_link_prepare",
+              "multiome_reference_prepare")
 
 
 def operation_api(kind):
@@ -21,6 +22,9 @@ def operation_api(kind):
     if kind == "feature_link_prepare":
         from .feature_link import load_feature_link_config, inspect_feature_link
         return load_feature_link_config, inspect_feature_link, "spatialmapkit.feature_link_worker"
+    if kind == "multiome_reference_prepare":
+        from .multiome_reference import load_multiome_reference_config, inspect_multiome_reference
+        return load_multiome_reference_config, inspect_multiome_reference, "spatialmapkit.multiome_reference_worker"
     if kind == "mapping":
         from .workflow import load_config, inspect_run
         return load_config, inspect_run, "spatialmapkit.worker"
@@ -51,6 +55,8 @@ def declared_paths(kind, config):
         return declared_benchmark_paths(kind, config)
     if kind == "feature_link_prepare":
         return [config[key] for key in ("source", "reference", "output")]
+    if kind == "multiome_reference_prepare":
+        return [config[key] for key in ("source", "output")]
     paths = [config["output"]]
     if kind == "snare_control":
         from .snare_control import source_paths
