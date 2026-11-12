@@ -163,6 +163,7 @@ def evaluate_campaign(manifest_path, output_path):
         raise ContractError("evaluation output already exists")
     results = []
     identity_cases = []
+    modality_cases = []
     for case in manifest["cases"]:
         record = {"case_id": case["case_id"], "dataset_id": case["dataset_id"]}
         directory = Path(case["run_directory"])
@@ -202,6 +203,11 @@ def evaluate_campaign(manifest_path, output_path):
                         modalities[modality] = evaluate_modality(prediction, spec["observed"],
                             evidence=spec["evidence"], memory_mib=spec.get("memory_mib", 512),
                             block_features=spec.get("block_features", 64))
+                        modality_cases.append({"case_id": case["case_id"],
+                            "dataset_id": case["dataset_id"], "modality": modality,
+                            "evidence": spec["evidence"], "observed": str(Path(spec["observed"]).resolve()),
+                            "method": payload.get("provenance", {}).get("method"),
+                            "metrics": modalities[modality]})
                         scored = True
                     except Exception as exc:
                         errors[modality] = {"reason": str(exc), "error_type": type(exc).__name__}
@@ -238,8 +244,44 @@ def evaluate_campaign(manifest_path, output_path):
             "predicted_and_annotated_by_all_total": len(candidate_ids),
             "truth_disagreement_excluded": len(candidate_ids) - len(shared_ids),
             "claim": "direct identity accuracy on the intersection predicted by all successfully scored cases and consistently annotated by all their truth files; failed/unscored cases are excluded"})
+    modality_groups = {}
+    for item in modality_cases:
+        key = (item["dataset_id"], item["modality"], item["evidence"], item["observed"])
+        modality_groups.setdefault(key, []).append(item)
+    common_modality = []
+    for (dataset_id, modality, evidence, observed), items in sorted(modality_groups.items()):
+        if len(items) < 2:
+            continue
+        common_spatial = sorted(set.intersection(*(set(item["metrics"]["spatial_ids"]) for item in items)))
+        common_features = sorted(set.intersection(*(set(item["metrics"]["feature_ids"]) for item in items)))
+        feature_validity = []
+        for item in items:
+            metrics = item["metrics"]
+            by_feature = dict(zip(metrics["feature_ids"], metrics["pearson"]))
+            feature_validity.append(by_feature)
+        common_corr_features = [feature for feature in common_features
+            if all(values.get(feature) is not None for values in feature_validity)]
+        per_case = []
+        for item, validity in zip(items, feature_validity):
+            metrics = item["metrics"]
+            mse_by_feature = dict(zip(metrics["feature_ids"], metrics["feature_mse"]))
+            common_pearson = [validity[feature] for feature in common_corr_features]
+            common_mse = [mse_by_feature[feature] for feature in common_features]
+            per_case.append({"case_id": item["case_id"],
+                "method": item["method"],
+                "common_valid_correlation_features": len(common_corr_features),
+                "common_valid_mean_pearson": float(np.mean(common_pearson)) if common_pearson else None,
+                "common_feature_mse_features": len(common_features),
+                "common_feature_mean_mse": float(np.mean(common_mse)) if common_mse else None,
+                "undefined_correlation_features_excluded": len(common_features) - len(common_corr_features)})
+        common_modality.append({"dataset_id": dataset_id, "modality": modality,
+            "evidence": evidence, "observed_truth": observed,
+            "common_spatial_ids": common_spatial, "common_feature_ids": common_features,
+            "common_valid_correlation_feature_ids": common_corr_features, "cases": per_case,
+            "claim": "per-case modality metrics summarized on common spatial and feature axes; Pearson summaries use only features defined in every case, MSE summaries use the common complete feature axis; no cross-dataset ranking"})
     report = {"cases": results, "total": len(results), "scored": sum(r["status"] == "evaluated" for r in results),
               "common_domain_identity_comparisons": common_domain,
+              "common_domain_modality_comparisons": common_modality,
               "undefined_or_failed_scores_filled": False, "composite_ranking": None,
               "claim": "separate per-case identity and declared modality evidence; no cross-dataset universal ranking"}
     write_json(output_path, report)

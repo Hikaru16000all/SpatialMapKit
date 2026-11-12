@@ -57,19 +57,32 @@ def test_campaign_retains_one_modality_failure_without_discarding_another(tmp_pa
     create_example(root)
     run_manifest = tmp_path / "run.json"
     run_manifest.write_text(json.dumps({"schema_version": 1, "total_timeout_seconds": 300,
-        "cases": [{"case_id": "paired", "dataset_id": "synthetic", "config": "example/mapping.json"}]}))
-    assert run_campaign(run_manifest, tmp_path / "campaign")["completed"] == 1
-    truth = ad.read_h5ad(tmp_path / "campaign/paired/transferred_protein.h5ad")
+        "cases": [{"case_id": "paired_a", "dataset_id": "synthetic", "config": "example/mapping.json"},
+                  {"case_id": "paired_b", "dataset_id": "synthetic", "config": "example/mapping.json"}]}))
+    assert run_campaign(run_manifest, tmp_path / "campaign")["completed"] == 2
+    truth = ad.read_h5ad(tmp_path / "campaign/paired_a/transferred_protein.h5ad")
     truth.obs_names = truth.obs["spatial_id"].tolist()
     truth.write_h5ad(tmp_path / "protein_truth.h5ad")
     evaluator = tmp_path / "evaluator.json"
-    evaluator.write_text(json.dumps({"schema_version": 1, "cases": [{"case_id": "paired", "dataset_id": "synthetic",
-        "run_directory": "campaign/paired", "identity_truth": "example/identity_truth.json", "modality_truth": {
+    evaluator.write_text(json.dumps({"schema_version": 1, "cases": [
+        {"case_id": "paired_a", "dataset_id": "synthetic", "run_directory": "campaign/paired_a",
+         "identity_truth": "example/identity_truth.json", "modality_truth": {
             "protein": {"observed": "protein_truth.h5ad", "evidence": "paired_measured_modality"},
-            "atac": {"observed": "missing_atac.h5ad", "evidence": "paired_measured_modality"}}}]}))
+            "atac": {"observed": "missing_atac.h5ad", "evidence": "paired_measured_modality"}}},
+        {"case_id": "paired_b", "dataset_id": "synthetic", "run_directory": "campaign/paired_b",
+         "modality_truth": {"protein": {"observed": "protein_truth.h5ad", "evidence": "paired_measured_modality"}}}]}))
     report = evaluate_campaign(evaluator, tmp_path / "evaluation.json")
     case = report["cases"][0]
-    assert report["scored"] == 1 and case["metric"]["value"] == 1
+    assert report["scored"] == 2, report
+    assert case["metric"]["value"] == 1
     assert case["modality_metrics"]["protein"]["mse"] == 0
     assert "atac" in case["evaluation_errors"] and "atac" not in case["modality_metrics"]
     assert not report["undefined_or_failed_scores_filled"]
+    comparison = report["common_domain_modality_comparisons"][0]
+    assert comparison["dataset_id"] == "synthetic" and comparison["modality"] == "protein"
+    assert comparison["common_spatial_ids"] == [f"cell:{i}" for i in range(6)]
+    assert comparison["common_valid_correlation_feature_ids"]
+    assert all(item["common_valid_correlation_features"] == len(comparison["common_valid_correlation_feature_ids"])
+               for item in comparison["cases"])
+    assert all(item["undefined_correlation_features_excluded"] == 5 - len(comparison["common_valid_correlation_feature_ids"])
+               for item in comparison["cases"])

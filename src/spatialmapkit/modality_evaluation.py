@@ -38,6 +38,7 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             estimated = row_span_bytes + block_bytes + 64 * 1024**2
             if estimated > memory_mib * 1024**2:
                 raise ResourceLimit("modality evaluator estimate exceeds declared memory_mib; explicitly revise budget")
+            observed_rows = observed.X[row_order, :]
             transfer = predicted.uns.get("spatialmapkit_transfer", {})
             if evidence == "paired_measured_modality" and (not transfer or bool(transfer.get("generated_values", True))
                     or transfer.get("value_semantics") != "selected_original_measurements"):
@@ -46,7 +47,7 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             for start in range(0, len(features), block_features):
                 stop = min(start + block_features, len(features))
                 x = predicted[:, start:stop].X
-                y = observed[row_order, col_order[start:stop]].X
+                y = observed_rows[:, col_order[start:stop]]
                 x = np.asarray(x.toarray() if sparse.issparse(x) else x, dtype=float)
                 y = np.asarray(y.toarray() if sparse.issparse(y) else y, dtype=float)
                 if np.any(x < 0) or np.any(y < 0):
