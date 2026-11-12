@@ -115,9 +115,9 @@ def audit_merfish_csv(counts_path, genes_path, imported_path, *, memory_mib=512,
     missing_from_gene_list = [name for name in features if name not in gene_name_set]
     imported = ad.read_h5ad(imported_path, backed="r")
     try:
-        if imported.obs_names.tolist() != cell_ids:
+        if tuple(imported.obs_names.tolist()) != cell_ids:
             raise ContractError("MERFISH imported cell IDs/order differ from source CSV")
-        if imported.var_names.tolist() != features:
+        if tuple(imported.var_names.tolist()) != features:
             raise ContractError("MERFISH imported complete feature axis/order differs from source CSV")
         if "spatial" not in imported.obsm:
             raise ContractError("MERFISH imported coordinates are missing")
