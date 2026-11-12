@@ -138,8 +138,7 @@ def test_xenium_gene_panel_audit_requires_complete_gene_axis_but_allows_controls
     with gzip.open(tmp_path / "cells.csv.gz", "wt", encoding="utf-8", newline="") as stream:
         cells.to_csv(stream, index=False)
     canonical = ad.AnnData(original[:2].T.tocsr(), obs=pd.DataFrame(index=["c1", "c2"]),
-        var=pd.DataFrame(index=["g1", "g2"]))
-    canonical.obsm["spatial"] = cells[["x_centroid", "y_centroid"]].to_numpy()
+        var=pd.DataFrame({"feature_type": ["Gene Expression", "Gene Expression"]}, index=["g1", "g2"]))
     canonical.obsm["spatial"] = cells[["x_centroid", "y_centroid"]].to_numpy()
     target = tmp_path / "genes.h5ad"
     canonical.write_h5ad(target)

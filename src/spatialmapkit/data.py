@@ -72,7 +72,8 @@ def import_10x_reference(source, output, *, memory_gib=4):
             raise ContractError("10x counts must be finite and nonnegative")
         original = sparse.csc_matrix((values, matrix["indices"][:], matrix["indptr"][:]), shape=shape).T.tocsr()[:, positions]
     result = ad.AnnData(original, obs=pd.DataFrame(index=list(cells)),
-        var=pd.DataFrame({"source_name": [names[i] for i in positions]}, index=list(selected_ids)))
+        var=pd.DataFrame({"source_name": [names[i] for i in positions],
+                          "feature_type": [kinds[i] for i in positions]}, index=list(selected_ids)))
     output.mkdir()
     try:
         result.write_h5ad(output / "reference_rna.h5ad")
