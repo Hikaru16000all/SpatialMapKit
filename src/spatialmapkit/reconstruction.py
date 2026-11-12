@@ -19,7 +19,7 @@ def load_reconstruction_config(path):
     path = Path(path).resolve()
     config = json.loads(path.read_text(encoding="utf-8"))
     required = {"schema_version", "source", "output", "dataset_id", "source_platform", "bin_size_um", "pixel_size_um", "labels_source"}
-    allowed = required | {"labels_column", "labels_npz", "labels_image_mpp", "destripe", "expand_distance_bins", "expansion_k", "budget"}
+    allowed = required | {"labels_column", "labels_npz", "labels_image_mpp", "labels_spatial_key", "destripe", "expand_distance_bins", "expansion_k", "budget"}
     if not isinstance(config, dict) or not required <= set(config) or set(config) - allowed:
         raise ContractError("reconstruction config has missing or unknown fields")
     if config["schema_version"] != 1 or config["source_platform"] != "visium_hd" or config["bin_size_um"] != 2:
@@ -39,6 +39,9 @@ def load_reconstruction_config(path):
             raise ContractError(f"{key} must be finite and positive")
     if "labels_column" in config and (not isinstance(config["labels_column"], str) or not config["labels_column"]):
         raise ContractError("labels_column must be a nonempty source column name")
+    if "labels_spatial_key" in config and ("labels_npz" not in config
+            or not isinstance(config["labels_spatial_key"], str) or not config["labels_spatial_key"]):
+        raise ContractError("labels_spatial_key requires a sparse mask and a nonempty obsm key")
     if not isinstance(config.get("destripe", False), bool):
         raise ContractError("destripe must be explicitly boolean")
     distance = config.get("expand_distance_bins", 0)
@@ -111,16 +114,21 @@ def reconstruct_bins(bins, config):
         factors.setdefault("microns_per_pixel", config["pixel_size_um"])
     outside = 0
     if "labels_npz" in config:
+        spatial_key = config.get("labels_spatial_key", "spatial")
+        if spatial_key not in data.obsm:
+            raise ContractError("declared segmentation coordinate key is missing from source H5AD")
         mask = sparse.load_npz(config["labels_npz"])
         if mask.ndim != 2 or not np.isfinite(mask.data).all() or (mask.data < 0).any() or not np.equal(mask.data, np.floor(mask.data)).all():
             raise ContractError("segmentation must be a nonnegative integer sparse label image")
-        pixels = b2c.get_mpp_coords(data, basis="spatial", mpp=config.get("labels_image_mpp"))
+        pixels = b2c.get_mpp_coords(data, basis="spatial", spatial_key=spatial_key,
+                                    mpp=config.get("labels_image_mpp"))
         inside = (pixels[:, 0] >= 0) & (pixels[:, 0] < mask.shape[0]) & (pixels[:, 1] >= 0) & (pixels[:, 1] < mask.shape[1])
         outside = int((~inside).sum())
         if not inside.any():
             raise ContractError("all bins fall outside the segmentation; verify image registration/calibration")
         mask_path = Path(config["labels_npz"]).resolve()
-        b2c.insert_labels(data, mask_path.as_posix(), basis="spatial", mpp=config.get("labels_image_mpp"), labels_key="smk_labels")
+        b2c.insert_labels(data, mask_path.as_posix(), basis="spatial", spatial_key=spatial_key,
+            mpp=config.get("labels_image_mpp"), labels_key="smk_labels")
         # Upstream stores an absolute Unix path but prepends cwd to Windows
         # drive paths. Correct provenance only, after native label sampling.
         data.uns["bin2cell"]["labels_npz_paths"]["smk_labels"] = str(mask_path)
@@ -159,6 +167,8 @@ def reconstruct_bins(bins, config):
         "spatial_unit": "cell", "coordinate_unit": "pixel", "coordinate_system": "original_full_resolution_image",
         "segmentation_provenance": "bin2cell_reconstructed", "native_version": "0.3.5", "bin_size_um": 2,
         "pixel_size_um_declared": config["pixel_size_um"], "labels_source": config["labels_source"],
+        "labels_spatial_key": config.get("labels_spatial_key", "spatial"),
+        "labels_image_mpp": config.get("labels_image_mpp"),
         "counts_semantics": "native_destriped_bin_sum" if config.get("destripe", False) else "original_bin_count_sum",
         "ground_truth_cell_boundaries": False}
     membership = pd.DataFrame({"bin_id": data.obs_names.tolist(), "original_label": original_labels,
