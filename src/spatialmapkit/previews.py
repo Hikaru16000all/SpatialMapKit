@@ -20,19 +20,27 @@ def segmentation_preview(image_path, labels_path, output_path, *, roi=None, disp
     except (ImportError, OSError, ValueError):
         pass
     if image_array is None:
-        with Image.open(image_path) as image:
-            width, height = image.size
-            if labels.shape != (height, width):
-                raise ContractError("preview image and labels have different pixel geometry")
-            bounds = (0, 0, width, height) if roi is None else tuple(roi)
-            if (len(bounds) != 4 or not all(isinstance(v, int) for v in bounds)
-                    or not (0 <= bounds[0] < bounds[2] <= width and 0 <= bounds[1] < bounds[3] <= height)):
-                raise ContractError("preview ROI must be an in-bounds integer left/top/right/bottom rectangle")
-            left, top, right, bottom = bounds
-            cropped = image.crop(bounds)
-            scale = min(1, display_max_side / max(cropped.size))
-            size = (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale)))
-            values = np.asarray(cropped.resize(size, Image.Resampling.LANCZOS))
+        max_pixels = Image.MAX_IMAGE_PIXELS
+        try:
+            # The caller explicitly supplies this microscopy image. The ROI
+            # below remains bounded; Pillow's generic pixel guard rejects
+            # valid large compressed TIFFs before that crop can be decoded.
+            Image.MAX_IMAGE_PIXELS = None
+            with Image.open(image_path) as image:
+                width, height = image.size
+                if labels.shape != (height, width):
+                    raise ContractError("preview image and labels have different pixel geometry")
+                bounds = (0, 0, width, height) if roi is None else tuple(roi)
+                if (len(bounds) != 4 or not all(isinstance(v, int) for v in bounds)
+                        or not (0 <= bounds[0] < bounds[2] <= width and 0 <= bounds[1] < bounds[3] <= height)):
+                    raise ContractError("preview ROI must be an in-bounds integer left/top/right/bottom rectangle")
+                left, top, right, bottom = bounds
+                cropped = image.crop(bounds)
+        finally:
+            Image.MAX_IMAGE_PIXELS = max_pixels
+        scale = min(1, display_max_side / max(cropped.size))
+        size = (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale)))
+        values = np.asarray(cropped.resize(size, Image.Resampling.LANCZOS))
     else:
         if image_array.ndim == 2:
             height, width = image_array.shape
