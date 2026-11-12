@@ -89,6 +89,9 @@ def main(argv=None):
     for name in ("inspect-segmentation", "segment-image"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
+    for name in ("inspect-scaled-he", "prepare-scaled-he"):
+        command = commands.add_parser(name)
+        command.add_argument("config", type=Path)
     fetch_model = commands.add_parser("fetch-model", help="prepare a fixed native release model for offline use")
     fetch_model.add_argument("--model", choices=["2D_versatile_he", "2D_versatile_fluo"], required=True)
     fetch_model.add_argument("--output", type=Path, required=True)
@@ -215,6 +218,15 @@ def main(argv=None):
             else:
                 from .runner import run_bounded
                 result = run_bounded(args.config, config, worker_module="spatialmapkit.segmentation_worker", inspection=inspection)
+        elif args.command in {"inspect-scaled-he", "prepare-scaled-he"}:
+            from .morphology import load_scaled_he_config, inspect_scaled_he
+            config = load_scaled_he_config(args.config)
+            inspection = inspect_scaled_he(config)
+            if args.command == "inspect-scaled-he":
+                result = inspection
+            else:
+                from .runner import run_bounded
+                result = run_bounded(args.config, config, worker_module="spatialmapkit.morphology_worker", inspection=inspection)
         elif args.command in {"inspect-reconstruction", "reconstruct"}:
             from .reconstruction import load_reconstruction_config, inspect_reconstruction
             config = load_reconstruction_config(args.config)

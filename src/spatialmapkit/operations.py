@@ -4,7 +4,7 @@ from pathlib import Path
 from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
-              "segmentation_spot_evaluation", "benchmark_run", "benchmark_evaluation")
+              "segmentation_spot_evaluation", "scaled_he_prepare", "benchmark_run", "benchmark_evaluation")
 
 
 def operation_api(kind):
@@ -26,6 +26,9 @@ def operation_api(kind):
     if kind == "reconstruction":
         from .reconstruction import load_reconstruction_config, inspect_reconstruction
         return load_reconstruction_config, inspect_reconstruction, "spatialmapkit.reconstruction_worker"
+    if kind == "scaled_he_prepare":
+        from .morphology import load_scaled_he_config, inspect_scaled_he
+        return load_scaled_he_config, inspect_scaled_he, "spatialmapkit.morphology_worker"
     if kind == "segmentation":
         from .segmentation import load_segmentation_config, inspect_segmentation
         return load_segmentation_config, inspect_segmentation, "spatialmapkit.segmentation_worker"
@@ -57,6 +60,8 @@ def declared_paths(kind, config):
         paths.append(config["source"])
         if "labels_npz" in config:
             paths.append(config["labels_npz"])
+    elif kind == "scaled_he_prepare":
+        paths.extend([config["source"], config["image"]])
     elif kind == "segmentation":
         paths.append(config["image"])
         if "prepared_model_bundle" in config:
