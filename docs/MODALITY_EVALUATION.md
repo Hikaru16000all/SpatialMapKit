@@ -6,6 +6,8 @@ For an existing 10x multiome HDF5 with `Gene Expression` and `Peaks` feature typ
 
 The existing-data GSE233153 development reference configuration is `examples/benchmark/gse233153_mge_multiome_reference_prepare_v1.json`. Its sample-specific condition/region conflict is retained in the dataset catalog; this reference is not admitted to formal accuracy ranking.
 
+This configuration was executed on the existing source file at `/data/linzishu/spatialmapkit/data/gse233153_mge_multiome_reference_v1/source/GSM7404731_e15_WT.h5`; no download was performed. The source size was 180,062,783 bytes. The import returned exact RNA and ATAC count round-trips and identical ordered barcode axes for 14,407 cells, 32,286 RNA features and 156,499 peaks. Preflight estimated 8,003,878,400 working bytes, with a 16 GiB memory budget, 1 GiB disk reserve and 8 GiB output cap. The supervisor record reports one enforced CPU, 534.47 seconds wall time, 2,826,125,312 bytes sampled peak tree RSS and 983,745,258 output bytes (RNA H5AD 305,521,034 bytes; ATAC H5AD 678,222,659 bytes). The registered-path audit found the source, config and both references present, while explicitly not reading their contents. These results verify import and resource behavior only; the sample-specific region/condition inconsistency remains unresolved, and there is no spatial query or accuracy evaluation.
+
 ```text
 spatialmapkit evaluate-modality --predicted RUN/transferred_atac.h5ad --observed EVALUATOR/observed_atac.h5ad --evidence paired_measured_modality --memory-mib 512 --block-features 64 --output NEW_REPORT.json
 ```
