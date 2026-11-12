@@ -5,7 +5,7 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation")
+              "benchmark_run", "benchmark_evaluation", "feature_link_prepare")
 
 
 def operation_api(kind):
@@ -18,6 +18,9 @@ def operation_api(kind):
     if kind == "benchmark_evaluation":
         from .benchmark_ops import load_benchmark_evaluation_config, inspect_benchmark_evaluation
         return load_benchmark_evaluation_config, inspect_benchmark_evaluation, "spatialmapkit.benchmark_evaluation_worker"
+    if kind == "feature_link_prepare":
+        from .feature_link import load_feature_link_config, inspect_feature_link
+        return load_feature_link_config, inspect_feature_link, "spatialmapkit.feature_link_worker"
     if kind == "mapping":
         from .workflow import load_config, inspect_run
         return load_config, inspect_run, "spatialmapkit.worker"
@@ -46,6 +49,8 @@ def declared_paths(kind, config):
     if kind in {"benchmark_run", "benchmark_evaluation"}:
         from .benchmark_ops import declared_benchmark_paths
         return declared_benchmark_paths(kind, config)
+    if kind == "feature_link_prepare":
+        return [config[key] for key in ("source", "reference", "output")]
     paths = [config["output"]]
     if kind == "snare_control":
         from .snare_control import source_paths
