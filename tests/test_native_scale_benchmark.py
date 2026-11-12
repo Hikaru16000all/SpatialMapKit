@@ -8,9 +8,11 @@ def test_native_scale_preparation_keeps_truth_in_separate_evaluator(tmp_path, mo
     from pathlib import Path
 
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
+    data_parent = tmp_path / "data"
+    data_parent.mkdir()
     output_parent = tmp_path / "outputs"
     output_parent.mkdir()
-    prepared = prepare_native_method_scale_case(tmp_path / "data" / "scale_v1",
+    prepared = prepare_native_method_scale_case(data_parent / "scale_v1",
         output_parent / "scale_v1", n_spatial=12, n_reference=100, features=50,
         methods=("pearson", "cosine"), memory_gib=4, disk_gib=0.1,
         timeout_seconds=180, max_output_gib=1)
