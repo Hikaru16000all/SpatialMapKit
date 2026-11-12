@@ -196,9 +196,11 @@ def read_manifest(path, kind):
                 raise ContractError("modality_truth must contain rna/atac/protein evaluator specifications")
             for spec in modalities.values():
                 if (not isinstance(spec, dict) or not {"observed", "evidence"} <= set(spec)
-                        or set(spec) - {"observed", "evidence", "memory_mib", "block_features"}
+                        or set(spec) - {"observed", "evidence", "memory_mib", "block_features", "coverage_policy"}
                         or not isinstance(spec["observed"], str) or not spec["observed"]
-                        or spec["evidence"] not in {"paired_measured_modality", "heldout_features", "generated_auxiliary"}):
+                        or spec["evidence"] not in {"paired_measured_modality", "heldout_features", "generated_auxiliary"}
+                        or not isinstance(spec.get("coverage_policy", "exact"), str)
+                        or spec.get("coverage_policy", "exact") not in {"exact", "observed_subset"}):
                     raise ContractError("invalid evaluator modality specification")
                 spec["observed"] = str((path.parent / spec["observed"]).resolve())
         if "label_truth" in case:
@@ -444,7 +446,8 @@ def evaluate_campaign(manifest_path, output_path):
                         prediction = directory / ("selected_reference_rna.h5ad" if modality == "rna" else f"transferred_{modality}.h5ad")
                         modalities[modality] = evaluate_modality(prediction, spec["observed"],
                             evidence=spec["evidence"], memory_mib=spec.get("memory_mib", 512),
-                            block_features=spec.get("block_features", 64))
+                            block_features=spec.get("block_features", 64),
+                            coverage_policy=spec.get("coverage_policy", "exact"))
                         modality_cases.append({"case_id": case["case_id"],
                             "dataset_id": case["dataset_id"], "modality": modality,
                             "evidence": spec["evidence"], "observed": str(Path(spec["observed"]).resolve()),
@@ -494,7 +497,8 @@ def evaluate_campaign(manifest_path, output_path):
     for (dataset_id, modality, evidence, observed), items in sorted(modality_groups.items()):
         if len(items) < 2:
             continue
-        common_spatial = sorted(set.intersection(*(set(item["metrics"]["spatial_ids"]) for item in items)))
+        common_spatial = sorted(set.intersection(*(set(item["metrics"].get("scored_spatial_ids",
+            item["metrics"]["spatial_ids"])) for item in items)))
         common_features = sorted(set.intersection(*(set(item["metrics"]["feature_ids"]) for item in items)))
         feature_validity = []
         detection_ap_values = []
