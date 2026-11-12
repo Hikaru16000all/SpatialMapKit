@@ -52,6 +52,8 @@ def declared_benchmark_paths(kind, config):
             paths.append(case["run_directory"])
             if "identity_truth" in case:
                 paths.append(case["identity_truth"])
+            if "label_truth" in case:
+                paths.append(case["label_truth"])
             if "split_manifest" in case:
                 paths.append(case["split_manifest"])
             for spec in case.get("modality_truth", {}).values():
@@ -114,6 +116,15 @@ def inspect_benchmark_evaluation(config):
             if not isinstance(memory_mib, int) or isinstance(memory_mib, bool) or memory_mib < 1:
                 raise ContractError("modality evaluator memory_mib must be a positive integer")
             estimates.append(memory_mib * 1024**2)
+        if "label_truth" in case:
+            label_truth = Path(case["label_truth"])
+            memory_mib = case.get("label_truth_memory_mib", 512)
+            if not isinstance(memory_mib, int) or isinstance(memory_mib, bool) or memory_mib < 1:
+                raise ContractError("label_truth_memory_mib must be a positive integer")
+            estimated_truth_bytes = label_truth.stat().st_size * 8 + 64 * 1024**2
+            if estimated_truth_bytes > memory_mib * 1024**2:
+                raise ResourceLimit("label truth size exceeds its declared evaluation memory budget")
+            estimates.append(estimated_truth_bytes)
     estimate = max(estimates, default=256 * 1024**2)
     budget = config["budget"]
     if budget["memory_gib"] * 1024**3 < estimate + 256 * 1024**2:
