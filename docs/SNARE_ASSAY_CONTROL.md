@@ -35,3 +35,18 @@ Preparation and mapping used clean source commit `ba3907e`, `runtime/core-py312`
 | Detection-metric evaluator-only rerun | `outputs/snare-control-evaluation-detection-v1.json`: all 244,544 ATAC peaks retained; 74,904 AP/AUROC-defined and 169,640 undefined; mean AP 1.0 and mean AUROC 1.0 on defined peaks. This expected perfect self-control validates metric wiring only; query nuclei and observed paired ATAC are not independent. |
 
 Prepared artifacts are `data/snare_assay_control_v1`, mapping artifacts its `mapping_cosine` directory. The original evaluation report's generic metric wording refers to spatial cells; this control is explicitly nonspatial. Subsequent metric wording says query units and requires dataset evidence for spatial provenance. The original report is preserved. Perfect self-control scores are expected from copied query RNA and paired original ATAC, and must not enter a scientific method ranking as independent accuracy evidence. Real spatial/reference-independent qualification and RNA/protein cases remain required.
+
+## Separate cell-held-out RNA-to-ATAC transfer
+
+To avoid the copied-cell self-control, `examples/benchmark/prepare_snare_cell_heldout.py` uses the existing paired matrices to create a deterministic cell-level split. The GEO record describes SNARE-seq as joint RNA and ATAC profiling and reports 10,309 adult mouse cortex nuclei; these exact existing processed matrices were reused without downloading them again. The preparation verifies complete barcode pairing and exact value/axis preservation after writing. The 5% seed-`20261112` split has 9,794 training nuclei and 515 test nuclei. Test RNA is the mapping query; only training RNA/ATAC enter mapping configs; observed test ATAC is isolated under the evaluator directory. The fixed 33,160-gene and 244,544-peak source axes are retained. Peak calling is not repeated using training cells.
+
+Both Pearson and cosine completed 515/515 unique assignments against the 9,794-cell reference, with `truth_read=false`. The separate evaluator compared each transferred training-reference ATAC profile against all 244,544 peaks measured in held-out cells:
+
+| Method | Mean feature Pearson | MSE | Mean detection AP | Mean detection AUROC | Features with defined correlation |
+|---|---:|---:|---:|---:|---:|
+| Cosine | 0.002834 | 0.029040 | 0.016798 | 0.501536 | 161,236 / 244,544 |
+| Pearson | 0.002877 | 0.028830 | 0.016790 | 0.501554 | 161,016 / 244,544 |
+
+These low, near-chance summaries do not support a useful predictor or a meaningful method winner. This tests within-source cell-held-out assay transfer only: source files contain no donor/animal metadata, all cells belong to one pooled study input, and the peak registry was formed upstream across the study. It is **not** spatial mapping, identity accuracy, donor/animal-held-out generalization or independent biological replication. The experiment must not be compared numerically with the copied-cell v1 control above.
+
+Mapping used the detached supervisor on one CPU. Cosine wall time was 9.36 s with sampled peak tree RSS 813,600,768 bytes; Pearson was 9.16 s / 812,687,360 bytes. Evaluator preflight estimated 4,099,303,424 working bytes per case under 8 GiB. The evaluator itself was detached and manually monitored but not run under the process-tree RSS supervisor, so no authoritative evaluator peak-RSS/wall record is claimed. Its per-feature JSON report is large (~112 MiB) because all per-peak metrics and IDs are retained. The earlier 20% split mapped successfully but was refused by the evaluator's 8 GiB preflight and has no scores; its output remains under `data/snare_cell_heldout_v1` / `outputs/snare_cell_heldout_v1` as retained resource-boundary evidence.
