@@ -164,6 +164,9 @@ def main(argv=None):
     h5ad_audit.add_argument("--output", type=Path, required=True)
     h5ad_audit.add_argument("--memory-mib", type=int, default=512)
     h5ad_audit.add_argument("--block-rows", type=int, default=256)
+    h5ad_audit.add_argument("--coordinate-file", type=Path)
+    h5ad_audit.add_argument("--coordinate-id-column")
+    h5ad_audit.add_argument("--coordinate-columns", nargs="+")
     cosmx_audit = commands.add_parser("audit-cosmx-csv", help="compare cell-table-only CosMx import to raw expression and metadata CSVs")
     cosmx_audit.add_argument("config", type=Path)
     cosmx_audit.add_argument("--imported", type=Path, required=True)
@@ -297,7 +300,9 @@ def main(argv=None):
             from .source_audit import audit_h5ad_import
             from .workflow import write_json
             result = audit_h5ad_import(args.source, args.imported,
-                memory_mib=args.memory_mib, block_rows=args.block_rows)
+                memory_mib=args.memory_mib, block_rows=args.block_rows,
+                coordinate_file=args.coordinate_file, coordinate_id_column=args.coordinate_id_column,
+                coordinate_columns=args.coordinate_columns)
             write_json(args.output, result)
         elif args.command == "audit-cosmx-csv":
             from .cosmx_csv import audit_cosmx_csv

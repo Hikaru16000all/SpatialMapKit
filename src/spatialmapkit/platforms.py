@@ -32,7 +32,8 @@ def load_import_config(path):
     config = json.loads(path.read_text(encoding="utf-8"))
     required = {"schema_version", "platform", "source", "output", "dataset_id", "export_version",
                 "spatial_unit", "coordinate_unit", "coordinate_system", "estimated_memory_gib"}
-    allowed = required | {"reader_options", "coordinate_key", "table_key", "feature_id_column", "save_spatialdata", "budget"}
+    allowed = required | {"reader_options", "coordinate_key", "coordinate_file", "coordinate_id_column",
+        "coordinate_columns", "table_key", "feature_id_column", "save_spatialdata", "budget"}
     if not isinstance(config, dict) or not required <= set(config) or set(config) - allowed:
         raise ContractError("platform import config has missing or unknown fields")
     if config["schema_version"] != 1 or config["platform"] not in READER_OPTIONS:
@@ -74,6 +75,32 @@ def load_import_config(path):
         if not isinstance(options[key], str) or not options[key]:
             raise ContractError(f"reader option {key} must be a nonempty relative path")
         options[key] = str((Path(config["source"]) / options[key]).resolve())
+    sidecar_keys = {"coordinate_file", "coordinate_id_column", "coordinate_columns"}
+    if sidecar_keys & set(config):
+        if not sidecar_keys <= set(config):
+            raise ContractError("coordinate sidecar requires file, ID column and coordinate columns")
+        if config["platform"] != "generic_h5ad":
+            raise ContractError("coordinate sidecar is currently supported only for generic_h5ad imports")
+        if not isinstance(config["coordinate_file"], str) or not config["coordinate_file"]:
+            raise ContractError("coordinate_file must be a nonempty relative path")
+        source_parent = Path(config["source"]).resolve().parent
+        coordinate_path = Path(config["coordinate_file"])
+        if not coordinate_path.is_absolute():
+            coordinate_path = source_parent / coordinate_path
+        coordinate_path = coordinate_path.resolve()
+        if source_parent not in coordinate_path.parents:
+            raise ContractError("coordinate_file must resolve under the source H5AD directory")
+        config["coordinate_file"] = str(coordinate_path)
+        if not isinstance(config["coordinate_id_column"], str) or not config["coordinate_id_column"].strip():
+            raise ContractError("coordinate_id_column must be a nonempty string")
+        columns = config["coordinate_columns"]
+        if (not isinstance(columns, list) or len(columns) not in {2, 3}
+                or any(not isinstance(column, str) or not column.strip() for column in columns)
+                or len(set(columns)) != len(columns) or config["coordinate_id_column"] in columns):
+            raise ContractError("coordinate_columns must contain two or three unique column names")
+    coordinate_key = config.get("coordinate_key", "global" if config["platform"] == "cosmx" else "spatial")
+    if not isinstance(coordinate_key, str) or not coordinate_key.strip():
+        raise ContractError("coordinate_key must be a nonempty string")
     if "counts_file" in options and Path(options["counts_file"]).is_absolute():
         # Upstream Visium interpolates this argument into a regex; Windows '\\'
         # would be interpreted as escapes/backreferences. Forward slashes refer
@@ -94,6 +121,8 @@ def inspect_import(config):
     output = Path(config["output"])
     if not source.exists() or output.exists() or not output.parent.is_dir():
         raise ContractError("source must exist and output must be new with an existing parent")
+    if "coordinate_file" in config and not Path(config["coordinate_file"]).is_file():
+        raise ContractError("declared coordinate sidecar must exist")
     table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
     if (config["platform"] not in {"generic_h5ad", "spatialdata"} and not table_only
             and version("spatialdata-io") != READER_VERSION):
@@ -143,6 +172,10 @@ def canonical_table(table, config):
         "reader_version": ("spatialmapkit_cosmx_cell_csv_v1" if table_only else
             READER_VERSION if config["platform"] in READER_OPTIONS and config["platform"] not in {"generic_h5ad", "spatialdata"} else "not_used"),
     }
+    if "coordinate_file" in config:
+        result.uns["spatialmapkit_input"]["coordinate_source_adapter"] = {
+            "file": config["coordinate_file"], "id_column": config["coordinate_id_column"],
+            "coordinate_columns": config["coordinate_columns"], "join": "exact_id_set_then_reorder_to_observations"}
     return result
 
 
@@ -188,6 +221,28 @@ def execute_import(config):
             table, source_adapter = read_cosmx_cell_table(config)
         elif config["platform"] == "generic_h5ad":
             table = ad.read_h5ad(config["source"])
+            if "coordinate_file" in config:
+                import pandas as pd
+                coordinate_table = pd.read_csv(config["coordinate_file"])
+                id_column = config["coordinate_id_column"]
+                columns = config["coordinate_columns"]
+                if id_column not in coordinate_table or set(columns) - set(coordinate_table.columns):
+                    raise ContractError("coordinate sidecar lacks a declared ID or coordinate column")
+                source_ids = checked_ids(table.obs_names.tolist(), "H5AD observations")
+                coordinate_ids = checked_ids(coordinate_table[id_column].tolist(), "coordinate sidecar IDs")
+                if set(source_ids) != set(coordinate_ids):
+                    raise ContractError("coordinate sidecar ID set must exactly match H5AD observations")
+                try:
+                    coordinates = coordinate_table.set_index(id_column).loc[source_ids, columns].to_numpy(dtype=float)
+                except (TypeError, ValueError) as exc:
+                    raise ContractError("coordinate sidecar values must be numeric") from exc
+                if coordinates.shape != (table.n_obs, len(columns)) or not np.isfinite(coordinates).all():
+                    raise ContractError("coordinate sidecar must provide finite aligned x,y[,z] values")
+                coordinate_key = config.get("coordinate_key", "spatial")
+                table.obsm[coordinate_key] = coordinates
+                source_adapter = {"coordinate_file": config["coordinate_file"],
+                    "coordinate_id_column": id_column, "coordinate_columns": columns,
+                    "exact_id_set_match": True, "reordered_to_h5ad_observation_order": coordinate_ids != source_ids}
         else:
             if config["platform"] == "spatialdata":
                 from spatialdata import read_zarr
