@@ -18,7 +18,9 @@ READER_OPTIONS = {
     "visium": {"counts_file", "tissue_positions_file", "scalefactors_file", "fullres_image_file"},
     "visium_hd": {"bin_size", "load_segmentations_only", "load_nucleus_segmentations", "load_all_images", "fullres_image_file", "filtered_counts_file", "gex_only"},
     "xenium": {"cells_boundaries", "nucleus_boundaries", "cells_as_circles", "cells_labels", "nucleus_labels", "transcripts", "morphology_mip", "morphology_focus", "aligned_images", "cells_table", "gex_only"},
-    "cosmx": {"transcripts"},
+    "cosmx": {"transcripts", "cell_table_only", "expression_file", "metadata_file",
+              "fov_column", "cell_id_column", "coordinate_x_column", "coordinate_y_column",
+              "unmatched_policy"},
     "merscope": {"z_layers", "region_name", "slide_name", "transcripts", "cells_boundaries", "cells_table", "mosaic_images"},
     "stereoseq": {"read_square_bin", "optional_tif"},
     "generic_h5ad": set(), "spatialdata": set(),
@@ -48,6 +50,15 @@ def load_import_config(path):
     options = config.get("reader_options", {})
     if not isinstance(options, dict) or set(options) - READER_OPTIONS[config["platform"]]:
         raise ContractError("unsupported reader options")
+    table_only = options.get("cell_table_only", False)
+    if not isinstance(table_only, bool) or (table_only and config["platform"] != "cosmx"):
+        raise ContractError("cell_table_only is a boolean option available only for CosMx")
+    if table_only:
+        if "transcripts" in options:
+            raise ContractError("CosMx cell-table-only imports do not ingest transcript-point tables")
+        if config.get("save_spatialdata", False):
+            raise ContractError("CosMx cell-table-only imports cannot claim/save a complete SpatialData package")
+        config["save_spatialdata"] = False
     if config["platform"] == "visium_hd":
         expected_hd = "cell" if options.get("load_segmentations_only", False) else "bin"
         if config["spatial_unit"] != expected_hd:
@@ -58,7 +69,10 @@ def load_import_config(path):
             raise ContractError("source/output paths required")
         config[key] = str((path.parent / config[key]).resolve())
     # Path-valued reader overrides resolve relative to the source directory.
-    for key in {"fullres_image_file", "tissue_positions_file", "scalefactors_file"} & set(options):
+    for key in {"fullres_image_file", "tissue_positions_file", "scalefactors_file",
+                "expression_file", "metadata_file"} & set(options):
+        if not isinstance(options[key], str) or not options[key]:
+            raise ContractError(f"reader option {key} must be a nonempty relative path")
         options[key] = str((Path(config["source"]) / options[key]).resolve())
     if "counts_file" in options and Path(options["counts_file"]).is_absolute():
         # Upstream Visium interpolates this argument into a regex; Windows '\\'
@@ -80,7 +94,9 @@ def inspect_import(config):
     output = Path(config["output"])
     if not source.exists() or output.exists() or not output.parent.is_dir():
         raise ContractError("source must exist and output must be new with an existing parent")
-    if config["platform"] not in {"generic_h5ad", "spatialdata"} and version("spatialdata-io") != READER_VERSION:
+    table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
+    if (config["platform"] not in {"generic_h5ad", "spatialdata"} and not table_only
+            and version("spatialdata-io") != READER_VERSION):
         raise ContractError(f"native platform readers require spatialdata-io=={READER_VERSION}")
     report = preflight(int(config["estimated_memory_gib"] * 1024**3), Budget(**config.get("budget", {})), output.parent)
     return dict(report, platform=config["platform"], export_version=config["export_version"],
@@ -116,6 +132,7 @@ def canonical_table(table, config):
     if coordinates.shape not in {(result.n_obs, 2), (result.n_obs, 3)} or not np.isfinite(coordinates).all():
         raise ContractError("coordinates must be finite aligned x,y[,z] vectors")
     result.obsm["spatial"] = coordinates.copy()
+    table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
     result.uns["spatialmapkit_input"] = {
         "dataset_id": config["dataset_id"], "platform": config["platform"], "export_version": config["export_version"],
         "spatial_unit": config["spatial_unit"], "coordinate_unit": config["coordinate_unit"],
@@ -123,7 +140,8 @@ def canonical_table(table, config):
         "coordinate_calibration_status": "declared_not_independently_verified",
         "feature_id_source": feature_column or "reader_index", "source": config["source"],
         "segmentation_provenance": "source_provided" if config["spatial_unit"] == "cell" else "not_cell_segmented",
-        "reader_version": READER_VERSION if config["platform"] in READER_OPTIONS and config["platform"] not in {"generic_h5ad", "spatialdata"} else "not_used",
+        "reader_version": ("spatialmapkit_cosmx_cell_csv_v1" if table_only else
+            READER_VERSION if config["platform"] in READER_OPTIONS and config["platform"] not in {"generic_h5ad", "spatialdata"} else "not_used"),
     }
     return result
 
@@ -164,7 +182,11 @@ def execute_import(config):
     try:
         sdata = None
         annotation_adapter = None
-        if config["platform"] == "generic_h5ad":
+        source_adapter = None
+        if config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False):
+            from .cosmx_csv import read_cosmx_cell_table
+            table, source_adapter = read_cosmx_cell_table(config)
+        elif config["platform"] == "generic_h5ad":
             table = ad.read_h5ad(config["source"])
         else:
             if config["platform"] == "spatialdata":
@@ -197,7 +219,7 @@ def execute_import(config):
             "export_version": config["export_version"], "spatial_unit": config["spatial_unit"],
             "observations": canonical.n_obs, "features": canonical.n_vars, "spatialdata_elements": elements,
             "spatialdata_saved": sdata is not None and config.get("save_spatialdata", True),
-            "annotation_adapter": annotation_adapter,
+            "annotation_adapter": annotation_adapter, "source_adapter": source_adapter,
             "elapsed_seconds": time.monotonic() - started, "coordinate_calibration_verified": False,
             "claim": "validated matrix/ID/coordinate structure; platform/export metadata remains declared provenance"}
         write_json(output / "result.json", report)

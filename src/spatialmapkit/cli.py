@@ -103,6 +103,11 @@ def main(argv=None):
     h5ad_audit.add_argument("--output", type=Path, required=True)
     h5ad_audit.add_argument("--memory-mib", type=int, default=512)
     h5ad_audit.add_argument("--block-rows", type=int, default=256)
+    cosmx_audit = commands.add_parser("audit-cosmx-csv", help="compare cell-table-only CosMx import to raw expression and metadata CSVs")
+    cosmx_audit.add_argument("config", type=Path)
+    cosmx_audit.add_argument("--imported", type=Path, required=True)
+    cosmx_audit.add_argument("--output", type=Path, required=True)
+    cosmx_audit.add_argument("--memory-mib", type=int, default=8192)
     merfish_stage = commands.add_parser("stage-merfish-csv", help="stage a full MERFISH cell-by-gene CSV without label columns")
     merfish_stage.add_argument("--counts", type=Path, required=True)
     merfish_stage.add_argument("--genes", type=Path, required=True)
@@ -189,6 +194,15 @@ def main(argv=None):
             from .workflow import write_json
             result = audit_h5ad_import(args.source, args.imported,
                 memory_mib=args.memory_mib, block_rows=args.block_rows)
+            write_json(args.output, result)
+        elif args.command == "audit-cosmx-csv":
+            from .cosmx_csv import audit_cosmx_csv
+            from .platforms import load_import_config
+            from .workflow import write_json
+            config = load_import_config(args.config)
+            if config["platform"] != "cosmx" or not config.get("reader_options", {}).get("cell_table_only", False):
+                raise ContractError("audit-cosmx-csv requires a CosMx cell_table_only import configuration")
+            result = audit_cosmx_csv(config, args.imported, memory_mib=args.memory_mib)
             write_json(args.output, result)
         elif args.command == "stage-merfish-csv":
             from .merfish_csv import stage_merfish_csv
