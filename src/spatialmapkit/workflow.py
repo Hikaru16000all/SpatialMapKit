@@ -31,7 +31,7 @@ def load_config(path):
         raise ContractError("configuration must be an object")
     allowed = {"schema_version", "task", "method", "spatial", "reference", "output",
                "budget", "capacities", "capacity_source", "capacity_file", "capacity_dataset_id",
-               "capacity_slice_id", "capacity_split_id",
+               "capacity_slice_id", "capacity_split_id", "capacity_provenance",
                "paired_modalities", "method_parameters", "score_graph"}
     if set(config) - allowed:
         raise ContractError(f"unknown/method-forbidden configuration fields: {sorted(set(config) - allowed)}")
@@ -73,12 +73,14 @@ def load_config(path):
         raise ContractError("benchmark truth capacities are forbidden in production run inputs")
     capacity_file_keys = {"capacity_file", "capacity_dataset_id", "capacity_slice_id", "capacity_split_id"}
     if config["task"] == "cell_unique" and ("capacities" in config or "capacity_source" in config or
-                                                capacity_file_keys.intersection(config)):
+                                                capacity_file_keys.intersection(config) or
+                                                "capacity_provenance" in config):
         raise ContractError("capacity inputs only apply to the spot task")
     if config["task"] == "spot_capacity":
         has_inline = "capacities" in config or "capacity_source" in config
         has_file = capacity_file_keys.intersection(config)
-        if has_inline and has_file:
+        resolved_capacity_file = "capacity_provenance" in config
+        if has_inline and has_file and not resolved_capacity_file:
             raise ContractError("provide inline capacities or capacity_file selectors, not both")
         if has_file:
             if has_file != capacity_file_keys or config["capacity_file"] is None:
@@ -88,6 +90,8 @@ def load_config(path):
                 config["capacity_file"], config["spatial"], dataset_id=config["capacity_dataset_id"],
                 slice_id=config["capacity_slice_id"], split_id=config["capacity_split_id"])
             config["capacity_source"] = config["capacity_provenance"]["capacity_source"]
+        elif resolved_capacity_file:
+            raise ContractError("capacity_provenance is derived from capacity_file and cannot be supplied for inline capacities")
         elif not {"capacities", "capacity_source"}.issubset(config):
             raise ContractError("spot task requires inline capacities or a capacity_file with selectors")
     if not isinstance(config.get("budget", {}), dict):

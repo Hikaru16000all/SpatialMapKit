@@ -94,6 +94,10 @@ def test_spot_capacity_csv_aligns_by_id_and_preserves_source_provenance(tmp_path
     loaded = load_config(path)
     assert loaded["capacities"] == [1, 2]
     assert loaded["capacity_source"] == "cytospace_rna_training_panel_mcn5"
+    worker_config_path = tmp_path / "worker_config.json"
+    worker_config_path.write_text(json.dumps(loaded))
+    worker_config = load_config(worker_config_path)
+    assert worker_config["capacity_provenance"] == loaded["capacity_provenance"]
     result = execute(loaded)
     assert result["status"] == "completed" and result["assignments"] == 3
     mapping = json.loads((tmp_path / "run/mapping.json").read_text())
