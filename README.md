@@ -156,6 +156,10 @@ spatialmapkit evaluate-visium-labels --labels LABELS.npz --positions tissue_posi
 spatialmapkit submit CONFIG --operation platform_import --job-directory NEW_JOB_DIRECTORY
 ```
 
+The existing DAPI Visium example uses an explicit OME channel name/index and
+full-resolution pixel coordinates: `examples/segmentation/visium_dapi_mouse_brain_section_1.json`.
+Review its 32 GiB RAM and 4 GiB disk reserve before submitting on another host.
+
 Operation kinds are `mapping`, `platform_import`, `reconstruction` and `segmentation`. MCP adds `inspect_operation` and `submit_operation` with the same fixed registry and declared-path confinement. Choose the appropriate pinned runtime before serving MCP or submitting a task. Use `scripts/run_runtime.sh RUNTIME_NAME ...` on gs150 so cache/model/config writes remain under the authorized project root.
 
 CosMx directories that contain only `exprMat_file.csv[.gz]` and `metadata_file.csv[.gz]` can use the explicit `platform: "cosmx"` / `reader_options.cell_table_only: true` route. It preserves the complete matched cell-by-gene table and the configured global centroid columns; set `save_spatialdata: false`. Non-feature identifier columns can be listed in `exclude_feature_columns`. Unmatched expression/metadata IDs and duplicate cell IDs fail by default. `unmatched_policy: "exclude"` and `duplicate_policy: "exclude"` must each be explicit; the importer records all excluded IDs and row counts. Duplicate IDs cause all rows for those cells to be excluded, avoiding arbitrary selection or aggregation. Run `spatialmapkit audit-cosmx-csv CONFIG --imported OUTPUT/spatial.h5ad --output NEW_AUDIT.json` to compare counts, ordered IDs, metadata and coordinates back to the raw CSVs. This route does not load transcript points, images, masks or polygon boundaries and must not be described as a complete SpatialData/native geometry import.
