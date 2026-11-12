@@ -6,7 +6,7 @@
     "memory_gib": 24.5,
     "disk_gib": 3,
     "threads": 1,
-    "timeout_seconds": 3600,
-    "max_output_gib": 2
+    "timeout_seconds": 3660,
+    "max_output_gib": 2.1
   }
 }
