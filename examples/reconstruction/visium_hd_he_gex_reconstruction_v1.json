@@ -12,7 +12,7 @@
   "labels_spatial_key": "spatial_cropped_150_buffer",
   "expand_distance_bins": 2,
   "expansion_k": 4,
-  "secondary_labels_npz": "../../../outputs/visium_hd_gex_labels_v1/labels.npz",
+  "secondary_labels_npz": "../../../data/visium_hd_tiny_mouse_brain_sr401_v1/stardist_gex_labels_v2/labels.npz",
   "secondary_labels_mpp": 0.5,
   "budget": {
     "memory_gib": 12,
