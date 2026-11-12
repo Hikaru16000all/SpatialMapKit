@@ -9,6 +9,7 @@ from scipy import sparse
 
 from .errors import ContractError, ResourceLimit
 from .matching import checked_ids
+from .workflow import code_identity
 
 _METADATA_COLUMNS = ("area", "position", "total_reads", "simpleClass", "x_um", "y_um")
 
@@ -83,6 +84,7 @@ def stage_merfish_csv(counts_path, genes_path, output_path, *, dataset_id, expor
     cell_ids, features, counts, coordinates, gene_names = _read_sources(counts_path, genes_path)
     gene_name_set = set(gene_names)
     missing_from_gene_list = [name for name in features if name not in gene_name_set]
+    identity = code_identity()
     data = ad.AnnData(X=sparse.csr_matrix(counts),
         obs=pd.DataFrame(index=pd.Index(cell_ids, name="cell_id")),
         var=pd.DataFrame(index=pd.Index(features, name="gene_symbol")))
@@ -96,14 +98,15 @@ def stage_merfish_csv(counts_path, genes_path, output_path, *, dataset_id, expor
         "feature_id_source": "original count CSV gene-symbol columns",
         "gene_list_name_count": len(gene_names), "count_matrix_feature_count": len(features),
         "features_not_in_gene_list": missing_from_gene_list,
-        "label_columns_excluded": ["simpleClass"], "source_software_version": "not_reported"}
+        "label_columns_excluded": ["simpleClass"], "source_software_version": "not_reported",
+        "code_version": identity}
     data.write_h5ad(output_path)
     return {"status": "staged", "dataset_id": dataset_id, "spatial_unit": "cell",
         "cells": len(cell_ids), "features": len(features), "gene_list_features": len(gene_names),
         "features_not_in_gene_list": missing_from_gene_list,
         "coordinates": "source_x_um_y_um", "label_columns_excluded": ["simpleClass"],
         "source_counts_filename": Path(counts_path).name, "source_gene_list_filename": Path(genes_path).name,
-        "estimated_working_bytes": estimated, "output": str(output_path)}
+        "code_version": identity, "estimated_working_bytes": estimated, "output": str(output_path)}
 
 
 def audit_merfish_csv(counts_path, genes_path, imported_path, *, memory_mib=512, block_rows=256):
@@ -136,10 +139,12 @@ def audit_merfish_csv(counts_path, genes_path, imported_path, *, memory_mib=512,
             if not np.array_equal(np.asarray(observed), counts[start:stop]):
                 raise ContractError(f"MERFISH imported measurements differ from source CSV at rows {start}:{stop}")
         metadata = imported.uns.get("spatialmapkit_input", {})
+        identity = metadata.get("code_version", {})
         if (metadata.get("platform") != "merfish" or metadata.get("source_software_version") != "not_reported"
                 or metadata.get("coordinate_calibration_status") != "source_declared_not_independently_calibrated"
                 or metadata.get("source_counts_filename") != Path(counts_path).name
-                or metadata.get("source_gene_list_filename") != Path(genes_path).name):
+                or metadata.get("source_gene_list_filename") != Path(genes_path).name
+                or not isinstance(identity, dict) or not identity.get("git_commit")):
             raise ContractError("MERFISH provenance disclosure is missing or inconsistent")
     finally:
         imported.file.close()
@@ -148,6 +153,7 @@ def audit_merfish_csv(counts_path, genes_path, imported_path, *, memory_mib=512,
         "exact_original_counts_and_axes": True, "coordinates_equal_source_x_um_y_um": True,
         "label_column_excluded": True, "software_version_reported_by_source": False,
         "source_counts_filename": Path(counts_path).name, "source_gene_list_filename": Path(genes_path).name,
+        "code_version": identity,
         "coordinate_calibration_independently_verified": False,
         "estimated_working_bytes": estimated,
         "claim": "source CSV values and cell centroids preserved; not vendor export-version, segmentation-accuracy, or mapping-accuracy qualification"}
