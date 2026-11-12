@@ -36,7 +36,7 @@ DATASETS = [
      "availability": "existing_gs150", "use": ["platform_import", "resource_acceptance"],
      "evidence": "source_table_audit", "identity_truth": False,
      "limitations": "775,829 cells vs 107,677 reference; current one-to-one mapping infeasible and no verified identity pairing"},
-    {"id": "xenium_breast_region_vs_flex", "path": "data/xenium_breast_sample2_v1", "platform": "Xenium",
+    {"id": "xenium_breast_region_vs_flex", "path": "data/xenium_center_1mm_v1", "platform": "Xenium",
      "inputs": {"spatial": "data/xenium_center_1mm_v1/spatial.h5ad",
                 "reference": "data/xenium_flex_reference_v1/reference_rna.h5ad"},
      "availability": "existing_gs150", "use": ["resource_comparison", "adapter_engineering"],
