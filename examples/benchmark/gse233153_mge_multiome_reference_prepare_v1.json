@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "source": "/data/linzishu/spatialmapkit/data/gse233153_mge_multiome_reference_v1/source/GSM7404731_e15_WT.h5",
+  "output": "/data/linzishu/spatialmapkit/data/gse233153_mge_multiome_reference_v1/reference_import_v1",
+  "budget": {
+    "memory_gib": 16,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 8
+  }
+}
