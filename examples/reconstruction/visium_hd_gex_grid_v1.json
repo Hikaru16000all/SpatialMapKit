@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "source": "../../data/visium_hd_tiny_mouse_brain_sr401_v1/imported_bins_v2/spatial.h5ad",
-  "output": "../../outputs/visium_hd_gex_grid_v1",
+  "source": "../../../data/visium_hd_tiny_mouse_brain_sr401_v1/imported_bins_v2/spatial.h5ad",
+  "output": "../../../outputs/visium_hd_gex_grid_v1",
   "dataset_id": "visium_hd_tiny_mouse_brain_sr401_v1",
   "counts_key": "n_counts",
   "value_key": "n_counts_adjusted",
