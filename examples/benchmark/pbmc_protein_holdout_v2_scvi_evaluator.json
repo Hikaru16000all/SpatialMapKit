@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "cosine",
+      "dataset_id": "pbmc_10k_protein_random_cell_holdout_v2",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_campaign_v2/cosine",
+      "modality_truth": {
+        "protein": {
+          "observed": "/data/linzishu/spatialmapkit/data/pbmc_protein_holdout_v2/evaluator/observed_test_protein.h5ad",
+          "evidence": "paired_measured_modality",
+          "memory_mib": 1024,
+          "block_features": 17
+        }
+      }
+    },
+    {
+      "case_id": "pearson",
+      "dataset_id": "pbmc_10k_protein_random_cell_holdout_v2",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_campaign_v2/pearson",
+      "modality_truth": {
+        "protein": {
+          "observed": "/data/linzishu/spatialmapkit/data/pbmc_protein_holdout_v2/evaluator/observed_test_protein.h5ad",
+          "evidence": "paired_measured_modality",
+          "memory_mib": 1024,
+          "block_features": 17
+        }
+      }
+    },
+    {
+      "case_id": "scvi_latent",
+      "dataset_id": "pbmc_10k_protein_random_cell_holdout_v2",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_scvi_campaign_v1/scvi",
+      "modality_truth": {
+        "protein": {
+          "observed": "/data/linzishu/spatialmapkit/data/pbmc_protein_holdout_v2/evaluator/observed_test_protein.h5ad",
+          "evidence": "paired_measured_modality",
+          "memory_mib": 1024,
+          "block_features": 17
+        }
+      }
+    }
+  ]
+}

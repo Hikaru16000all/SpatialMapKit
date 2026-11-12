@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "total_timeout_seconds": 3600,
+  "cases": [
+    {
+      "case_id": "scvi_latent",
+      "dataset_id": "pbmc_10k_protein_random_cell_holdout_v2",
+      "config": "pbmc_protein_holdout_v2_scvi.json"
+    }
+  ]
+}
