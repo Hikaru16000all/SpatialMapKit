@@ -7,6 +7,8 @@ from scipy import sparse
 
 from .errors import ContractError
 
+MAX_COMPRESSED_PREVIEW_DECODE_BYTES = 512 * 1024**2
+
 
 def segmentation_preview(image_path, labels_path, output_path, *, roi=None, display_max_side=1600):
     output = Path(output_path)
@@ -30,6 +32,11 @@ def segmentation_preview(image_path, labels_path, output_path, *, roi=None, disp
                 width, height = image.size
                 if labels.shape != (height, width):
                     raise ContractError("preview image and labels have different pixel geometry")
+                bytes_per_pixel = {"1": 0.125, "L": 1, "P": 1, "I;16": 2,
+                    "I": 4, "F": 4, "LA": 2, "RGB": 3, "RGBA": 4,
+                    "RGBa": 4, "CMYK": 4}.get(image.mode, max(1, len(image.getbands())) * 4)
+                if width * height * bytes_per_pixel > MAX_COMPRESSED_PREVIEW_DECODE_BYTES:
+                    raise ContractError("compressed preview image exceeds the 512 MiB decode budget")
                 bounds = (0, 0, width, height) if roi is None else tuple(roi)
                 if (len(bounds) != 4 or not all(isinstance(v, int) for v in bounds)
                         or not (0 <= bounds[0] < bounds[2] <= width and 0 <= bounds[1] < bounds[3] <= height)):
