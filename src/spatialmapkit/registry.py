@@ -14,6 +14,14 @@ METHODS = {
 }
 
 DATASETS = [
+    {"id": "her2st_A1_spot_capacity", "path": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized",
+     "platform": "Visium", "availability": "existing_gs150_external_read_only",
+     "inputs": {"spatial": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/st.sanitized.h5ad",
+                "reference": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/sc.sanitized.h5ad",
+                "capacity_estimate": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/full_method_frozen_capacity.csv"},
+     "use": ["spot_capacity", "resource_comparison"], "evidence": "Pearson_and_cosine_technical_runs_transfer_audited",
+     "identity_truth": False, "capacity_truth": False,
+     "limitations": "capacity is CytoSPACE v1.1.0 training-panel mean_cell_numbers=5 estimate; no independent cell-spot identity or measured capacity truth"},
     {"id": "m068_animal13_merfish", "path": "data/m068_merfish_v1", "platform": "MERFISH",
      "availability": "existing_gs150", "use": ["cell_unique", "paired_RNA_transfer", "resource_comparison"],
      "evidence": "technical_mapping_and_transfer_audit", "identity_truth": False,
@@ -106,4 +114,5 @@ def method_catalog():
 def dataset_catalog():
     return {"datasets": [dict(item) for item in DATASETS],
             "data_root": "/data/linzishu/spatialmapkit",
-            "policy": "existing data only; paths are relative to data_root; truth claims require independent evidence"}
+            "external_read_only_roots": ["/data/linzishu/explore"],
+            "policy": "existing data only; paths under data_root are relative and explicitly declared external assets use absolute paths; truth claims require independent evidence"}

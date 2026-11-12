@@ -36,7 +36,7 @@ Prefer data already present under `/data/linzishu/spatialmapkit/data` or explici
 
 | Requirement | Evidence needed | State |
 |---|---|---|
-| Unique cell and capacity spot mapping | Exhaustive small-graph correctness; forbidden-edge/infeasibility tests; actual workflow outputs | core verified; one real HER2ST A1 spot-capacity run and exact transfer audit passed; independent accuracy acceptance pending |
+| Unique cell and capacity spot mapping | Exhaustive small-graph correctness; forbidden-edge/infeasibility tests; actual workflow outputs | core verified; real HER2ST A1 Pearson and cosine spot-capacity runs plus exact transfer audits passed using the same estimated capacity source; no independent accuracy evidence, so neither establishes a winner |
 | Paired RNA/ATAC/protein transfer | Reordered ID tests and original-value equality; real paired examples | synthetic and real RNA/ATAC and RNA/protein assay self-controls passed; independent spatial/biological qualification pending |
 | Independent package, CLI/Python | Installation and invocation on Linux/WSL2 | local Windows, gs150 Linux, and WSL2 CPython 3.12.14 core lock verified; optional WSL2 method/platform stacks remain separate |
 | Scientific method routes/version isolation | Actual native runs, recorded versions, adaptations and licenses | Pearson/cosine comparators and pinned Tangram/scVI exploratory routes are implemented; exact cosine completed on the frozen M068 animal-13 query with full 16,288-cell male reference and exact transfer audit, but there is no independent identity truth or method recommendation; complementary biologically qualified routes and remaining license/version acceptance are pending |
