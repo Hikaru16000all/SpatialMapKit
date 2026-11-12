@@ -2,12 +2,31 @@
 from pathlib import Path
 
 import anndata as ad
+import h5py
 import numpy as np
 from scipy import sparse
 
 from .errors import ContractError, ResourceLimit
 from .evaluation import feature_metrics
 from .matching import checked_ids
+
+
+def _selected_row_storage_bytes(path, rows, n_features):
+    """Estimate materialized selected rows from H5AD storage metadata only."""
+    rows = np.asarray(rows, dtype=np.int64)
+    with h5py.File(path, "r") as handle:
+        matrix = handle["X"]
+        encoding = matrix.attrs.get("encoding-type", "array")
+        if isinstance(encoding, bytes):
+            encoding = encoding.decode("utf-8")
+        if encoding == "csr_matrix":
+            indptr = matrix["indptr"]
+            entries = int(np.sum(indptr[rows + 1] - indptr[rows], dtype=np.int64))
+            return entries * (matrix["data"].dtype.itemsize + matrix["indices"].dtype.itemsize) + (len(rows) + 1) * indptr.dtype.itemsize
+        if encoding == "csc_matrix":
+            # Row selection from backed CSC may materialize the full sparse payload.
+            return matrix["data"].size * (matrix["data"].dtype.itemsize + matrix["indices"].dtype.itemsize) + matrix["indptr"].size * matrix["indptr"].dtype.itemsize
+        return len(rows) * n_features * matrix.dtype.itemsize
 
 
 def _detection_metrics(observed, predicted):
@@ -39,9 +58,12 @@ def _detection_metrics(observed, predicted):
     return average_precision, auroc
 
 
-def evaluate_modality(predicted_path, observed_path, *, evidence, block_features=64, memory_mib=512):
+def evaluate_modality(predicted_path, observed_path, *, evidence, block_features=64, memory_mib=512,
+                      coverage_policy="exact"):
     if evidence not in {"paired_measured_modality", "heldout_features", "generated_auxiliary"}:
         raise ContractError("declare paired_measured_modality, heldout_features or generated_auxiliary evidence")
+    if not isinstance(coverage_policy, str) or coverage_policy not in {"exact", "observed_subset"}:
+        raise ContractError("coverage_policy must be exact or observed_subset")
     for name, value in (("block_features", block_features), ("memory_mib", memory_mib)):
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             raise ContractError(f"{name} must be a positive integer")
@@ -77,37 +99,54 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                     raise ContractError("spot aggregation requires disclosed original measured reference rows")
             else:
                 pred_ids = checked_ids(raw_pred_ids, "predicted spatial IDs")
+            if coverage_policy == "observed_subset" and spot_task:
+                raise ContractError("observed_subset coverage applies only to cell mappings")
             truth_ids = checked_ids(observed.obs_names.tolist(), "observed spatial IDs")
             features = checked_ids(predicted.var_names.tolist(), "predicted features")
             truth_features = checked_ids(observed.var_names.tolist(), "observed features")
-            if not pred_ids or not features or set(pred_ids) != set(truth_ids) or set(features) != set(truth_features):
-                raise ContractError("modality evaluation requires complete identical cell/feature ID sets; no silent intersection")
+            if (not pred_ids or not truth_ids or not features or set(features) != set(truth_features)
+                    or (coverage_policy == "exact" and set(pred_ids) != set(truth_ids))
+                    or (coverage_policy == "observed_subset" and not set(truth_ids).issubset(pred_ids))):
+                raise ContractError("modality evaluation requires identical feature IDs and either exact cell IDs or an explicitly declared observed subset")
+            eval_ids = pred_ids if coverage_policy == "exact" else truth_ids
+            if spot_task:
+                sorted_prediction_rows = np.arange(predicted.n_obs, dtype=np.int64)
+                prediction_restore_order = sorted_prediction_rows
+            else:
+                prediction_rows_by_id = {value: i for i, value in enumerate(raw_pred_ids)}
+                selected_prediction_rows = np.asarray([prediction_rows_by_id[value] for value in eval_ids], dtype=np.int64)
+                prediction_order = np.argsort(selected_prediction_rows)
+                sorted_prediction_rows = selected_prediction_rows[prediction_order]
+                prediction_restore_order = np.argsort(prediction_order)
             rows = {value: i for i, value in enumerate(truth_ids)}
             columns = {value: i for i, value in enumerate(truth_features)}
-            row_order = [rows[value] for value in pred_ids]
+            row_order = [rows[value] for value in eval_ids]
             col_order = [columns[value] for value in features]
-            # Backed sparse selection can read full row spans before column selection.
-            # Include all assignment rows for spot aggregation plus the aggregated matrix.
-            prediction_rows = predicted.n_obs
-            row_span_bytes = prediction_rows * len(features) * 32
+            prediction_rows = predicted.n_obs if spot_task else len(eval_ids)
             block_rows = prediction_rows
             if spot_task:
-                row_span_bytes += len(pred_ids) * len(features) * 32
                 block_rows += len(pred_ids)
+            sorted_positions = np.argsort(row_order)
+            sorted_truth_rows = np.asarray(row_order, dtype=np.int64)[sorted_positions]
+            selected_prediction_bytes = _selected_row_storage_bytes(
+                predicted_path, sorted_prediction_rows, len(features))
+            selected_observation_bytes = _selected_row_storage_bytes(
+                observed_path, sorted_truth_rows, len(features))
             block_bytes = block_rows * min(block_features, len(features)) * 64
-            estimated = row_span_bytes + block_bytes + 64 * 1024**2
+            estimated = selected_prediction_bytes + selected_observation_bytes + block_bytes + 64 * 1024**2
             if estimated > memory_mib * 1024**2:
                 raise ResourceLimit("modality evaluator estimate exceeds declared memory_mib; explicitly revise budget")
-            sorted_positions = np.argsort(row_order)
-            sorted_rows = observed.X[np.asarray(row_order)[sorted_positions], :]
+            sorted_rows = observed.X[sorted_truth_rows, :]
             observed_rows = sorted_rows[np.argsort(sorted_positions), :]
+            selected_predictions = predicted[sorted_prediction_rows, :].X
+            selected_predictions = selected_predictions[prediction_restore_order]
             if evidence == "paired_measured_modality" and (not transfer or bool(transfer.get("generated_values", True))
                     or transfer.get("value_semantics") != "selected_original_measurements"):
                 raise ContractError("paired measured evaluation requires disclosed original-value transfer provenance")
             pearson, spearman, mse, average_precision, auroc = [], [], [], [], []
             for start in range(0, len(features), block_features):
                 stop = min(start + block_features, len(features))
-                x = predicted[:, start:stop].X
+                x = selected_predictions[:, start:stop]
                 y = observed_rows[:, col_order[start:stop]]
                 x = np.asarray(x.toarray() if sparse.issparse(x) else x, dtype=float)
                 y = np.asarray(y.toarray() if sparse.issparse(y) else y, dtype=float)
@@ -130,8 +169,14 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             valid_auroc = [value for value in auroc if value is not None]
             return {"metric": "modality_feature_recovery", "evidence": evidence,
                 "predicted": str(Path(predicted_path).resolve()), "observed": str(Path(observed_path).resolve()),
-                "spatial_ids": list(pred_ids), "feature_ids": list(features),
-                "spatial_units": len(pred_ids), "task": "spot_capacity" if spot_task else transfer.get("task", "cell_unique"),
+                "spatial_ids": list(pred_ids), "scored_spatial_ids": list(eval_ids),
+                "feature_ids": list(features),
+                "spatial_units": len(eval_ids), "prediction_spatial_units": len(pred_ids),
+                "observed_spatial_units": len(truth_ids), "scored_spatial_units": len(eval_ids),
+                "coverage_policy": coverage_policy,
+                "coverage_of_predicted_units": len(eval_ids) / len(pred_ids),
+                "unscored_prediction_units": len(pred_ids) - len(eval_ids),
+                "task": "spot_capacity" if spot_task else transfer.get("task", "cell_unique"),
                 "prediction_rows": int(prediction_rows),
                 "prediction_aggregation": "sum selected reference measurements by spatial_id" if spot_task else "none",
                 "pearson": pearson, "spearman": spearman, "feature_mse": mse,
@@ -144,7 +189,9 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 "mean_auroc": float(np.mean(valid_auroc)) if valid_auroc else None,
                 "valid": len(valid), "total": len(features), "undefined": len(features) - len(valid),
                 "mean_pearson": float(np.mean(valid)) if valid else None, "mse": float(np.mean(mse)),
-                "alignment": "complete stable cell and feature IDs; observed order explicitly aligned",
+                "alignment": ("complete stable cell and feature IDs; observed order explicitly aligned"
+                    if coverage_policy == "exact" else
+                    "all observed stable cell IDs explicitly aligned as a subset of predictions; no implicit intersection"),
                 "prediction_value_semantics": ("sum_selected_original_measurements_by_spatial_id" if spot_task
                     else transfer.get("value_semantics", "external_prediction")),
                 "prediction_generated_values_declared": True if spot_task else
