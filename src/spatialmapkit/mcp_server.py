@@ -5,7 +5,7 @@ import sys
 
 from . import __version__
 from .errors import ContractError
-from .registry import method_catalog, task_catalog
+from .registry import dataset_catalog, method_catalog, task_catalog
 from .workflow import inspect_run, load_config
 from .operations import OPERATIONS, operation_api, declared_paths
 
@@ -17,6 +17,8 @@ def tools():
     path_schema = {"type": "object", "properties": {"config_path": {"type": "string"}},
                    "required": ["config_path"], "additionalProperties": False}
     tools_list = [
+        {"name": "list_datasets", "description": "List existing data assets, known uses and evidence limitations; performs no download or file scan.",
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "list_tasks", "description": "List supported mapping task contracts, prediction truth boundaries and evaluation evidence requirements.",
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "list_methods", "description": "List implementation, dependency and validation status; no universal best method.",
@@ -77,6 +79,8 @@ class MappingTools:
             return method_catalog()
         if name == "list_tasks":
             return task_catalog()
+        if name == "list_datasets":
+            return dataset_catalog()
         if name == "get_job_status":
             from .jobs import job_status
             directory = self.confined(arguments["job_directory"])

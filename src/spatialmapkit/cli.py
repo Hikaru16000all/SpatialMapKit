@@ -13,6 +13,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("methods", help="list actual implementation status")
     commands.add_parser("tasks", help="list supported mapping task contracts and evaluation evidence")
+    commands.add_parser("datasets", help="list existing qualified and limited data assets")
     reference = commands.add_parser("import-10x-reference", help="import complete source Gene Expression axis from 10x HDF5")
     reference.add_argument("source", type=Path)
     reference.add_argument("--output", type=Path, required=True)
@@ -294,6 +295,9 @@ def main(argv=None):
         elif args.command == "tasks":
             from .registry import task_catalog
             result = task_catalog()
+        elif args.command == "datasets":
+            from .registry import dataset_catalog
+            result = dataset_catalog()
         elif args.command == "evaluate-modality":
             from .modality_evaluation import evaluate_modality
             from .workflow import write_json

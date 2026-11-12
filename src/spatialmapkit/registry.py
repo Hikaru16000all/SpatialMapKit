@@ -13,6 +13,32 @@ METHODS = {
                 "adaptation": "native cells-mode scores followed by independent exact unique decoding"},
 }
 
+DATASETS = [
+    {"id": "m068_animal13_merfish", "path": "data/m068_merfish_v1", "platform": "MERFISH",
+     "availability": "existing_gs150", "use": ["cell_unique", "paired_RNA_transfer", "resource_comparison"],
+     "evidence": "technical_mapping_and_transfer_audit", "identity_truth": False,
+     "limitations": "5,726 query vs 16,288 reference; exact cosine run exists; no independent identity truth"},
+    {"id": "cosmx_kizhakeyil_F2_1", "path": "data/cosmx_kizhakeyil_F2_1", "platform": "CosMx",
+     "availability": "existing_gs150", "use": ["platform_import", "resource_acceptance"],
+     "evidence": "source_table_audit", "identity_truth": False,
+     "limitations": "775,829 cells vs 107,677 reference; current one-to-one mapping infeasible and no verified identity pairing"},
+    {"id": "xenium_breast_region_vs_flex", "path": "data/xenium_breast_sample2_v1", "platform": "Xenium",
+     "availability": "existing_gs150", "use": ["resource_comparison", "adapter_engineering"],
+     "evidence": "technical_mapping_runs", "identity_truth": False,
+     "limitations": "cross-sample comparison; no independent identity truth"},
+    {"id": "visium_hd_tiny_mouse_brain", "path": "data/visium_hd_tiny_mouse_brain_sr401_v1", "platform": "Visium HD",
+     "availability": "existing_gs150", "use": ["reconstruction_development", "segmentation_diagnostics"],
+     "evidence": "partial_reconstruction_chain", "identity_truth": False,
+     "limitations": "current reconstruction labels leave substantial bins unassigned; not qualified for biological mapping benchmark"},
+    {"id": "snareseq_mouse_cortex_assay_control", "path": "data/GSE126074_mouse_adult_brain_cortex_SNAREseq", "platform": "SNARE-seq",
+     "availability": "existing_gs150", "use": ["paired_RNA_ATAC_transfer_control"],
+     "evidence": "assay_control_only", "identity_truth": False,
+     "limitations": "single-cell paired assay control; not a spatial benchmark"},
+    {"id": "mosta_processed_h5ad", "path": "data/mosta_processed_h5ad_v1", "platform": "Stereo-seq-derived H5AD",
+     "availability": "existing_gs150", "use": ["generic_h5ad_import"], "evidence": "source_axis_audit",
+     "identity_truth": False, "limitations": "processed H5AD does not qualify native Stereo-seq GEF or cell-bin reader"},
+]
+
 TASKS = {
     "cell_unique": {"status": "implemented_core", "unit": "one spatial cell to one observed reference cell",
         "capacity": "one distinct reference per spatial cell; unused references allowed",
@@ -44,3 +70,9 @@ def method_catalog():
             item.update(installed_version=installed, dependency_ready=installed == record["version"])
         items.append(item)
     return {"methods": items, "formal_recommendation_evidence": "pending cross-dataset validation"}
+
+
+def dataset_catalog():
+    return {"datasets": [dict(item) for item in DATASETS],
+            "data_root": "/data/linzishu/spatialmapkit",
+            "policy": "existing data only; paths are relative to data_root; truth claims require independent evidence"}
