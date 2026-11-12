@@ -80,6 +80,13 @@ def main(argv=None):
     preview.add_argument("--labels", type=Path, required=True)
     preview.add_argument("--output", type=Path, required=True)
     preview.add_argument("--roi", nargs=4, type=int, metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"))
+    spot_labels = commands.add_parser("evaluate-visium-labels", help="summarize segmentation overlap per Space Ranger spot; not accuracy")
+    spot_labels.add_argument("--labels", type=Path, required=True)
+    spot_labels.add_argument("--positions", type=Path, required=True)
+    spot_labels.add_argument("--scalefactors", type=Path, required=True)
+    spot_labels.add_argument("--block-spots", type=int, default=128)
+    spot_labels.add_argument("--memory-mib", type=int, default=512)
+    spot_labels.add_argument("--output", type=Path, required=True)
     stage = commands.add_parser("stage-visium", help="safely stage spatial archive without copying original counts")
     stage.add_argument("--counts", type=Path, required=True)
     stage.add_argument("--spatial-archive", type=Path, required=True)
@@ -175,6 +182,10 @@ def main(argv=None):
         elif args.command == "preview-segmentation":
             from .previews import segmentation_preview
             result = segmentation_preview(args.image, args.labels, args.output, roi=args.roi)
+        elif args.command == "evaluate-visium-labels":
+            from .segmentation_spots import evaluate_visium_spot_labels
+            result = evaluate_visium_spot_labels(args.labels, args.positions, args.scalefactors, args.output,
+                block_spots=args.block_spots, memory_mib=args.memory_mib)
         elif args.command == "fetch-model":
             from .segmentation import fetch_model_bundle
             result = fetch_model_bundle(args.model, args.output)

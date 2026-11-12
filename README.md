@@ -152,6 +152,7 @@ spatialmapkit inspect-reconstruction RECONSTRUCTION_CONFIG
 spatialmapkit reconstruct RECONSTRUCTION_CONFIG
 spatialmapkit inspect-segmentation SEGMENTATION_CONFIG
 spatialmapkit segment-image SEGMENTATION_CONFIG
+spatialmapkit evaluate-visium-labels --labels LABELS.npz --positions tissue_positions.csv --scalefactors scalefactors_json.json --memory-mib 512 --output spot-label-overlap.json
 spatialmapkit submit CONFIG --operation platform_import --job-directory NEW_JOB_DIRECTORY
 ```
 
