@@ -123,10 +123,11 @@ def inspect_run(config):
         with zipfile.ZipFile(graph / "edges.npz") as archive:
             edge_bytes = sum(item.file_size for item in archive.infolist())
         estimated = edge_bytes * 24 + (ns + nr) * max(gs, gr) * 32 + 256 * 1024**2
-    elif config["method"] == "cosine":
+    elif config["method"] == "cosine" or (config["method"] == "pearson"
+            and all(matrix_storage(config[key])["sparse"] for key in ("spatial", "reference"))):
         storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
         estimated = sum(item["working_bytes"] for item in storage) + (slots if slots is not None else ns) * nr * 48 + 256 * 1024**2
-        if any(item["sparse"] for item in storage):
+        if config["method"] == "cosine" and any(item["sparse"] for item in storage):
             # Dense inputs converted to sparse can require extra index storage.
             estimated += sum(item["stored_entries"] * 32 for item in storage if not item["sparse"])
     else:

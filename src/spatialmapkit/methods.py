@@ -22,6 +22,45 @@ def correlation_scores(spatial, reference, *, metric="pearson"):
         right = sparse.diags(np.divide(1., norms[1], out=np.zeros_like(norms[1]), where=valid_right)) @ right
         scores = (left @ right.T).toarray()
         return scores, valid_left[:, None] & valid_right[None, :]
+    if metric == "pearson" and sparse.issparse(spatial) and sparse.issparse(reference):
+        left = sparse.csr_matrix(spatial, dtype=np.float64, copy=True)
+        right = sparse.csr_matrix(reference, dtype=np.float64, copy=True)
+        left.sum_duplicates()
+        right.sum_duplicates()
+        left.eliminate_zeros()
+        right.eliminate_zeros()
+        if (left.shape[1] != right.shape[1] or left.shape[1] < 2
+                or not np.isfinite(left.data).all() or not np.isfinite(right.data).all()):
+            raise ContractError("feature axes must match and method inputs must be finite")
+        n_features = left.shape[1]
+        sum_left = np.asarray(left.sum(axis=1)).ravel()
+        sum_right = np.asarray(right.sum(axis=1)).ravel()
+        mean_left = sum_left / n_features
+        mean_right = sum_right / n_features
+
+        def centered_norms(matrix, means):
+            norms = np.empty(matrix.shape[0], dtype=np.float64)
+            for row in range(matrix.shape[0]):
+                values = matrix.data[matrix.indptr[row]:matrix.indptr[row + 1]]
+                deviations = values - means[row]
+                norm_squared = np.dot(deviations, deviations)
+                norm_squared += (n_features - values.size) * means[row] ** 2
+                norms[row] = np.sqrt(norm_squared)
+            return norms
+
+        norm_left = centered_norms(left, mean_left)
+        norm_right = centered_norms(right, mean_right)
+        valid_left, valid_right = norm_left > 0, norm_right > 0
+        scores = (left @ right.T).toarray()
+        for row in range(left.shape[0]):
+            if not valid_left[row]:
+                scores[row].fill(0.)
+                continue
+            scores[row] -= sum_left[row] * mean_right
+            scores[row] /= norm_left[row]
+            np.divide(scores[row], norm_right, out=scores[row], where=valid_right)
+            scores[row, ~valid_right] = 0.
+        return scores, valid_left[:, None] & valid_right[None, :]
     left = spatial.toarray() if sparse.issparse(spatial) else np.asarray(spatial)
     right = reference.toarray() if sparse.issparse(reference) else np.asarray(reference)
     left, right = left.astype(np.float64), right.astype(np.float64)
