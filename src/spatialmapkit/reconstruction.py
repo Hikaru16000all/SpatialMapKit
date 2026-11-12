@@ -19,7 +19,7 @@ def load_reconstruction_config(path):
     path = Path(path).resolve()
     config = json.loads(path.read_text(encoding="utf-8"))
     required = {"schema_version", "source", "output", "dataset_id", "source_platform", "bin_size_um", "pixel_size_um", "labels_source"}
-    allowed = required | {"labels_column", "labels_npz", "labels_image_mpp", "labels_spatial_key", "destripe", "expand_distance_bins", "expansion_k", "budget"}
+    allowed = required | {"labels_column", "labels_npz", "labels_image_mpp", "labels_spatial_key", "secondary_labels_npz", "secondary_labels_mpp", "destripe", "expand_distance_bins", "expansion_k", "budget"}
     if not isinstance(config, dict) or not required <= set(config) or set(config) - allowed:
         raise ContractError("reconstruction config has missing or unknown fields")
     if config["schema_version"] != 1 or config["source_platform"] != "visium_hd" or config["bin_size_um"] != 2:
@@ -28,12 +28,12 @@ def load_reconstruction_config(path):
         raise ContractError("dataset identity and label provenance required")
     if ("labels_column" in config) == ("labels_npz" in config):
         raise ContractError("choose exactly one existing labels_column or sparse labels_npz")
-    for key in ("source", "output", "labels_npz"):
+    for key in ("source", "output", "labels_npz", "secondary_labels_npz"):
         if key in config:
             if not isinstance(config[key], str) or not config[key]:
                 raise ContractError(f"nonempty {key} path required")
             config[key] = str((path.parent / config[key]).resolve())
-    for key in ("pixel_size_um", "labels_image_mpp"):
+    for key in ("pixel_size_um", "labels_image_mpp", "secondary_labels_mpp"):
         if key in config and (not isinstance(config[key], (int, float)) or isinstance(config[key], bool)
                               or not np.isfinite(config[key]) or config[key] <= 0):
             raise ContractError(f"{key} must be finite and positive")
@@ -42,6 +42,8 @@ def load_reconstruction_config(path):
     if "labels_spatial_key" in config and ("labels_npz" not in config
             or not isinstance(config["labels_spatial_key"], str) or not config["labels_spatial_key"]):
         raise ContractError("labels_spatial_key requires a sparse mask and a nonempty obsm key")
+    if "secondary_labels_npz" in config and "secondary_labels_mpp" not in config:
+        raise ContractError("secondary GEX labels require an explicit array-grid mpp")
     if not isinstance(config.get("destripe", False), bool):
         raise ContractError("destripe must be explicitly boolean")
     distance = config.get("expand_distance_bins", 0)
@@ -64,7 +66,10 @@ def inspect_reconstruction(config):
         raise ContractError("reconstruction output must be new with an existing parent")
     if "labels_npz" in config and not Path(config["labels_npz"]).is_file():
         raise ContractError("sparse segmentation mask missing")
-    label_bytes = Path(config["labels_npz"]).stat().st_size * 4 if "labels_npz" in config else 0
+    if "secondary_labels_npz" in config and not Path(config["secondary_labels_npz"]).is_file():
+        raise ContractError("secondary GEX segmentation mask missing")
+    label_bytes = sum(Path(config[key]).stat().st_size * 4
+                      for key in ("labels_npz", "secondary_labels_npz") if key in config)
     # Bin2cell keeps counts and its cell-to-bin aggregation sparse. Bound that
     # work from the actual stored entries, while reserving 2 KiB per bin for
     # AnnData/pandas metadata copies and other row-wise intermediates.
@@ -113,6 +118,7 @@ def reconstruct_bins(bins, config):
             raise ContractError("native spatial scalefactors lack bin diameter")
         factors.setdefault("microns_per_pixel", config["pixel_size_um"])
     outside = 0
+    secondary_outside = 0
     if "labels_npz" in config:
         spatial_key = config.get("labels_spatial_key", "spatial")
         if spatial_key not in data.obsm:
@@ -150,7 +156,30 @@ def reconstruct_bins(bins, config):
         b2c.expand_labels(data, labels_key=labels_key, expanded_labels_key="smk_expanded",
             max_bin_distance=config["expand_distance_bins"], k=config.get("expansion_k", 4))
         labels_key = "smk_expanded"
-    cells = b2c.bin_to_cell(data, labels_key=labels_key)
+    if "secondary_labels_npz" in config:
+        secondary_path = Path(config["secondary_labels_npz"]).resolve()
+        secondary_mask = sparse.load_npz(secondary_path)
+        if (secondary_mask.ndim != 2 or not np.isfinite(secondary_mask.data).all()
+                or (secondary_mask.data < 0).any()
+                or not np.equal(secondary_mask.data, np.floor(secondary_mask.data)).all()):
+            raise ContractError("secondary GEX segmentation must be a nonnegative integer sparse label image")
+        secondary_pixels = b2c.get_mpp_coords(data, basis="array", mpp=config["secondary_labels_mpp"])
+        secondary_inside = ((secondary_pixels[:, 0] >= 0) & (secondary_pixels[:, 0] < secondary_mask.shape[0])
+                            & (secondary_pixels[:, 1] >= 0) & (secondary_pixels[:, 1] < secondary_mask.shape[1]))
+        secondary_outside = int((~secondary_inside).sum())
+        if not secondary_inside.any():
+            raise ContractError("all bins fall outside the GEX label image; verify array coordinates and mpp")
+        b2c.insert_labels(data, secondary_path.as_posix(), basis="array", mpp=config["secondary_labels_mpp"],
+                          labels_key="smk_secondary_labels")
+        data.uns.setdefault("bin2cell", {}).setdefault("labels_npz_paths", {})["smk_secondary_labels"] = str(secondary_path)
+        b2c.salvage_secondary_labels(data, primary_label=labels_key,
+            secondary_label="smk_secondary_labels", labels_key="smk_joint_labels")
+        labels_key = "smk_joint_labels"
+    spatial_keys = ["spatial"]
+    retained_spatial_key = config.get("labels_spatial_key", "spatial")
+    if retained_spatial_key != "spatial" and retained_spatial_key in data.obsm:
+        spatial_keys.append(retained_spatial_key)
+    cells = b2c.bin_to_cell(data, labels_key=labels_key, spatial_keys=spatial_keys)
     final_labels = data.obs[labels_key].to_numpy()
     cell_ids = cells.obs_names.tolist()
     lookup = {int(label): i for i, label in enumerate(cells.obs["object_id"])}
@@ -169,6 +198,9 @@ def reconstruct_bins(bins, config):
         "pixel_size_um_declared": config["pixel_size_um"], "labels_source": config["labels_source"],
         "labels_spatial_key": config.get("labels_spatial_key", "spatial"),
         "labels_image_mpp": config.get("labels_image_mpp"),
+        "secondary_labels_source": config.get("secondary_labels_npz"),
+        "secondary_labels_basis": "array" if "secondary_labels_npz" in config else None,
+        "secondary_labels_mpp": config.get("secondary_labels_mpp"),
         "counts_semantics": "native_destriped_bin_sum" if config.get("destripe", False) else "original_bin_count_sum",
         "ground_truth_cell_boundaries": False}
     membership = pd.DataFrame({"bin_id": data.obs_names.tolist(), "original_label": original_labels,
@@ -178,6 +210,9 @@ def reconstruct_bins(bins, config):
         "bins_outside_mask": outside, "reconstructed_cells": cells.n_obs,
         "bins_per_cell_min": int(count.min()), "bins_per_cell_median": float(np.median(count)),
         "bins_per_cell_max": int(count.max()), "native_membership_count_sum_verified": True,
+        "bins_outside_secondary_gex_mask": secondary_outside,
+        "primary_assigned_bins": int((data.obs["smk_joint_labels_source"] == "primary").sum()) if "secondary_labels_npz" in config else int((final_labels > 0).sum()),
+        "secondary_assigned_bins": int((data.obs["smk_joint_labels_source"] == "secondary").sum()) if "secondary_labels_npz" in config else 0,
         "ground_truth_boundary_accuracy": None}
     return cells, membership, qc
 

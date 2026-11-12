@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "image": "../../outputs/visium_hd_gex_grid_v1/gex_grid.tiff",
+  "output": "../../outputs/visium_hd_gex_labels_v1",
+  "dataset_id": "visium_hd_tiny_mouse_brain_sr401_v1",
+  "model": "2D_versatile_fluo",
+  "prepared_model_bundle": "../../outputs/stardist_fluo_v01_offline_bundle",
+  "coordinate_system": "visium_hd_array_grid_mpp_0.5",
+  "coordinate_unit": "pixel",
+  "block_size": 4096,
+  "min_overlap": 128,
+  "context": 128,
+  "prob_thresh": 0.05,
+  "nms_thresh": 0.5,
+  "pixel_size_um": 0.5,
+  "budget": {
+    "memory_gib": 12,
+    "disk_gib": 0.5,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 8
+  }
+}

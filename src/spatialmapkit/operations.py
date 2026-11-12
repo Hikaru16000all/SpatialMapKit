@@ -4,7 +4,8 @@ from pathlib import Path
 from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
-              "segmentation_spot_evaluation", "scaled_he_prepare", "benchmark_run", "benchmark_evaluation")
+              "segmentation_spot_evaluation", "scaled_he_prepare", "gex_grid_prepare",
+              "benchmark_run", "benchmark_evaluation")
 
 
 def operation_api(kind):
@@ -29,6 +30,9 @@ def operation_api(kind):
     if kind == "scaled_he_prepare":
         from .morphology import load_scaled_he_config, inspect_scaled_he
         return load_scaled_he_config, inspect_scaled_he, "spatialmapkit.morphology_worker"
+    if kind == "gex_grid_prepare":
+        from .gex_grid import load_gex_grid_config, inspect_gex_grid
+        return load_gex_grid_config, inspect_gex_grid, "spatialmapkit.gex_grid_worker"
     if kind == "segmentation":
         from .segmentation import load_segmentation_config, inspect_segmentation
         return load_segmentation_config, inspect_segmentation, "spatialmapkit.segmentation_worker"
@@ -58,10 +62,11 @@ def declared_paths(kind, config):
                 paths.append(str((Path(config["source"]) / value).resolve()))
     elif kind == "reconstruction":
         paths.append(config["source"])
-        if "labels_npz" in config:
-            paths.append(config["labels_npz"])
+        paths.extend(config[key] for key in ("labels_npz", "secondary_labels_npz") if key in config)
     elif kind == "scaled_he_prepare":
         paths.extend([config["source"], config["image"]])
+    elif kind == "gex_grid_prepare":
+        paths.append(config["source"])
     elif kind == "segmentation":
         paths.append(config["image"])
         if "prepared_model_bundle" in config:
