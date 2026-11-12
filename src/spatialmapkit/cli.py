@@ -99,6 +99,10 @@ def main(argv=None):
         feature_link = commands.add_parser(name,
             help="inspect or prepare an explicit source-feature link config under resource supervision")
         feature_link.add_argument("config", type=Path)
+    for name in ("inspect-spatial-atac-truth", "prepare-spatial-atac-truth"):
+        truth_prepare = commands.add_parser(name,
+            help="inspect or prepare evaluator-only spatial ATAC truth from fragments and a fixed peak registry")
+        truth_prepare.add_argument("config", type=Path)
     submit = commands.add_parser("submit", help="submit a detached bounded job")
     submit.add_argument("config", type=Path)
     submit.add_argument("--job-directory", type=Path, required=True)
@@ -382,6 +386,16 @@ def main(argv=None):
             inspection = inspect_feature_link(config)
             result = (inspection if args.command == "inspect-feature-link" else
                 run_bounded(args.config, config, worker_module="spatialmapkit.feature_link_worker", inspection=inspection))
+        elif args.command in {"inspect-spatial-atac-truth", "prepare-spatial-atac-truth"}:
+            from .spatial_atac_truth import load_spatial_atac_truth_config, inspect_spatial_atac_truth
+            config = load_spatial_atac_truth_config(args.config)
+            inspection = inspect_spatial_atac_truth(config)
+            if args.command == "inspect-spatial-atac-truth":
+                result = inspection
+            else:
+                from .runner import run_bounded
+                result = run_bounded(args.config, config,
+                    worker_module="spatialmapkit.spatial_atac_truth_worker", inspection=inspection)
         elif args.command in {"inspect-feature-link", "prepare-feature-link"}:
             from .feature_link import load_feature_link_config, inspect_feature_link
             from .runner import run_bounded
