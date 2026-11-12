@@ -38,6 +38,22 @@ def main(argv=None):
     scale.add_argument("--reference", type=int, default=100000)
     scale.add_argument("--candidates", type=int, default=32)
     scale.add_argument("--features", type=int, default=50)
+    native_scale = commands.add_parser("prepare-native-scale-benchmark",
+        help="prepare a truth-free native Pearson/Cosine scale campaign and separate synthetic evaluator")
+    native_scale.add_argument("directory", type=Path, help="new input/data directory")
+    native_scale.add_argument("--output-directory", type=Path, required=True,
+        help="new result directory under an existing outputs parent")
+    native_scale.add_argument("--spatial", type=int, default=10000)
+    native_scale.add_argument("--reference", type=int, default=100000)
+    native_scale.add_argument("--features", type=int, default=50)
+    native_scale.add_argument("--seed", type=int, default=20261112)
+    native_scale.add_argument("--methods", nargs="+", choices=["pearson", "cosine"],
+        default=["pearson", "cosine"])
+    native_scale.add_argument("--memory-gib", type=float, default=64)
+    native_scale.add_argument("--disk-gib", type=float, default=20)
+    native_scale.add_argument("--threads", type=int, default=1)
+    native_scale.add_argument("--timeout-seconds", type=int, default=3600)
+    native_scale.add_argument("--max-output-gib", type=float, default=12)
     for name in ("benchmark-run", "benchmark-evaluate"):
         command = commands.add_parser(name)
         command.add_argument("manifest", type=Path)
@@ -301,6 +317,13 @@ def main(argv=None):
             from .scale_acceptance import run_scale_case
             result = run_scale_case(args.directory, n_spatial=args.spatial, n_reference=args.reference,
                                     candidates=args.candidates, features=args.features)
+        elif args.command == "prepare-native-scale-benchmark":
+            from .scale_acceptance import prepare_native_method_scale_case
+            result = prepare_native_method_scale_case(args.directory, args.output_directory,
+                n_spatial=args.spatial, n_reference=args.reference, features=args.features,
+                seed=args.seed, methods=args.methods, memory_gib=args.memory_gib,
+                disk_gib=args.disk_gib, threads=args.threads, timeout_seconds=args.timeout_seconds,
+                max_output_gib=args.max_output_gib)
         elif args.command == "methods":
             from .registry import method_catalog
             result = method_catalog()
