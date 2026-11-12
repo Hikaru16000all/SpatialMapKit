@@ -21,7 +21,7 @@ def tools():
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "list_tasks", "description": "List supported mapping task contracts, prediction truth boundaries and evaluation evidence requirements.",
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
-        {"name": "list_methods", "description": "List implementation, dependency and validation status; no universal best method.",
+        {"name": "list_methods", "description": "List method task compatibility, pinned dependencies, measured resource evidence and scientific validation limits. Resource profiles describe specific runs, not generic guarantees; no universal best method is claimed.",
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "inspect_mapping", "description": "Read a truth-free config and estimate memory/disk needs without running mapping.", "inputSchema": path_schema},
         {"name": "run_mapping", "description": "Execute an explicitly authorized config within declared budgets and this server's root. Produces new output files.",
