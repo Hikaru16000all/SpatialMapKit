@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "source": "../../../outputs/visium_hd_he_gex_reconstruction_v3/spatial.h5ad",
+  "reference": "../../../data/m068_merfish_v1/prepared/benchmark_split_v1/reference_train.h5ad",
+  "output": "../../../outputs/visium_hd_bin2cell_to_m068_feature_link_prepared_v1",
+  "source_feature_column": "reader_feature_name",
+  "exclude_unsupported_cells": true,
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 2,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 4
+  }
+}
