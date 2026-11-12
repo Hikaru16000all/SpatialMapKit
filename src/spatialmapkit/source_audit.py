@@ -125,11 +125,14 @@ def audit_xenium_gene_panel(source_directory, imported_path, *, memory_gib=2):
         ids = metadata["cell_id"].astype(str).tolist()
         if ids != imported.obs_names.tolist():
             raise ContractError("Xenium cells.csv cell order/coverage differs from imported identities")
-        if not np.array_equal(metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=float), imported.obsm.get("spatial")):
+        coordinates = metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=float)
+        if "spatial" not in imported.obsm or not np.array_equal(coordinates, imported.obsm["spatial"]):
             raise ContractError("Xenium imported coordinates differ from cells.csv centroids")
         return dict(report, all_gene_expression_features_preserved=True,
             excluded_non_gene_features=expected_total-len(gene_ids),
-            coordinates_equal_original=True, export_version="not_recorded_in_supplied_assets",
+            coordinates_equal_original=True, original_coordinate_unit="micrometer",
+            coordinate_calibration_status="source_metadata_centroids_preserved; independent calibration unavailable",
+            export_version="not_recorded_in_supplied_assets",
             segmentation_geometry_present=False,
             claim="exact HDF5 RNA values, complete ordered RNA feature IDs/barcodes and cells.csv centroids; non-gene controls excluded explicitly; no geometry or biological-accuracy claim")
     finally:
