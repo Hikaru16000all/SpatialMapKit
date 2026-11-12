@@ -139,6 +139,24 @@ def test_mapping_transfer_audit_aligns_reordered_axes_and_detects_corruption(tmp
         audit_mapping_transfer(reference_path, selected_path, block_features=1)
 
 
+def test_mapping_transfer_audit_allows_repeated_spots_with_zero_capacity_units(tmp_path):
+    reference = ad.AnnData(sparse.csr_matrix([[1, 0], [0, 4], [6, 7]], dtype=np.int32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["g1", "g2"]))
+    selected = reference.copy()
+    selected.obs["reference_id"] = ["r1", "r2", "r3"]
+    selected.obs["spatial_id"] = ["p1", "p1", "p2"]
+    selected.obs_names = ["assignment:0", "assignment:1", "assignment:2"]
+    selected.uns["spatialmapkit_transfer"] = {
+        "task": "spot_capacity", "expected_spatial_ids": ["p1", "p2", "p3"],
+        "value_semantics": "selected_original_measurements", "generated_values": False}
+    reference_path, selected_path = tmp_path / "reference.h5ad", tmp_path / "selected.h5ad"
+    reference.write_h5ad(reference_path)
+    selected.write_h5ad(selected_path)
+    report = audit_mapping_transfer(reference_path, selected_path)
+    assert report["exact_original_values"] is True
+    assert report["task"] == "spot_capacity" and report["selected_cells"] == 3
+
+
 def test_mapping_transfer_audit_requires_ids_budget_and_value_disclosure(tmp_path):
     reference = ad.AnnData(np.asarray([[1., 2.], [3., 4.]]),
         obs=pd.DataFrame(index=["r1", "r2"]), var=pd.DataFrame(index=["g1", "g2"]))

@@ -108,9 +108,19 @@ def audit_mapping_transfer(reference_path, selected_path, *, block_features=128,
             selected_reference_ids = checked_ids(
                 selected.obs["reference_id"].tolist() if "reference_id" in selected.obs else [],
                 "selected reference IDs")
-            selected_spatial_ids = checked_ids(
-                selected.obs["spatial_id"].tolist() if "spatial_id" in selected.obs else [],
-                "selected spatial IDs")
+            transfer = selected.uns.get("spatialmapkit_transfer", {})
+            raw_spatial_ids = selected.obs["spatial_id"].tolist() if "spatial_id" in selected.obs else []
+            if transfer.get("task") == "spot_capacity":
+                if not raw_spatial_ids or any(not isinstance(value, str) or not value.strip()
+                                              for value in raw_spatial_ids):
+                    raise ContractError("selected transfer requires nonempty assigned spot IDs")
+                selected_spatial_ids = tuple(raw_spatial_ids)
+                declared_spots = transfer.get("expected_spatial_ids")
+                if declared_spots is not None and not set(selected_spatial_ids).issubset(
+                        checked_ids(declared_spots, "declared spot IDs")):
+                    raise ContractError("assigned spot IDs are absent from declared spot axis")
+            else:
+                selected_spatial_ids = checked_ids(raw_spatial_ids, "selected spatial IDs")
             reference_features = checked_ids(reference.var_names.tolist(), "reference features")
             selected_features = checked_ids(selected.var_names.tolist(), "selected features")
             if (not selected_reference_ids or not selected_spatial_ids
@@ -119,7 +129,6 @@ def audit_mapping_transfer(reference_path, selected_path, *, block_features=128,
                 raise ContractError("selected transfer requires complete reference_id and spatial_id axes")
             if len(reference_features) != len(selected_features) or set(reference_features) != set(selected_features):
                 raise ContractError("selected transfer must retain the complete reference feature axis")
-            transfer = selected.uns.get("spatialmapkit_transfer", {})
             if (bool(transfer.get("generated_values", True))
                     or transfer.get("value_semantics") != "selected_original_measurements"):
                 raise ContractError("selected transfer lacks original-measurement provenance")
@@ -153,6 +162,7 @@ def audit_mapping_transfer(reference_path, selected_path, *, block_features=128,
                         f"reference_id={selected_reference_ids[row]} feature={selected_features[start + column]}")
             return {"status": "passed", "reference": str(Path(reference_path).resolve()),
                 "selected": str(Path(selected_path).resolve()), "selected_cells": len(selected_reference_ids),
+                "task": transfer.get("task", "cell_unique"),
                 "reference_features": len(selected_features), "exact_original_values": True,
                 "complete_reference_and_feature_id_alignment": True,
                 "estimated_working_bytes": estimated, "memory_mib": memory_mib,
