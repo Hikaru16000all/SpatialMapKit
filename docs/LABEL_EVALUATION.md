@@ -1,6 +1,6 @@
 # Auxiliary categorical label evaluation
 
-The benchmark evaluator can compare evaluator-only anatomical-region or cell-type labels after a `cell_unique` mapping. It joins the mapped spatial ID to its observed reference ID, treats that reference label as the prediction, and reports adjusted Rand index (ARI). This evaluates categorical label agreement, not cell identity correctness. A wrong reference cell can share the correct region/type label, and a correct identity match can still inherit missing or coarse labels.
+The benchmark evaluator can compare evaluator-only anatomical-region or cell-type labels after either a `cell_unique` or `spot_capacity` mapping. Cell mappings report adjusted Rand index (ARI) between query labels and mapped reference labels. Spot mappings report per-spot Jensen-Shannon divergence (JSD) between observed label proportions and the composition of assigned reference cells; lower JSD means closer composition. These evaluate categorical label agreement, not cell identity correctness. A wrong reference cell can share the correct region/type label, and estimated or incomplete spatial labels can distort composition.
 
 Keep all labels out of method configs and run manifests. Put them in a separate JSON file referenced only by an evaluator manifest:
 
@@ -19,5 +19,9 @@ Keep all labels out of method configs and run manifests. Put them in a separate 
 ```
 
 Add `"label_truth": "labels.json"` to the evaluator case. `label_truth_memory_mib` optionally sets its declared memory estimate and defaults to 512 MiB. The truth file may annotate a subset of query IDs; unknown spatial IDs fail, selected references without labels are excluded and coverage is reported. ARI is undefined when fewer than two mapped labeled cells or fewer than two categories are available on either side.
+
+For spot-capacity mappings, use `spatial_label_proportions` instead of `spatial_labels`. Each annotated spot maps to categorical proportions summing to one. The proportions must come from independent, evaluator-only truth. Do not substitute the mapping capacity source itself (including an estimated cell count) as label-composition truth. The evaluator reports mean JSD over annotated mapped spots, the number of scored spots and reference-label coverage.
+
+An evaluator case may point to a completed `run_directory` (with supervisor evidence) or directly to an existing `mapping_file`. The latter supports reusing previously generated mappings; it does not establish the run's resource-supervisor completion state. Direct mapping-file cases support identity and label evaluation; measured modality evaluation still requires `run_directory` outputs. Mapping JSON has a declared memory estimate controlled by optional `mapping_memory_mib` (default 512 MiB).
 
 When multiple methods share a `dataset_id` and `label_kind`, the campaign report also computes common-domain ARI only for query IDs with consistent spatial labels and reference labels across all evaluator files. Failed or unscored cases are excluded. No universal method ranking is generated. This operation does not currently evaluate spot-capacity label proportions.

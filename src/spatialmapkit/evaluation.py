@@ -21,12 +21,66 @@ def identity_metrics(result, truth):
 
 def label_transfer_metrics(result, truth):
     """Compare mapped reference labels with evaluator-only spatial labels."""
+    if not isinstance(truth, dict) or truth.get("label_kind") not in {"anatomical_region", "cell_type"}:
+        raise ContractError("label truth requires label_kind anatomical_region or cell_type")
+    reference_labels = truth.get("reference_labels")
+    if result.task == "spot_capacity":
+        if set(truth) != {"label_kind", "spatial_label_proportions", "reference_labels"}:
+            raise ContractError("spot label truth requires label_kind, spatial_label_proportions and reference_labels")
+        proportions = truth["spatial_label_proportions"]
+        if not isinstance(proportions, dict) or not proportions:
+            raise ContractError("spatial_label_proportions must map nonempty spot IDs to label proportions")
+        for spot_id, values in proportions.items():
+            if not isinstance(spot_id, str) or not spot_id.strip() or not isinstance(values, dict) or not values:
+                raise ContractError("each spot must map to nonempty categorical proportions")
+            if any(not isinstance(label, str) or not label.strip() for label in values):
+                raise ContractError("spot label categories must be nonempty strings")
+            if any(not isinstance(value, (int, float)) or isinstance(value, bool)
+                   or not np.isfinite(value) or value < 0 for value in values.values()):
+                raise ContractError("spot label proportions must be finite nonnegative numbers")
+            if not np.isclose(sum(values.values()), 1.0, atol=1e-6):
+                raise ContractError("spot label proportions must sum to one")
+        if not isinstance(reference_labels, dict) or not reference_labels or any(
+                not isinstance(key, str) or not key.strip() or not isinstance(value, str) or not value.strip()
+                for key, value in reference_labels.items()):
+            raise ContractError("reference_labels must map stable IDs to nonempty categorical strings")
+        predicted_by_spot = {}
+        for spot_id, reference_id in zip(result.spatial_ids, result.reference_ids):
+            if reference_id in reference_labels:
+                predicted_by_spot.setdefault(spot_id, []).append(reference_labels[reference_id])
+        shared_spots = [spot_id for spot_id in proportions if spot_id in predicted_by_spot]
+        unknown = set(proportions) - set(result.spatial_ids)
+        if unknown:
+            raise ContractError("spatial label truth contains spots outside the mapping query")
+        from collections import Counter
+
+        distances = []
+        covered_cells = 0
+        for spot_id in shared_spots:
+            predicted = predicted_by_spot[spot_id]
+            covered_cells += len(predicted)
+            categories = sorted(set(proportions[spot_id]) | set(predicted))
+            p = np.asarray([proportions[spot_id].get(label, 0.0) for label in categories], dtype=float)
+            counts = Counter(predicted)
+            q = np.asarray([counts[label] / len(predicted) for label in categories], dtype=float)
+            midpoint = (p + q) / 2
+            positive_p, positive_q = p > 0, q > 0
+            kl_p = np.sum(p[positive_p] * np.log2(p[positive_p] / midpoint[positive_p]))
+            kl_q = np.sum(q[positive_q] * np.log2(q[positive_q] / midpoint[positive_q]))
+            distances.append(float((kl_p + kl_q) / 2))
+        return {"metric": "mean_jensen_shannon_divergence", "label_kind": truth["label_kind"],
+            "evidence": "evaluator_only_spot_label_proportions", "value": float(np.mean(distances)) if distances else None,
+            "valid": len(distances), "total_spots": len(set(result.spatial_ids)),
+            "truth_spots": len(proportions), "mapped_truth_spots": len(shared_spots),
+            "covered_mapped_cells": covered_cells,
+            "reference_label_coverage": covered_cells / len(result.reference_ids),
+            "undefined_reason": None if distances else "no mapped spots overlap annotated label proportions",
+            "claim": "spot-level categorical composition agreement; auxiliary evidence, not cell identity accuracy"}
     if result.task != "cell_unique":
-        raise ContractError("categorical label transfer evaluation requires cell_unique mappings")
-    if (not isinstance(truth, dict) or set(truth) != {"label_kind", "spatial_labels", "reference_labels"}
-            or truth["label_kind"] not in {"anatomical_region", "cell_type"}):
-        raise ContractError("label truth requires label_kind, spatial_labels and reference_labels")
-    spatial_labels, reference_labels = truth["spatial_labels"], truth["reference_labels"]
+        raise ContractError("unsupported mapping task for categorical label evaluation")
+    if set(truth) != {"label_kind", "spatial_labels", "reference_labels"}:
+        raise ContractError("cell label truth requires label_kind, spatial_labels and reference_labels")
+    spatial_labels = truth["spatial_labels"]
     for name, labels in (("spatial_labels", spatial_labels), ("reference_labels", reference_labels)):
         if (not isinstance(labels, dict) or not labels
                 or any(not isinstance(key, str) or not key.strip() for key in labels)
