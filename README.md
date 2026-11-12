@@ -185,7 +185,17 @@ For the supplied MERFISH/Cellpose layout (`cell_by_gene.csv`, `cell_metadata.csv
 
 `spatialmapkit.score_io.write_score_graph` exports explicit sparse candidate edges, complete frozen spatial/reference axes, native score semantics, source version and adaptation disclosure. Developers should also pass `environment` (Python and dependency versions), `method_parameters`, and `model_assets` (stable asset/version identifiers); these fields are validated and retained inside the mapping provenance. Older score graphs without those optional fields remain readable and are recorded as undeclared. This is producer-supplied provenance, not an independent attestation. The `native_score_graph` workflow validates these axes, uses exact sparse full bipartite matching and transfers the selected original reference data. No top-k reduction is performed by the decoder. Producers must disclose any candidate restriction used by their own method. Probability/transport zero entries are not support. Duplicated edges, infeasible support and floating-point encodings that lose distinctions fail explicitly.
 
-Third-party method developers can run the minimal producer example at `examples/method_plugin/native_score_graph.py`. It writes a score graph outside the toolkit's execution process; point a `native_score_graph` mapping config at that graph and provide matching spatial/reference H5AD axes. The example's toy embedding is for schema/mechanics only. The toolkit imports scores and never installs or executes arbitrary plugin code.
+Third-party method developers can run `examples/method_plugin/native_score_graph.py`. The bundled `spatialmapkit example NEW_DIRECTORY` also creates a ready-to-use `mapping_native_score_graph.json`:
+
+```bash
+spatialmapkit example demo
+python examples/method_plugin/native_score_graph.py --h5ad demo/spatial.h5ad demo/reference_rna.h5ad demo/score_graph
+spatialmapkit run demo/mapping_native_score_graph.json
+spatialmapkit evaluate demo/run_native_score_graph/mapping.json \
+  --identity-truth demo/identity_truth.json --output demo/evaluation_native_score_graph.json
+```
+
+The H5AD producer preserves the complete input ID axes, uses the exact shared feature IDs, and refuses more than 100,000 complete-graph edges or a conservative 512 MiB working estimate. Its cosine implementation is a mechanics example, not a recommended method. The score graph records runtime and dependency versions, parameters, model asset identifiers and adaptation. Real plugins replace the scoring block with their native method and provide corresponding provenance; they run in the developer's own pinned environment outside the toolkit process. The toolkit validates and imports their graph but never installs or executes arbitrary plugin code.
 
 `python -m spatialmapkit benchmark-decoder OUTPUT_DIRECTORY` performs the constructed 10k spatial × 100k reference graph/IO acceptance case (32 edges per row). This measures sparse decoder and data transfer behavior, **not native-method scalability or biological accuracy**.
 

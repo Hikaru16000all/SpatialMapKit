@@ -37,6 +37,9 @@ def create_example(directory):
         "paired_modalities": {"atac": "reference_atac.h5ad", "protein": "reference_protein.h5ad"},
         "budget": {"memory_gib": 4, "disk_gib": 0.01, "threads": 1, "timeout_seconds": 120}}
     write_json(root / "mapping.json", config)
+    native_config = dict(config, method="native_score_graph", score_graph="score_graph",
+        output="run_native_score_graph")
+    write_json(root / "mapping_native_score_graph.json", native_config)
     config.update(method="tangram", method_parameters={"num_epochs": 20, "seed": 0}, output="run_tangram")
     write_json(root / "mapping_tangram.json", config)
     write_json(root / "identity_truth.json", {f"cell:{i}": refs[j] for i, j in enumerate(positions)})
