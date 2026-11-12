@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "snare_cell_heldout_mcp_campaign_v1.json",
+  "output": "../../../outputs/snare_cell_heldout_v2/mcp_campaign_run_v1",
+  "budget": {
+    "memory_gib": 8.5,
+    "disk_gib": 2,
+    "threads": 1,
+    "timeout_seconds": 360,
+    "max_output_gib": 2.1
+  }
+}

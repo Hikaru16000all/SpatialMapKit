@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "pearson",
+  "spatial": "/data/linzishu/spatialmapkit/data/snare_cell_heldout_v2/test_rna.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/data/snare_cell_heldout_v2/train_rna.h5ad",
+  "paired_modalities": {
+    "atac": "/data/linzishu/spatialmapkit/data/snare_cell_heldout_v2/train_atac.h5ad"
+  },
+  "output": "/data/linzishu/spatialmapkit/outputs/snare_cell_heldout_v2/mcp_preflight_pearson_v1",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 2,
+    "threads": 1,
+    "timeout_seconds": 120,
+    "max_output_gib": 1
+  }
+}
