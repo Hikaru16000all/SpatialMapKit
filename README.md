@@ -131,6 +131,8 @@ For paired observed ATAC/protein or held-out features, use the separate `evaluat
 
 For an existing 10x RNA + Antibody Capture HDF5, `prepare-paired-assay-holdout SOURCE.h5 NEW_DIRECTORY --test-fraction 0.1 --seed 20261113` creates disjoint train/query cells and protein-truth-separated cosine/Pearson campaigns. Query protein stays under the evaluator directory; identity accuracy is not applicable because the held-out source cell is absent from the reference candidates. No new source data are needed. This is a nonspatial within-assay technical holdout, not donor-level or spatial generalization.
 
+For a 10x multiome reference HDF5 with `Gene Expression` and `Peaks`, `prepare-10x-multiome-reference SOURCE.h5 --output NEW_DIRECTORY --memory-gib 16 --disk-gib 1 --max-output-gib 8` writes paired RNA and ATAC H5ADs with exact barcode/feature/count round-trip checks. It preflights RAM and disk, and prepares reference inputs only; spatial coordinates, evaluator truth and dataset admission remain separate. MCP/Skill users can invoke the equivalent bounded `multiome_reference_prepare` operation.
+
 The experimental `scvi_latent` cell route requires `scvi-tools==1.2.1` and original integer RNA counts in both domains. Set `method_parameters` to `{"max_epochs": 200, "seed": 0, "batch_size": 128, "n_latent": 10}` or explicitly revise those controls. It uses a joint native RNA representation followed by disclosed project distance scores and exact unique matching. Paired observed ATAC/protein rows are transferred after matching; ATAC-only/protein-only query integration is not implemented by this route. See [adaptation and qualification limits](docs/SCVI_LATENT_ADAPTATION.md). No validated recommendation is claimed.
 
 ## AI interface

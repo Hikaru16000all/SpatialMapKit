@@ -9,6 +9,7 @@ from scipy import sparse
 
 from .errors import ContractError, ResourceLimit
 from .matching import checked_ids
+from .resources import Budget, preflight
 
 
 def read_paired_10x(path, *, memory_gib=2):
@@ -43,6 +44,129 @@ def read_paired_10x(path, *, memory_gib=2):
         "other_feature_types": sorted(set(kinds) - {"Gene Expression", "Antibody Capture"}),
         "estimated_working_bytes": estimate, "pairing": "same original 10x barcode axis",
         "claim": "original measured counts; no independent spatial or biological accuracy claim"}
+
+
+def inspect_10x_multiome_source(source):
+    """Read 10x axes and estimate paired RNA/ATAC import without loading counts."""
+    source = Path(source).resolve(strict=True)
+    with h5py.File(source, "r") as handle:
+        matrix = handle["matrix"]
+        shape = tuple(int(value) for value in matrix["shape"][:])
+        nnz = int(matrix["data"].size)
+        feature_types = matrix["features"]["feature_type"].asstr()[:].tolist()
+    rna_features = feature_types.count("Gene Expression")
+    atac_features = feature_types.count("Peaks")
+    if len(shape) != 2 or rna_features < 1 or atac_features < 1:
+        raise ContractError("10x source must contain a 2D matrix with Gene Expression and Peaks")
+    if shape[0] != len(feature_types):
+        raise ContractError("10x source matrix and feature axis disagree")
+    return {"source": str(source), "source_bytes": source.stat().st_size,
+        "cells": shape[1], "rna_features": rna_features, "atac_features": atac_features,
+        "source_nonzero_values": nnz,
+        "estimated_working_bytes": nnz * 64 + sum(shape) * 256 + 256 * 1024**2,
+        "estimated_output_bytes": nnz * 16 + sum(shape) * 64 + 256 * 1024**2}
+
+
+def prepare_10x_multiome_reference(source, output, *, memory_gib=16,
+                                   disk_gib=1, max_output_gib=8):
+    """Split a 10x RNA+Peaks matrix into exact, paired reference H5ADs."""
+    from .workflow import write_json
+    source = Path(source).resolve(strict=True)
+    root = Path(output).resolve()
+    if root.exists() or not root.parent.is_dir():
+        raise ContractError("multiome output must be new and have an existing parent")
+    if (not isinstance(memory_gib, (int, float)) or isinstance(memory_gib, bool)
+            or not np.isfinite(memory_gib) or memory_gib <= 0):
+        raise ContractError("memory_gib must be finite and positive")
+    if (not isinstance(disk_gib, (int, float)) or isinstance(disk_gib, bool)
+            or not np.isfinite(disk_gib) or disk_gib <= 0
+            or not isinstance(max_output_gib, (int, float)) or isinstance(max_output_gib, bool)
+            or not np.isfinite(max_output_gib) or max_output_gib <= 0):
+        raise ContractError("disk_gib and max_output_gib must be finite and positive")
+
+    root.mkdir()
+    try:
+        with h5py.File(source, "r") as handle:
+            matrix = handle["matrix"]
+            shape = tuple(int(value) for value in matrix["shape"][:])
+            nnz = int(matrix["data"].size)
+            estimate = nnz * 64 + sum(shape) * 256 + 256 * 1024**2
+            output_estimate = nnz * 16 + sum(shape) * 64 + 256 * 1024**2
+            budget = Budget(memory_gib=memory_gib, disk_gib=disk_gib,
+                max_output_gib=max_output_gib, threads=1, timeout_seconds=3600)
+            resources = preflight(estimate, budget, root.parent)
+            free_bytes = resources["free_disk_bytes"]
+            if output_estimate > max_output_gib * 1024**3:
+                raise ResourceLimit("10x multiome output exceeds declared maximum output size")
+            if free_bytes < output_estimate + disk_gib * 1024**3:
+                raise ResourceLimit("insufficient free disk for projected H5ADs and declared reserve")
+            cells = checked_ids(matrix["barcodes"].asstr()[:].tolist(), "multiome barcodes")
+            features = matrix["features"]
+            ids = features["id"].asstr()[:].tolist()
+            names = features["name"].asstr()[:].tolist()
+            kinds = features["feature_type"].asstr()[:].tolist()
+            if shape != (len(ids), len(cells)) or len(ids) != len(names) or len(ids) != len(kinds):
+                raise ContractError("10x multiome source matrix and axes disagree")
+            axes = {}
+            for assay, feature_type in (("rna", "Gene Expression"), ("atac", "Peaks")):
+                positions = [index for index, value in enumerate(kinds) if value == feature_type]
+                if not positions:
+                    raise ContractError(f"10x multiome source has no {feature_type} features")
+                feature_ids = checked_ids([ids[index] for index in positions], f"{assay} feature IDs")
+                axes[assay] = (positions, feature_ids,
+                    [names[index] for index in positions])
+            data = matrix["data"][:]
+            if (not np.isfinite(data).all() or (data < 0).any()
+                    or not np.equal(data, np.floor(data)).all()):
+                raise ContractError("10x multiome source counts must be finite nonnegative integers")
+            values = sparse.csc_matrix((data, matrix["indices"][:], matrix["indptr"][:]),
+                                       shape=shape).T.tocsr()
+
+        report = {"status": "preparing", "operation": "prepare_10x_multiome_reference",
+            "source": str(source), "source_bytes": source.stat().st_size,
+            "cells": len(cells), "rna_features": len(axes["rna"][1]),
+            "atac_features": len(axes["atac"][1]), "source_nonzero_values": nnz,
+            "estimated_working_bytes": estimate, "estimated_output_bytes": output_estimate,
+            "available_disk_bytes_at_preflight": free_bytes,
+            "declared_memory_gib": memory_gib, "declared_disk_reserve_gib": disk_gib,
+            "declared_max_output_gib": max_output_gib,
+            "resource_preflight": resources,
+            "same_ordered_barcode_axis": True,
+            "assays": {}}
+        for assay in ("rna", "atac"):
+            positions, feature_ids, feature_names = axes[assay]
+            adata = ad.AnnData(values[:, positions].copy(),
+                obs=pd.DataFrame(index=list(cells)),
+                var=pd.DataFrame({"source_name": feature_names,
+                                  "feature_type": "Gene Expression" if assay == "rna" else "Peaks"},
+                                 index=list(feature_ids)))
+            target = root / f"reference_{assay}.h5ad"
+            adata.write_h5ad(target)
+            backed = ad.read_h5ad(target, backed="r")
+            try:
+                if backed.obs_names.tolist() != list(cells) or backed.var_names.tolist() != list(feature_ids):
+                    raise ContractError(f"written {assay} barcode or feature axis differs from source")
+                for start in range(0, len(cells), 512):
+                    stop = min(start + 512, len(cells))
+                    actual = sparse.csr_matrix(backed.X[start:stop])
+                    expected = adata.X[start:stop]
+                    if actual.shape != expected.shape or (actual != expected).nnz:
+                        raise ContractError(f"written {assay} counts differ from source values")
+            finally:
+                backed.file.close()
+            report["assays"][assay] = {"path": target.name,
+                "features": len(feature_ids), "roundtrip_exact": True,
+                "same_ordered_barcodes": True}
+        report["output_bytes"] = sum(path.stat().st_size for path in root.glob("*.h5ad"))
+        report.update(status="completed", pairing="RNA and Peaks share the full source barcode axis",
+            input_claim="original measured paired RNA/ATAC reference counts; no spatial coordinates or truth inferred",
+            benchmark_qualification="import and transfer wiring only; source-specific biological admission is separate")
+        write_json(root / "result.json", report)
+        return report
+    except Exception as exc:
+        write_json(root / "failure.json", {"status": "failed", "operation": "prepare_10x_multiome_reference",
+            "source": str(source), "error_type": type(exc).__name__, "message": str(exc)})
+        raise
 
 
 def prepare_assay_control(source, output, *, query_cells, memory_gib=4):
