@@ -8,7 +8,7 @@ import pytest
 from scipy import sparse
 
 from spatialmapkit.errors import ContractError
-from spatialmapkit.reconstruction import load_reconstruction_config, reconstruct_bins
+from spatialmapkit.reconstruction import inspect_reconstruction, load_reconstruction_config, reconstruct_bins
 
 
 def native_ready():
@@ -52,6 +52,26 @@ def test_reconstruction_rejects_wrong_platform_before_native_import(tmp_path):
     path.write_text(json.dumps(data))
     with pytest.raises(ContractError, match="only accepts"):
         load_reconstruction_config(path)
+
+
+def test_sparse_preflight_uses_stored_entries_and_reserves_per_bin_metadata(tmp_path, monkeypatch):
+    source = tmp_path / "sparse-bins.h5ad"
+    matrix = sparse.csr_matrix((np.ones(32_000, dtype=np.int32),
+        (np.arange(32_000) % 330_000, np.arange(32_000) % 32_285)), shape=(330_000, 32_285))
+    bins = ad.AnnData(matrix, obs=pd.DataFrame(index=[f"bin{i}" for i in range(matrix.shape[0])]),
+        var=pd.DataFrame(index=[f"gene{i}" for i in range(matrix.shape[1])]))
+    bins.write_h5ad(source)
+    config_path = tmp_path / "reconstruction.json"
+    config_path.write_text(json.dumps({"schema_version": 1, "source": "sparse-bins.h5ad", "output": "cells",
+        "dataset_id": "sparse-test", "source_platform": "visium_hd", "bin_size_um": 2,
+        "pixel_size_um": 1.0, "labels_source": "test labels", "labels_column": "labels",
+        "budget": {"memory_gib": 4, "disk_gib": 0.1, "threads": 1, "timeout_seconds": 60,
+                    "max_output_gib": 1}}))
+    monkeypatch.setattr("spatialmapkit.reconstruction.version", lambda _: "0.3.5")
+    inspection = inspect_reconstruction(load_reconstruction_config(config_path))
+    assert inspection["bins"] == 330_000 and inspection["features"] == 32_285
+    assert inspection["estimated_working_bytes"] < 4 * 1024**3
+    assert inspection["estimated_working_bytes"] >= 330_000 * 2048
 
 
 def test_sparse_image_labels_follow_native_pixel_axis_order(tmp_path):

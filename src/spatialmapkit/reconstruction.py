@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from .data import matrix_shape, read_matrix
+from .data import matrix_storage, read_matrix
 from .errors import ContractError
 from .resources import Budget, preflight
 from .workflow import code_identity, write_json
@@ -54,13 +54,18 @@ def load_reconstruction_config(path):
 def inspect_reconstruction(config):
     if version("bin2cell") != "0.3.5":
         raise ContractError("reconstruction requires pinned bin2cell==0.3.5")
-    rows, columns = matrix_shape(config["source"])
+    storage = matrix_storage(config["source"])
+    rows, columns = storage["shape"]
     output = Path(config["output"])
     if output.exists() or not output.parent.is_dir():
         raise ContractError("reconstruction output must be new with an existing parent")
     if "labels_npz" in config and not Path(config["labels_npz"]).is_file():
         raise ContractError("sparse segmentation mask missing")
-    estimated = rows * columns * 24 + 512 * 1024**2
+    label_bytes = Path(config["labels_npz"]).stat().st_size * 4 if "labels_npz" in config else 0
+    # Bin2cell keeps counts and its cell-to-bin aggregation sparse. Bound that
+    # work from the actual stored entries, while reserving 2 KiB per bin for
+    # AnnData/pandas metadata copies and other row-wise intermediates.
+    estimated = storage["working_bytes"] + rows * 2048 + columns * 64 + label_bytes + 512 * 1024**2
     return dict(preflight(estimated, Budget(**config.get("budget", {})), output.parent),
                 bins=rows, features=columns, native_version="0.3.5")
 
