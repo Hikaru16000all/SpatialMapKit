@@ -47,6 +47,32 @@ def test_detection_metrics_handle_ranking_ties_and_undefined_classes():
     assert ap[2] is None and auroc[2] is None
 
 
+def test_spot_capacity_transfer_is_summed_by_spot_for_auxiliary_evaluation(tmp_path):
+    predicted = ad.AnnData(np.asarray([[1., 0., 2.], [0., 3., 1.], [4., 1., 0.]]),
+        obs=pd.DataFrame({"reference_id": ["r1", "r2", "r3"],
+                          "spatial_id": ["p1", "p1", "p2"]},
+            index=["assignment:0", "assignment:1", "assignment:2"]),
+        var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    predicted.uns["spatialmapkit_transfer"] = {
+        "value_semantics": "selected_original_measurements", "generated_values": False,
+        "task": "spot_capacity"}
+    predicted_path = tmp_path / "spot_prediction.h5ad"
+    predicted.write_h5ad(predicted_path)
+    observed = ad.AnnData(np.asarray([[1., 4., 0.], [3., 1., 3.]]),
+        obs=pd.DataFrame(index=["p2", "p1"]), var=pd.DataFrame(index=["g2", "g1", "g3"]))
+    observed_path = tmp_path / "spot_observed.h5ad"
+    observed.write_h5ad(observed_path)
+
+    report = evaluate_modality(predicted_path, observed_path, evidence="generated_auxiliary", block_features=2)
+    assert report["task"] == "spot_capacity"
+    assert report["spatial_ids"] == ["p1", "p2"]
+    assert report["prediction_rows"] == 3 and report["spatial_units"] == 2
+    assert report["prediction_aggregation"] == "sum selected reference measurements by spatial_id"
+    assert report["mse"] == 0
+    with pytest.raises(ContractError, match="generated_auxiliary"):
+        evaluate_modality(predicted_path, observed_path, evidence="paired_measured_modality")
+
+
 def test_modality_evaluation_rejects_missing_axes_generated_claims_and_budget(tmp_path):
     predicted, measured = make_pair(tmp_path)
     measured[:, :2].write_h5ad(tmp_path / "partial.h5ad")

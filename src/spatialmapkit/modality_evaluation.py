@@ -49,8 +49,27 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
     try:
         observed = ad.read_h5ad(observed_path, backed="r")
         try:
-            pred_ids = checked_ids(predicted.obs["spatial_id"].tolist() if "spatial_id" in predicted.obs
-                                   else predicted.obs_names.tolist(), "predicted spatial IDs")
+            transfer = predicted.uns.get("spatialmapkit_transfer", {})
+            spot_task = transfer.get("task") == "spot_capacity"
+            if "spatial_id" in predicted.obs:
+                raw_pred_ids = predicted.obs["spatial_id"].tolist()
+            else:
+                raw_pred_ids = predicted.obs_names.tolist()
+            if spot_task:
+                if any(not isinstance(value, str) or not value for value in raw_pred_ids):
+                    raise ContractError("spot prediction rows require nonempty spatial IDs")
+                group_rows = {}
+                for index, spatial_id in enumerate(raw_pred_ids):
+                    group_rows.setdefault(spatial_id, []).append(index)
+                pred_ids = tuple(group_rows)
+                groups = [group_rows[spatial_id] for spatial_id in pred_ids]
+                if evidence != "generated_auxiliary":
+                    raise ContractError("spot sums are generated auxiliary predictions; declare generated_auxiliary evidence")
+                if (not transfer or bool(transfer.get("generated_values", True))
+                        or transfer.get("value_semantics") != "selected_original_measurements"):
+                    raise ContractError("spot aggregation requires disclosed original measured reference rows")
+            else:
+                pred_ids = checked_ids(raw_pred_ids, "predicted spatial IDs")
             truth_ids = checked_ids(observed.obs_names.tolist(), "observed spatial IDs")
             features = checked_ids(predicted.var_names.tolist(), "predicted features")
             truth_features = checked_ids(observed.var_names.tolist(), "observed features")
@@ -60,15 +79,21 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             columns = {value: i for i, value in enumerate(truth_features)}
             row_order = [rows[value] for value in pred_ids]
             col_order = [columns[value] for value in features]
-            # Backed sparse selection can read a complete sparse row span before column selection.
-            # Bound that worst case too, rather than accounting only for the final dense block.
-            row_span_bytes = len(pred_ids) * len(features) * 32
-            block_bytes = len(pred_ids) * min(block_features, len(features)) * 64
+            # Backed sparse selection can read full row spans before column selection.
+            # Include all assignment rows for spot aggregation plus the aggregated matrix.
+            prediction_rows = predicted.n_obs
+            row_span_bytes = prediction_rows * len(features) * 32
+            block_rows = prediction_rows
+            if spot_task:
+                row_span_bytes += len(pred_ids) * len(features) * 32
+                block_rows += len(pred_ids)
+            block_bytes = block_rows * min(block_features, len(features)) * 64
             estimated = row_span_bytes + block_bytes + 64 * 1024**2
             if estimated > memory_mib * 1024**2:
                 raise ResourceLimit("modality evaluator estimate exceeds declared memory_mib; explicitly revise budget")
-            observed_rows = observed.X[row_order, :]
-            transfer = predicted.uns.get("spatialmapkit_transfer", {})
+            sorted_positions = np.argsort(row_order)
+            sorted_rows = observed.X[np.asarray(row_order)[sorted_positions], :]
+            observed_rows = sorted_rows[np.argsort(sorted_positions), :]
             if evidence == "paired_measured_modality" and (not transfer or bool(transfer.get("generated_values", True))
                     or transfer.get("value_semantics") != "selected_original_measurements"):
                 raise ContractError("paired measured evaluation requires disclosed original-value transfer provenance")
@@ -81,6 +106,8 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 y = np.asarray(y.toarray() if sparse.issparse(y) else y, dtype=float)
                 if np.any(x < 0) or np.any(y < 0):
                     raise ContractError("measured-modality evaluation requires nonnegative input values")
+                if spot_task:
+                    x = np.vstack([x[rows, :].sum(axis=0) for rows in groups])
                 metrics = feature_metrics(x, y)
                 pearson.extend(metrics["pearson"])
                 spearman.extend(metrics["spearman"])
@@ -96,7 +123,10 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             valid_auroc = [value for value in auroc if value is not None]
             return {"metric": "modality_feature_recovery", "evidence": evidence,
                 "predicted": str(Path(predicted_path).resolve()), "observed": str(Path(observed_path).resolve()),
-                "spatial_ids": list(pred_ids), "feature_ids": list(features), "cells": len(pred_ids),
+                "spatial_ids": list(pred_ids), "feature_ids": list(features),
+                "spatial_units": len(pred_ids), "task": "spot_capacity" if spot_task else transfer.get("task", "cell_unique"),
+                "prediction_rows": int(prediction_rows),
+                "prediction_aggregation": "sum selected reference measurements by spatial_id" if spot_task else "none",
                 "pearson": pearson, "spearman": spearman, "feature_mse": mse,
                 "detection_target": "observed_value_greater_than_zero",
                 "detection_score": "predicted_nonnegative_measured_value",
@@ -108,8 +138,10 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 "valid": len(valid), "total": len(features), "undefined": len(features) - len(valid),
                 "mean_pearson": float(np.mean(valid)) if valid else None, "mse": float(np.mean(mse)),
                 "alignment": "complete stable cell and feature IDs; observed order explicitly aligned",
-                "prediction_value_semantics": transfer.get("value_semantics", "external_prediction"),
-                "prediction_generated_values_declared": bool(transfer["generated_values"]) if "generated_values" in transfer else None,
+                "prediction_value_semantics": ("sum_selected_original_measurements_by_spatial_id" if spot_task
+                    else transfer.get("value_semantics", "external_prediction")),
+                "prediction_generated_values_declared": True if spot_task else
+                    (bool(transfer["generated_values"]) if "generated_values" in transfer else None),
                 "provenance_verified_against_reference": False,
                 "memory_mib": memory_mib, "estimated_working_bytes": estimated, "block_features": block_features,
                 "claim": "feature recovery on declared evidence; not reference identity accuracy or independent biological replication"}
