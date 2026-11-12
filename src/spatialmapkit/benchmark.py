@@ -255,30 +255,49 @@ def evaluate_campaign(manifest_path, output_path):
         common_spatial = sorted(set.intersection(*(set(item["metrics"]["spatial_ids"]) for item in items)))
         common_features = sorted(set.intersection(*(set(item["metrics"]["feature_ids"]) for item in items)))
         feature_validity = []
+        detection_ap_values = []
+        detection_auroc_values = []
         for item in items:
             metrics = item["metrics"]
             by_feature = dict(zip(metrics["feature_ids"], metrics["pearson"]))
             feature_validity.append(by_feature)
+            detection_ap_values.append(dict(zip(metrics["feature_ids"], metrics["average_precision"])))
+            detection_auroc_values.append(dict(zip(metrics["feature_ids"], metrics["auroc"])))
         common_corr_features = [feature for feature in common_features
             if all(values.get(feature) is not None for values in feature_validity)]
+        common_ap_features = [feature for feature in common_features
+            if all(values.get(feature) is not None for values in detection_ap_values)]
+        common_auroc_features = [feature for feature in common_features
+            if all(values.get(feature) is not None for values in detection_auroc_values)]
         per_case = []
-        for item, validity in zip(items, feature_validity):
+        for item, validity, ap_values, auroc_values in zip(items, feature_validity,
+                detection_ap_values, detection_auroc_values):
             metrics = item["metrics"]
             mse_by_feature = dict(zip(metrics["feature_ids"], metrics["feature_mse"]))
             common_pearson = [validity[feature] for feature in common_corr_features]
             common_mse = [mse_by_feature[feature] for feature in common_features]
+            common_ap = [ap_values[feature] for feature in common_ap_features]
+            common_auroc = [auroc_values[feature] for feature in common_auroc_features]
             per_case.append({"case_id": item["case_id"],
                 "method": item["method"],
                 "common_valid_correlation_features": len(common_corr_features),
                 "common_valid_mean_pearson": float(np.mean(common_pearson)) if common_pearson else None,
                 "common_feature_mse_features": len(common_features),
                 "common_feature_mean_mse": float(np.mean(common_mse)) if common_mse else None,
-                "undefined_correlation_features_excluded": len(common_features) - len(common_corr_features)})
+                "undefined_correlation_features_excluded": len(common_features) - len(common_corr_features),
+                "common_detection_ap_features": len(common_ap_features),
+                "common_mean_average_precision": float(np.mean(common_ap)) if common_ap else None,
+                "undefined_detection_ap_features_excluded": len(common_features) - len(common_ap_features),
+                "common_detection_auroc_features": len(common_auroc_features),
+                "common_mean_auroc": float(np.mean(common_auroc)) if common_auroc else None,
+                "undefined_detection_auroc_features_excluded": len(common_features) - len(common_auroc_features)})
         common_modality.append({"dataset_id": dataset_id, "modality": modality,
             "evidence": evidence, "observed_truth": observed,
             "common_spatial_ids": common_spatial, "common_feature_ids": common_features,
             "common_valid_correlation_feature_ids": common_corr_features, "cases": per_case,
-            "claim": "per-case modality metrics summarized on common spatial and feature axes; Pearson summaries use only features defined in every case, MSE summaries use the common complete feature axis; no cross-dataset ranking"})
+            "common_detection_ap_feature_ids": common_ap_features,
+            "common_detection_auroc_feature_ids": common_auroc_features,
+            "claim": "per-case modality metrics summarized on common spatial and feature axes; Pearson/AP/AUROC summaries use only features defined in every case, MSE summaries use the common complete feature axis; no cross-dataset ranking"})
     report = {"cases": results, "total": len(results), "scored": sum(r["status"] == "evaluated" for r in results),
               "common_domain_identity_comparisons": common_domain,
               "common_domain_modality_comparisons": common_modality,

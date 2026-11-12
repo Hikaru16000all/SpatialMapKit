@@ -99,3 +99,11 @@ def test_campaign_retains_one_modality_failure_without_discarding_another(tmp_pa
                for item in comparison["cases"])
     assert all(item["undefined_correlation_features_excluded"] == 5 - len(comparison["common_valid_correlation_feature_ids"])
                for item in comparison["cases"])
+    assert comparison["common_detection_ap_feature_ids"]
+    assert comparison["common_detection_auroc_feature_ids"]
+    assert all(item["common_detection_ap_features"] == len(comparison["common_detection_ap_feature_ids"])
+               for item in comparison["cases"])
+    assert all(item["common_detection_auroc_features"] == len(comparison["common_detection_auroc_feature_ids"])
+               for item in comparison["cases"])
+    assert all(item["common_mean_average_precision"] == pytest.approx(1)
+               and item["common_mean_auroc"] == pytest.approx(1) for item in comparison["cases"])
