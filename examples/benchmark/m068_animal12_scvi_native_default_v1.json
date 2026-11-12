@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "scvi_latent",
+  "spatial": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/prepared/benchmark_split_v1/spatial_test_animal_12.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/prepared/benchmark_split_v1/reference_train.h5ad",
+  "output": "/data/linzishu/spatialmapkit/outputs/m068_animal12_scvi_native_default_v1",
+  "method_parameters": {
+    "max_epochs": 200,
+    "seed": 0,
+    "batch_size": 128,
+    "n_latent": 10
+  },
+  "budget": {
+    "memory_gib": 16,
+    "disk_gib": 4,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 4
+  }
+}
