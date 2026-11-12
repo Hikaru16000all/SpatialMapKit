@@ -207,7 +207,7 @@ Estimates are conservative planning bounds, not measured guarantees. RSS is samp
 
 ## Durable jobs and developer benchmark
 
-Benchmark evaluator manifests may include evaluator-only categorical `label_truth` for anatomical-region or cell-type ARI. See [label evaluation](docs/LABEL_EVALUATION.md); these scores are auxiliary label agreement, not identity accuracy.
+Benchmark evaluator manifests may include evaluator-only categorical `label_truth`: cell mappings report region/type ARI and spot-capacity mappings report label-composition divergence. They can point to existing `mapping_file` outputs to avoid rerunning methods. See [label evaluation](docs/LABEL_EVALUATION.md); these are auxiliary label agreement metrics, not identity accuracy.
 
 ```text
 spatialmapkit submit CONFIG --job-directory NEW_JOB_DIRECTORY

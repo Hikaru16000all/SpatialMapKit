@@ -49,7 +49,10 @@ def declared_benchmark_paths(kind, config):
             paths.extend(declared_paths("mapping", method_config))
     else:
         for case in manifest["cases"]:
-            paths.append(case["run_directory"])
+            if "run_directory" in case:
+                paths.append(case["run_directory"])
+            if "mapping_file" in case:
+                paths.append(case["mapping_file"])
             if "identity_truth" in case:
                 paths.append(case["identity_truth"])
             if "label_truth" in case:
@@ -111,6 +114,14 @@ def inspect_benchmark_evaluation(config):
         raise ContractError("benchmark evaluation output must be a new directory under an existing parent")
     estimates = []
     for case in manifest["cases"]:
+        mapping_path = Path(case["mapping_file"]) if "mapping_file" in case else Path(case["run_directory"]) / "mapping.json"
+        mapping_memory_mib = case.get("mapping_memory_mib", 512)
+        if not isinstance(mapping_memory_mib, int) or isinstance(mapping_memory_mib, bool) or mapping_memory_mib < 1:
+            raise ContractError("mapping_memory_mib must be a positive integer")
+        estimated_mapping_bytes = mapping_path.stat().st_size * 8 + 64 * 1024**2
+        if estimated_mapping_bytes > mapping_memory_mib * 1024**2:
+            raise ResourceLimit("mapping JSON size exceeds its declared evaluation memory budget")
+        estimates.append(estimated_mapping_bytes)
         for spec in case.get("modality_truth", {}).values():
             memory_mib = spec.get("memory_mib", 512)
             if not isinstance(memory_mib, int) or isinstance(memory_mib, bool) or memory_mib < 1:

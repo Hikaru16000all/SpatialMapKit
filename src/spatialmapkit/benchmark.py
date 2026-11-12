@@ -159,12 +159,19 @@ def read_manifest(path, kind):
     if not isinstance(cases, list) or not cases:
         raise ContractError("nonempty benchmark cases required")
     seen = set()
-    required_case = {"case_id", "dataset_id", "config"} if kind == "run" else {"case_id", "dataset_id", "run_directory"}
+    required_case = {"case_id", "dataset_id", "config"} if kind == "run" else {"case_id", "dataset_id"}
     split_fields = {"split_manifest", "unit_id"}
-    allowed_case = required_case | split_fields if kind == "run" else required_case | {"identity_truth", "modality_truth", "label_truth", "label_truth_memory_mib"} | split_fields
+    allowed_case = required_case | split_fields if kind == "run" else required_case | {"run_directory", "mapping_file", "mapping_memory_mib", "identity_truth", "modality_truth", "label_truth", "label_truth_memory_mib"} | split_fields
     for case in cases:
         if not isinstance(case, dict) or not required_case <= set(case) or set(case) - allowed_case:
             raise ContractError("case fields must exactly match the run or evaluator schema")
+        if kind != "run" and (("run_directory" in case) == ("mapping_file" in case)):
+            raise ContractError("evaluator case requires exactly one of run_directory or mapping_file")
+        if "mapping_file" in case and ("modality_truth" in case or "split_manifest" in case):
+            raise ContractError("mapping_file cases support identity/label truth only; modality and split evaluation require run_directory")
+        if "mapping_memory_mib" in case and (not isinstance(case["mapping_memory_mib"], int)
+                or isinstance(case["mapping_memory_mib"], bool) or case["mapping_memory_mib"] < 1):
+            raise ContractError("mapping_memory_mib must be a positive integer")
         if kind != "run" and not ({"identity_truth", "modality_truth", "label_truth"} & set(case)):
             raise ContractError("evaluator requires identity_truth, modality_truth and/or label_truth")
         if "label_truth_memory_mib" in case and (
@@ -179,7 +186,7 @@ def read_manifest(path, kind):
         seen.add(identifier)
         if set(case) & split_fields and not split_fields <= set(case):
             raise ContractError("split_manifest and unit_id must be provided together")
-        for field in ({"config"} if kind == "run" else {"run_directory", "identity_truth", "label_truth"} & set(case)) | ({"split_manifest"} & set(case)):
+        for field in ({"config"} if kind == "run" else {"run_directory", "mapping_file", "identity_truth", "label_truth"} & set(case)) | ({"split_manifest"} & set(case)):
             if not isinstance(case[field], str) or not case[field]:
                 raise ContractError("case paths must be nonempty strings")
             case[field] = str((path.parent / case[field]).resolve())
@@ -375,20 +382,29 @@ def evaluate_campaign(manifest_path, output_path):
     label_cases = []
     for case in manifest["cases"]:
         record = {"case_id": case["case_id"], "dataset_id": case["dataset_id"]}
-        directory = Path(case["run_directory"])
+        directory = Path(case["run_directory"]) if "run_directory" in case else None
         try:
-            if "split_binding" in case:
+            if "split_binding" in case and directory is not None:
                 campaign_manifest = json.loads((directory.parent / "manifest.json").read_text(encoding="utf-8"))
                 run_cases = {item["case_id"]: item for item in campaign_manifest.get("cases", [])}
                 run_case = run_cases.get(case["case_id"], {})
                 if run_case.get("split_binding") != case["split_binding"]:
                     raise ContractError("evaluator split binding does not match the method campaign")
                 record["split_binding"] = case["split_binding"]
-            usage = json.loads((directory / "resource_usage.json").read_text(encoding="utf-8"))
-            completion = json.loads((directory / "result.json").read_text(encoding="utf-8"))
-            if usage.get("worker_exit_code") != 0 or usage.get("termination_reason") or completion.get("status") != "completed":
-                raise ContractError("run is not supervisor-verified complete")
-            payload = json.loads((directory / "mapping.json").read_text(encoding="utf-8"))
+            if directory is not None:
+                usage = json.loads((directory / "resource_usage.json").read_text(encoding="utf-8"))
+                completion = json.loads((directory / "result.json").read_text(encoding="utf-8"))
+                if usage.get("worker_exit_code") != 0 or usage.get("termination_reason") or completion.get("status") != "completed":
+                    raise ContractError("run is not supervisor-verified complete")
+                mapping_path = directory / "mapping.json"
+            else:
+                usage = {}
+                mapping_path = Path(case["mapping_file"])
+            mapping_memory_mib = case.get("mapping_memory_mib", 512)
+            estimated_mapping_bytes = mapping_path.stat().st_size * 8 + 64 * 1024**2
+            if estimated_mapping_bytes > mapping_memory_mib * 1024**2:
+                raise ResourceLimit("mapping JSON exceeds its declared evaluation memory budget")
+            payload = json.loads(mapping_path.read_text(encoding="utf-8"))
             assignments = payload["assignments"]
             mapping = MappingResult(tuple(x["spatial_id"] for x in assignments), tuple(x["reference_id"] for x in assignments),
                 tuple(x["score"] for x in assignments), payload["task"], payload["provenance"])
@@ -423,6 +439,8 @@ def evaluate_campaign(manifest_path, output_path):
                 modalities = {}
                 for modality, spec in case["modality_truth"].items():
                     try:
+                        if directory is None:
+                            raise ContractError("modality evaluation requires a supervisor-verified run_directory")
                         prediction = directory / ("selected_reference_rna.h5ad" if modality == "rna" else f"transferred_{modality}.h5ad")
                         modalities[modality] = evaluate_modality(prediction, spec["observed"],
                             evidence=spec["evidence"], memory_mib=spec.get("memory_mib", 512),
@@ -525,10 +543,46 @@ def evaluate_campaign(manifest_path, output_path):
     label_groups = {}
     for item in label_cases:
         kind = item["truth"]["label_kind"]
-        label_groups.setdefault((item["dataset_id"], kind), []).append(item)
+        label_groups.setdefault((item["dataset_id"], item["mapping"].task, kind), []).append(item)
     common_labels = []
-    for (dataset_id, label_kind), items in sorted(label_groups.items()):
+    for (dataset_id, task, label_kind), items in sorted(label_groups.items()):
         if len(items) < 2:
+            continue
+        if task == "spot_capacity":
+            predicted_ids = [set(item["mapping"].spatial_ids) for item in items]
+            annotated_ids = [set(item["truth"]["spatial_label_proportions"]) for item in items]
+            candidates = set.intersection(*predicted_ids, *annotated_ids)
+            consistent_ids = sorted(spot_id for spot_id in candidates
+                if all(item["truth"]["spatial_label_proportions"][spot_id]
+                       == items[0]["truth"]["spatial_label_proportions"][spot_id] for item in items))
+            assignments = [dict(zip(item["mapping"].spatial_ids, item["mapping"].reference_ids)) for item in items]
+            selected_references = {assignment[spot_id] for assignment in assignments for spot_id in consistent_ids}
+            common_reference_ids = {reference_id for reference_id in selected_references
+                if all(reference_id in item["truth"]["reference_labels"] for item in items)
+                and len({item["truth"]["reference_labels"][reference_id] for item in items}) == 1}
+            shared_ids = [spot_id for spot_id in consistent_ids
+                if all(all(reference_id in common_reference_ids for mapped_spot, reference_id
+                           in zip(item["mapping"].spatial_ids, item["mapping"].reference_ids)
+                           if mapped_spot == spot_id) for item in items)]
+            per_case = []
+            for item in items:
+                selected = [(spot, ref, score) for spot, ref, score in zip(
+                    item["mapping"].spatial_ids, item["mapping"].reference_ids, item["mapping"].scores)
+                    if spot in shared_ids]
+                subset = MappingResult(tuple(row[0] for row in selected), tuple(row[1] for row in selected),
+                    tuple(row[2] for row in selected), "spot_capacity", item["mapping"].provenance) if selected else None
+                subset_truth = {"label_kind": label_kind,
+                    "spatial_label_proportions": {spot: item["truth"]["spatial_label_proportions"][spot]
+                                                   for spot in shared_ids},
+                    "reference_labels": item["truth"]["reference_labels"]}
+                per_case.append({"case_id": item["case_id"], "method": item["method"],
+                    "metrics": label_transfer_metrics(subset, subset_truth) if subset else None})
+            common_labels.append({"dataset_id": dataset_id, "task": task, "label_kind": label_kind,
+                "common_spatial_ids": shared_ids,
+                "truth_disagreement_excluded": len(candidates) - len(consistent_ids),
+                "reference_label_disagreement_or_missing_excluded": len(consistent_ids) - len(shared_ids),
+                "cases": per_case,
+                "claim": "per-spot label composition divergence on the common annotated domain; auxiliary evidence, not identity accuracy"})
             continue
         predicted_ids = [set(item["mapping"].spatial_ids) for item in items]
         annotated_ids = [set(item["truth"]["spatial_labels"]) for item in items]
@@ -562,7 +616,7 @@ def evaluate_campaign(manifest_path, output_path):
                 "reference_labels": item["truth"]["reference_labels"]}
             per_case.append({"case_id": item["case_id"], "method": item["method"],
                 "metrics": label_transfer_metrics(subset, subset_truth)})
-        common_labels.append({"dataset_id": dataset_id, "label_kind": label_kind,
+        common_labels.append({"dataset_id": dataset_id, "task": task, "label_kind": label_kind,
             "common_spatial_ids": shared_ids,
             "truth_disagreement_excluded": len(candidates) - len(consistent_ids),
             "reference_label_disagreement_or_missing_excluded": len(consistent_ids) - len(shared_ids),
