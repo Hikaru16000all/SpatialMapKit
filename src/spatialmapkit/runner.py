@@ -30,7 +30,7 @@ def stop_tree(process):
 
 
 def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", inspection=None):
-    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker", "spatialmapkit.segmentation_worker", "spatialmapkit.snare_control_worker"}:
+    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker", "spatialmapkit.segmentation_worker", "spatialmapkit.segmentation_spot_worker", "spatialmapkit.snare_control_worker"}:
         raise ValueError("unregistered bounded operation worker")
     if inspection is None:
         inspect_run(config)

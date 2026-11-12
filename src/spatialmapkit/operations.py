@@ -3,7 +3,7 @@ from pathlib import Path
 
 from .errors import ContractError
 
-OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control")
+OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control", "segmentation_spot_evaluation")
 
 
 def operation_api(kind):
@@ -22,6 +22,9 @@ def operation_api(kind):
     if kind == "segmentation":
         from .segmentation import load_segmentation_config, inspect_segmentation
         return load_segmentation_config, inspect_segmentation, "spatialmapkit.segmentation_worker"
+    if kind == "segmentation_spot_evaluation":
+        from .spot_evaluation import load_spot_evaluation_config, inspect_spot_evaluation
+        return load_spot_evaluation_config, inspect_spot_evaluation, "spatialmapkit.segmentation_spot_worker"
     raise ContractError("unknown registered operation")
 
 
@@ -48,6 +51,8 @@ def declared_paths(kind, config):
         paths.append(config["image"])
         if "prepared_model_bundle" in config:
             paths.extend(str(Path(config["prepared_model_bundle"]) / name) for name in ("source.json", "model.zip"))
+    elif kind == "segmentation_spot_evaluation":
+        paths.extend([config["labels"], config["positions"], config["scalefactors"]])
     else:
         raise ContractError("unknown registered operation")
     return paths
