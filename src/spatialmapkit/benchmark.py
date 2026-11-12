@@ -290,7 +290,12 @@ def run_campaign(manifest_path, output_directory):
     for case in manifest["cases"]:
         identifier = case["case_id"]
         try:
-            inspections[identifier] = {"status": "passed", **inspect_run(configs[identifier])}
+            # The per-case destination is newly created inside the campaign.
+            # A method config's standalone output may already exist and must
+            # not make an otherwise valid campaign appear infeasible.
+            preflight_config = dict(configs[identifier],
+                output=str(root.parent / f".{root.name}.{identifier}.preflight"))
+            inspections[identifier] = {"status": "passed", **inspect_run(preflight_config)}
         except Exception as exc:
             inspections[identifier] = {"status": "failed", "error_type": type(exc).__name__,
                                        "reason": str(exc)}

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "/data/linzishu/spatialmapkit/data/snare_cell_heldout_v2/evaluate.json",
+  "output": "../../../outputs/snare_cell_heldout_v2/mcp_evaluation_example_v1",
+  "budget": {
+    "memory_gib": 8.5,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 1
+  }
+}

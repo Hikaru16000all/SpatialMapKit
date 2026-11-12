@@ -37,11 +37,11 @@ def tools():
         {"name": "get_job_status", "description": "Query detached job outcome and verify any live process by PID, creation time and command.",
          "inputSchema": {"type": "object", "properties": {"job_directory": {"type": "string"}},
              "required": ["job_directory"], "additionalProperties": False}},
-        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, segmentation/spot overlap evaluation or paired-assay-control configuration without running it.",
+        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, paired-assay control, truth-free benchmark campaign or separate benchmark evaluator config without running it.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}},
              "required": ["config_path", "operation"], "additionalProperties": False}},
-        {"name": "submit_operation", "description": "Submit an explicitly authorized registered operation under declared budgets; no arbitrary shell or evaluator access.",
+        {"name": "submit_operation", "description": "Submit an explicitly authorized registered operation under declared budgets. benchmark_run never reads truth; benchmark_evaluation is a separate job and is the only campaign operation that reads evaluator truth. No arbitrary shell access.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}, "job_directory": {"type": "string"},
              "execute": {"type": "boolean", "const": True}},
@@ -148,7 +148,7 @@ def serve(root, *, source=None, sink=None):
                 initialized = True
                 result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {"listChanged": False}},
                           "serverInfo": {"name": "spatialmapkit", "version": __version__},
-                          "instructions": "Mapping tools operate only inside the configured root. Truth evaluation is separate. Native training may require long tool-call timeouts."}
+                          "instructions": "All operation configs and declared paths must remain inside the configured root. Benchmark runs and evaluator campaigns are separate registered jobs; only benchmark_evaluation reads evaluator truth. Query detached job status to verify completion. Native training may require long tool-call timeouts."}
             elif not initialized:
                 raise ContractError("initialize must precede tool use")
             elif method == "ping":

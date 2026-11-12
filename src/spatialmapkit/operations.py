@@ -3,13 +3,20 @@ from pathlib import Path
 
 from .errors import ContractError
 
-OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control", "segmentation_spot_evaluation")
+OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
+              "segmentation_spot_evaluation", "benchmark_run", "benchmark_evaluation")
 
 
 def operation_api(kind):
     if kind == "snare_control":
         from .snare_control import load_control_config, inspect_control
         return load_control_config, inspect_control, "spatialmapkit.snare_control_worker"
+    if kind == "benchmark_run":
+        from .benchmark_ops import load_benchmark_run_config, inspect_benchmark_run
+        return load_benchmark_run_config, inspect_benchmark_run, "spatialmapkit.benchmark_run_worker"
+    if kind == "benchmark_evaluation":
+        from .benchmark_ops import load_benchmark_evaluation_config, inspect_benchmark_evaluation
+        return load_benchmark_evaluation_config, inspect_benchmark_evaluation, "spatialmapkit.benchmark_evaluation_worker"
     if kind == "mapping":
         from .workflow import load_config, inspect_run
         return load_config, inspect_run, "spatialmapkit.worker"
@@ -29,6 +36,9 @@ def operation_api(kind):
 
 
 def declared_paths(kind, config):
+    if kind in {"benchmark_run", "benchmark_evaluation"}:
+        from .benchmark_ops import declared_benchmark_paths
+        return declared_benchmark_paths(kind, config)
     paths = [config["output"]]
     if kind == "snare_control":
         from .snare_control import source_paths
