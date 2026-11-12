@@ -103,6 +103,20 @@ def main(argv=None):
     h5ad_audit.add_argument("--output", type=Path, required=True)
     h5ad_audit.add_argument("--memory-mib", type=int, default=512)
     h5ad_audit.add_argument("--block-rows", type=int, default=256)
+    merfish_stage = commands.add_parser("stage-merfish-csv", help="stage a full MERFISH cell-by-gene CSV without label columns")
+    merfish_stage.add_argument("--counts", type=Path, required=True)
+    merfish_stage.add_argument("--genes", type=Path, required=True)
+    merfish_stage.add_argument("--dataset-id", required=True)
+    merfish_stage.add_argument("--export-version", required=True, help="use an explicit source description when software version is unknown")
+    merfish_stage.add_argument("--output", type=Path, required=True)
+    merfish_stage.add_argument("--memory-mib", type=int, default=512)
+    merfish_audit = commands.add_parser("audit-merfish-csv", help="compare every imported MERFISH count, ID and centroid to source CSVs")
+    merfish_audit.add_argument("--counts", type=Path, required=True)
+    merfish_audit.add_argument("--genes", type=Path, required=True)
+    merfish_audit.add_argument("--imported", type=Path, required=True)
+    merfish_audit.add_argument("--output", type=Path, required=True)
+    merfish_audit.add_argument("--memory-mib", type=int, default=512)
+    merfish_audit.add_argument("--block-rows", type=int, default=256)
     transfer_audit = commands.add_parser("audit-mapping-transfer", help="compare every selected reference row to original values by stable IDs")
     transfer_audit.add_argument("--reference", type=Path, required=True)
     transfer_audit.add_argument("--selected", type=Path, required=True)
@@ -174,6 +188,16 @@ def main(argv=None):
             from .source_audit import audit_h5ad_import
             from .workflow import write_json
             result = audit_h5ad_import(args.source, args.imported,
+                memory_mib=args.memory_mib, block_rows=args.block_rows)
+            write_json(args.output, result)
+        elif args.command == "stage-merfish-csv":
+            from .merfish_csv import stage_merfish_csv
+            result = stage_merfish_csv(args.counts, args.genes, args.output,
+                dataset_id=args.dataset_id, export_version=args.export_version, memory_mib=args.memory_mib)
+        elif args.command == "audit-merfish-csv":
+            from .merfish_csv import audit_merfish_csv
+            from .workflow import write_json
+            result = audit_merfish_csv(args.counts, args.genes, args.imported,
                 memory_mib=args.memory_mib, block_rows=args.block_rows)
             write_json(args.output, result)
         elif args.command == "audit-mapping-transfer":
