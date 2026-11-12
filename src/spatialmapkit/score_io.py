@@ -10,7 +10,8 @@ from .workflow import write_json
 
 
 def write_score_graph(directory, *, row_indices, column_indices, scores, spatial_ids, reference_ids,
-                      method_id, source_version, score_semantics, adaptation):
+                      method_id, source_version, score_semantics, adaptation, environment=None,
+                      method_parameters=None, model_assets=None):
     """Export a sparse native candidate graph; every listed edge is supported."""
     root = Path(directory)
     if root.exists():
@@ -19,6 +20,18 @@ def write_score_graph(directory, *, row_indices, column_indices, scores, spatial
         raise ContractError("method/version/adaptation disclosures are required")
     if score_semantics not in {"similarity", "probability", "transport", "negative_distance"}:
         raise ContractError("unknown score semantics")
+    provenance = {
+        "environment": {} if environment is None else environment,
+        "method_parameters": {} if method_parameters is None else method_parameters,
+        "model_assets": {} if model_assets is None else model_assets,
+    }
+    for name, value in provenance.items():
+        if not isinstance(value, dict) or any(not isinstance(key, str) or not key for key in value):
+            raise ContractError(f"{name} must be a JSON object with nonempty string keys")
+        try:
+            json.dumps(value, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ContractError(f"{name} must contain finite JSON values") from exc
     spatial = checked_ids(spatial_ids, "spatial cells")
     refs = checked_ids(reference_ids, "reference pool")
     root.mkdir(parents=True)
@@ -27,7 +40,8 @@ def write_score_graph(directory, *, row_indices, column_indices, scores, spatial
     write_json(root / "manifest.json", {"schema_version": 1, "method_id": method_id,
         "source_version": source_version, "score_semantics": score_semantics,
         "orientation": "spatial_by_reference", "spatial_ids": list(spatial), "reference_ids": list(refs),
-        "adaptation": adaptation, "truth_input_used": False, "candidate_policy": "explicit_native_support"})
+        "adaptation": adaptation, "truth_input_used": False, "candidate_policy": "explicit_native_support",
+        **provenance})
 
 
 def read_score_graph(directory, expected_spatial_ids, expected_reference_ids):
@@ -42,6 +56,15 @@ def read_score_graph(directory, expected_spatial_ids, expected_reference_ids):
     for name in ("method_id", "source_version", "adaptation"):
         if not isinstance(manifest.get(name), str) or not manifest[name]:
             raise ContractError("score graph lacks source/adaptation identity")
+    for name in ("environment", "method_parameters", "model_assets"):
+        value = manifest.get(name, {})
+        if not isinstance(value, dict) or any(not isinstance(key, str) or not key for key in value):
+            raise ContractError(f"score graph {name} must be a JSON object with nonempty string keys")
+        try:
+            json.dumps(value, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ContractError(f"score graph {name} must contain finite JSON values") from exc
+        manifest.setdefault(name, value)
     if manifest.get("spatial_ids") != list(expected_spatial_ids) or manifest.get("reference_ids") != list(expected_reference_ids):
         raise ContractError("native graph axes must exactly equal complete input axes; no reindexing or pool reduction")
     with np.load(root / "edges.npz", allow_pickle=False) as archive:
