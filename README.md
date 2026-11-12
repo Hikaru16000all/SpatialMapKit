@@ -11,7 +11,7 @@ Development-stage toolkit for unique reference-cell mapping and auditable paired
 - Resource estimation before matrix loading; sampled worker-tree memory and timeout enforcement.
 - Independent identity evaluation with partial-truth coverage; constant feature correlations remain undefined.
 
-Pearson and cosine are transparent reference comparators, **not certified best-performing methods**. Tangram 1.0.4 has an experimental native-training adapter with a disclosed independent unique decoder (see `docs/TANGRAM_ADAPTATION.md`). Real-platform validation, segmentation, full benchmark SDK and scale acceptance remain under development. A bounded stdio MCP interface and toolkit Skill are implemented; broad client interoperability remains to be checked.
+Pearson and cosine are transparent reference comparators, **not certified best-performing methods**. Tangram 1.0.4 has an experimental native-training adapter with a disclosed independent unique decoder (see `docs/TANGRAM_ADAPTATION.md`). Real-platform validation, segmentation, full benchmark SDK and scale acceptance remain under development. A bounded stdio MCP interface and toolkit Skill are implemented; official MCP Python SDK interoperability is tested, while other hosts remain unchecked.
 
 ## Run from source
 
@@ -98,6 +98,19 @@ The experimental `scvi_latent` cell route requires `scvi-tools==1.2.1` and origi
 `python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute or submit explicitly authorized configs and read run/job status. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Prefer detached `submit_mapping` for long training calls, then query `get_job_status`.
 
 The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been installed into or changed the user's global skills directory.
+
+The stdio server is protocol-tested and also has an integration test against the official MCP Python client. On Linux x86_64/Python 3.12, the separate `environments/mcp-client-linux-py312.lock` pins the complete client/test environment without adding MCP dependencies to the mapping runtime:
+
+```bash
+python3.12 -m venv runtime/mcp-client-py312
+. runtime/mcp-client-py312/bin/activate
+python -m pip install --only-binary=:all: -r environments/mcp-client-linux-py312.lock
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
+pytest tests/test_mcp.py tests/test_mcp_interop.py
+```
+
+This verifies the official SDK path, not every AI host or desktop client's configuration UX.
 
 ## Platform, reconstruction and image stages
 
