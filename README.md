@@ -158,6 +158,8 @@ CosMx directories that contain only `exprMat_file.csv[.gz]` and `metadata_file.c
 
 Read `docs/PLATFORM_INGESTION.md`, `docs/BIN2CELL_ADAPTATION.md` and `docs/IMAGE_SEGMENTATION.md` for exact formats, adaptation boundaries and actual evidence. Native entrypoints cover the six requested platform families; only explicitly recorded real-export cases are qualified. Bin2cell membership/aggregation and native image segmentation are separate stages; do not confuse a working mask-input test with a validated complete HD workflow.
 
+For an existing 10x-formatted Xenium `cell_feature_matrix.h5` plus `cells.csv[.gz]`, `import-10x-reference MATRIX.h5 --cells-csv cells.csv.gz --output NEW_DIR` preserves all Gene Expression IDs/counts and the source ordered cell metadata/centroids. Controls are excluded from the RNA reference explicitly. `audit-xenium-import --source SOURCE_DIR --imported NEW_DIR/reference_rna.h5ad --genes-only --output NEW_REPORT.json` independently verifies the complete RNA axis, exact values, IDs, centroids and coordinate order. This does not import images, transcripts, masks or boundaries.
+
 ## Developer score interchange
 
 `spatialmapkit.score_io.write_score_graph` exports explicit sparse candidate edges, complete frozen spatial/reference axes, native score semantics, source version and adaptation disclosure. The `native_score_graph` workflow validates these axes, uses exact sparse full bipartite matching and transfers the selected original reference data. No top-k reduction is performed by the decoder. Producers must disclose any candidate restriction used by their own method. Probability/transport zero entries are not support. Duplicated edges, infeasible support and floating-point encodings that lose distinctions fail explicitly.
