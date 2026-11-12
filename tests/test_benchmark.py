@@ -1,5 +1,8 @@
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 
 import anndata as ad
 import numpy as np
@@ -219,3 +222,47 @@ def test_identity_comparison_uses_consistent_common_query_domain(tmp_path, monke
     assert comparison["truth_disagreement_excluded"] == 1
     assert [case["common_domain_total"] for case in comparison["cases"]] == [1, 1]
     assert [case["common_domain_accuracy"] for case in comparison["cases"]] == [1.0, 1.0]
+
+
+def test_external_method_example_runs_in_campaign_and_is_evaluated_separately(tmp_path, monkeypatch):
+    project = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("PYTHONPATH", str(project / "src"))
+    example = tmp_path / "plugin_case"
+    example.mkdir()
+    spatial = ad.AnnData(np.asarray([[1., 0.], [0., 1.]], dtype=np.float32),
+        obs=pd.DataFrame(index=["query-1", "query-2"]), var=pd.DataFrame(index=["g1", "g2"]))
+    reference = ad.AnnData(np.asarray([[1., 0.], [0., 1.], [1., 1.]], dtype=np.float32),
+        obs=pd.DataFrame(index=["reference-1", "reference-2", "reference-3"]),
+        var=pd.DataFrame(index=["g1", "g2"]))
+    spatial.write_h5ad(example / "spatial.h5ad")
+    reference.write_h5ad(example / "reference.h5ad")
+
+    producer = subprocess.run([sys.executable, str(project / "examples/method_plugin/native_score_graph.py"),
+        str(example / "score_graph")], env=dict(os.environ, PYTHONPATH=str(project / "src")),
+        capture_output=True, text=True, timeout=30)
+    assert producer.returncode == 0, producer.stderr
+
+    config = {"schema_version": 1, "task": "cell_unique", "method": "native_score_graph",
+        "spatial": "spatial.h5ad", "reference": "reference.h5ad", "score_graph": "score_graph",
+        "output": "unused_run", "budget": {"memory_gib": 1, "disk_gib": 0.001,
+        "threads": 1, "timeout_seconds": 60, "max_output_gib": 0.1}}
+    (example / "mapping.json").write_text(json.dumps(config))
+    run_manifest = tmp_path / "run_manifest.json"
+    run_manifest.write_text(json.dumps({"schema_version": 1, "cases": [
+        {"case_id": "external_demo", "dataset_id": "synthetic_plugin", "config": "plugin_case/mapping.json"}]}))
+    campaign = tmp_path / "campaign"
+    outcome = run_campaign(run_manifest, campaign)
+    assert outcome["completed"] == 1 and outcome["truth_read"] is False
+    mapping = json.loads((campaign / "external_demo/mapping.json").read_text())
+    assert mapping["provenance"]["native_score_manifest"]["method_id"] == "developer_embedding_demo"
+    assert [row["reference_id"] for row in mapping["assignments"]] == ["reference-1", "reference-2"]
+
+    truth = {"query-1": "reference-1", "query-2": "reference-2"}
+    (example / "identity_truth.json").write_text(json.dumps(truth))
+    evaluator = tmp_path / "evaluator.json"
+    evaluator.write_text(json.dumps({"schema_version": 1, "cases": [
+        {"case_id": "external_demo", "dataset_id": "synthetic_plugin",
+         "run_directory": "campaign/external_demo", "identity_truth": "plugin_case/identity_truth.json"}]}))
+    scored = evaluate_campaign(evaluator, tmp_path / "evaluation.json")
+    assert scored["scored"] == 1
+    assert scored["cases"][0]["metric"]["value"] == 1
