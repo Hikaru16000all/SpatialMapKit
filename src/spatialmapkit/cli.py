@@ -80,6 +80,13 @@ def main(argv=None):
         help="retain an explicitly selected non-truth obs covariate; repeat as needed")
     split_data.add_argument("--memory-mib", type=int, default=4096)
     split_data.add_argument("--output", type=Path, required=True)
+    paired_holdout = commands.add_parser("prepare-paired-assay-holdout",
+        help="prepare a truth-separated cell holdout from an existing 10x RNA/protein matrix")
+    paired_holdout.add_argument("source", type=Path)
+    paired_holdout.add_argument("output", type=Path)
+    paired_holdout.add_argument("--test-fraction", type=float, default=0.1)
+    paired_holdout.add_argument("--seed", type=int, default=20261113)
+    paired_holdout.add_argument("--memory-gib", type=float, default=4)
     submit = commands.add_parser("submit", help="submit a detached bounded job")
     submit.add_argument("config", type=Path)
     submit.add_argument("--job-directory", type=Path, required=True)
@@ -341,6 +348,10 @@ def main(argv=None):
             result = prepare_split_dataset(args.source, args.split_manifest, args.output,
                 unit_column=args.unit_column, partition=args.partition, memory_mib=args.memory_mib,
                 unit_id=args.unit_id, include_obs_columns=args.include_obs_column)
+        elif args.command == "prepare-paired-assay-holdout":
+            from .paired_10x import prepare_assay_holdout
+            result = prepare_assay_holdout(args.source, args.output,
+                test_fraction=args.test_fraction, seed=args.seed, memory_gib=args.memory_gib)
         elif args.command in {"benchmark-run", "benchmark-evaluate"}:
             from .benchmark import run_campaign, evaluate_campaign
             result = (run_campaign if args.command == "benchmark-run" else evaluate_campaign)(args.manifest, args.output)
