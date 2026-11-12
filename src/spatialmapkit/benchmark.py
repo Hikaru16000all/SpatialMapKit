@@ -162,6 +162,7 @@ def evaluate_campaign(manifest_path, output_path):
     if Path(output_path).exists():
         raise ContractError("evaluation output already exists")
     results = []
+    identity_cases = []
     for case in manifest["cases"]:
         record = {"case_id": case["case_id"], "dataset_id": case["dataset_id"]}
         directory = Path(case["run_directory"])
@@ -187,6 +188,8 @@ def evaluate_campaign(manifest_path, output_path):
                 try:
                     truth = json.loads(Path(case["identity_truth"]).read_text(encoding="utf-8"))
                     record["metric"] = identity_metrics(mapping, truth)
+                    identity_cases.append({"case_id": case["case_id"], "dataset_id": case["dataset_id"],
+                        "mapping": mapping, "truth": truth, "method": payload.get("provenance", {}).get("method")})
                     scored = True
                 except Exception as exc:
                     errors["identity"] = {"reason": str(exc), "error_type": type(exc).__name__}
@@ -207,7 +210,36 @@ def evaluate_campaign(manifest_path, output_path):
         except Exception as exc:
             record.update(status="unscored", reason=str(exc), error_type=type(exc).__name__)
         results.append(record)
+    # Compare identity methods only on query IDs that every successfully scored
+    # case predicted and every truth file annotated consistently.
+    by_dataset = {}
+    for item in identity_cases:
+        by_dataset.setdefault(item["dataset_id"], []).append(item)
+    common_domain = []
+    for dataset_id, items in sorted(by_dataset.items()):
+        if len(items) < 2:
+            continue
+        predicted = [set(item["mapping"].spatial_ids) for item in items]
+        annotated = [set(item["truth"]) for item in items]
+        candidate_ids = set.intersection(*predicted, *annotated)
+        shared_ids = sorted(spatial_id for spatial_id in candidate_ids
+            if len({item["truth"][spatial_id] for item in items}) == 1)
+        per_case = []
+        for item in items:
+            assignments = dict(zip(item["mapping"].spatial_ids, item["mapping"].reference_ids))
+            correct = sum(item["truth"][spatial_id] == assignments[spatial_id] for spatial_id in shared_ids)
+            per_case.append({"case_id": item["case_id"], "method": item["method"],
+                "common_domain_correct": correct, "common_domain_total": len(shared_ids),
+                "common_domain_accuracy": correct / len(shared_ids) if shared_ids else None,
+                "case_truth_annotated": len(item["truth"]),
+                "common_domain_coverage_of_case_truth": len(shared_ids) / len(item["truth"]) if item["truth"] else None})
+        common_domain.append({"dataset_id": dataset_id, "cases": per_case,
+            "common_spatial_ids": shared_ids, "common_domain_total": len(shared_ids),
+            "predicted_and_annotated_by_all_total": len(candidate_ids),
+            "truth_disagreement_excluded": len(candidate_ids) - len(shared_ids),
+            "claim": "direct identity accuracy on the intersection predicted by all successfully scored cases and consistently annotated by all their truth files; failed/unscored cases are excluded"})
     report = {"cases": results, "total": len(results), "scored": sum(r["status"] == "evaluated" for r in results),
+              "common_domain_identity_comparisons": common_domain,
               "undefined_or_failed_scores_filled": False, "composite_ranking": None,
               "claim": "separate per-case identity and declared modality evidence; no cross-dataset universal ranking"}
     write_json(output_path, report)

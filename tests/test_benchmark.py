@@ -92,3 +92,33 @@ def test_campaign_preserves_independent_failure_and_separate_evaluation(tmp_path
     assert scored["cases"][0]["metric"]["value"] == 1
     assert scored["cases"][1]["status"] == "unscored"
     assert scored["composite_ranking"] is None
+
+
+def test_identity_comparison_uses_consistent_common_query_domain(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
+    example = tmp_path / "example"
+    create_example(example)
+    run_manifest = tmp_path / "run.json"
+    run_manifest.write_text(json.dumps({"schema_version": 1, "cases": [
+        {"case_id": "method_a", "dataset_id": "shared_dataset", "config": "example/mapping.json"}]}))
+    run_campaign(run_manifest, tmp_path / "runs")
+
+    truth_a = json.loads((example / "identity_truth.json").read_text())
+    truth_b = dict(truth_a)
+    first_id = next(iter(truth_a))
+    second_id = next(spatial_id for spatial_id in truth_a if spatial_id != first_id)
+    truth_b[second_id] = "deliberately_conflicting_reference"
+    (tmp_path / "truth_a.json").write_text(json.dumps({first_id: truth_a[first_id], second_id: truth_a[second_id]}))
+    (tmp_path / "truth_b.json").write_text(json.dumps(truth_b))
+    evaluator = tmp_path / "evaluate.json"
+    evaluator.write_text(json.dumps({"schema_version": 1, "cases": [
+        {"case_id": "method_a", "dataset_id": "shared_dataset", "run_directory": "runs/method_a", "identity_truth": "truth_a.json"},
+        {"case_id": "method_b", "dataset_id": "shared_dataset", "run_directory": "runs/method_a", "identity_truth": "truth_b.json"}]}))
+
+    report = evaluate_campaign(evaluator, tmp_path / "evaluation.json")
+    comparison = report["common_domain_identity_comparisons"][0]
+    assert comparison["common_spatial_ids"] == [first_id]
+    assert comparison["predicted_and_annotated_by_all_total"] == 2
+    assert comparison["truth_disagreement_excluded"] == 1
+    assert [case["common_domain_total"] for case in comparison["cases"]] == [1, 1]
+    assert [case["common_domain_accuracy"] for case in comparison["cases"]] == [1.0, 1.0]
