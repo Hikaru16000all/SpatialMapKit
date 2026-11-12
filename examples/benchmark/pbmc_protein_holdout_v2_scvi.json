@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "scvi_latent",
+  "spatial": "/data/linzishu/spatialmapkit/data/pbmc_protein_holdout_v2/query_rna.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/data/pbmc_protein_holdout_v2/train_rna.h5ad",
+  "paired_modalities": {
+    "protein": "/data/linzishu/spatialmapkit/data/pbmc_protein_holdout_v2/train_protein.h5ad"
+  },
+  "output": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_scvi_campaign_v1/scvi",
+  "method_parameters": {
+    "max_epochs": 200,
+    "seed": 0,
+    "batch_size": 128,
+    "n_latent": 10
+  },
+  "budget": {
+    "memory_gib": 24,
+    "disk_gib": 2,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 2
+  }
+}
