@@ -89,6 +89,12 @@ python -m spatialmapkit evaluate outputs/run_001/mapping.json --identity-truth t
 
 `truth.json` maps spatial IDs to reference IDs. Partial truth reports its denominator; this file never enters mapping configuration.
 
+For workflows that transfer selected measured rows from a larger reference, `audit-mapping-transfer` compares every selected value to the original reference by stable cell and feature IDs, using backed H5AD reads and an explicit memory budget. It verifies transfer fidelity, **not mapping accuracy**:
+
+```bash
+python -m spatialmapkit audit-mapping-transfer --reference reference_rna.h5ad --selected selected_reference_rna.h5ad --output transfer_audit.json --memory-mib 8192 --block-features 128
+```
+
 For paired observed ATAC/protein or held-out features, use the separate `evaluate-modality` command or evaluator-only campaign `modality_truth` specifications. Both cell and feature axes are aligned by complete IDs, undefined correlations retain coverage, and modality failures remain separate. See [modality evaluation](docs/MODALITY_EVALUATION.md) for exact schema, memory controls, and evidence limits.
 
 The experimental `scvi_latent` cell route requires `scvi-tools==1.2.1` and original integer RNA counts in both domains. Set `method_parameters` to `{"max_epochs": 200, "seed": 0, "batch_size": 128, "n_latent": 10}` or explicitly revise those controls. It uses a joint native RNA representation followed by disclosed project distance scores and exact unique matching. Paired observed ATAC/protein rows are transferred after matching; ATAC-only/protein-only query integration is not implemented by this route. See [adaptation and qualification limits](docs/SCVI_LATENT_ADAPTATION.md). No validated recommendation is claimed.

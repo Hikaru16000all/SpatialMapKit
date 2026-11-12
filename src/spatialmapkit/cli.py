@@ -87,6 +87,12 @@ def main(argv=None):
     audit.add_argument("--imported", type=Path, required=True)
     audit.add_argument("--positions", type=Path)
     audit.add_argument("--output", type=Path, required=True)
+    transfer_audit = commands.add_parser("audit-mapping-transfer", help="compare every selected reference row to original values by stable IDs")
+    transfer_audit.add_argument("--reference", type=Path, required=True)
+    transfer_audit.add_argument("--selected", type=Path, required=True)
+    transfer_audit.add_argument("--output", type=Path, required=True)
+    transfer_audit.add_argument("--block-features", type=int, default=128)
+    transfer_audit.add_argument("--memory-mib", type=int, default=512)
     for name in ("inspect", "run"):
         command = commands.add_parser(name)
         command.add_argument("config", type=Path)
@@ -147,6 +153,12 @@ def main(argv=None):
             from .source_audit import audit_xenium_import
             from .workflow import write_json
             result = audit_xenium_import(args.source, args.imported, spatialdata_path=args.spatialdata)
+            write_json(args.output, result)
+        elif args.command == "audit-mapping-transfer":
+            from .source_audit import audit_mapping_transfer
+            from .workflow import write_json
+            result = audit_mapping_transfer(args.reference, args.selected,
+                block_features=args.block_features, memory_mib=args.memory_mib)
             write_json(args.output, result)
         elif args.command == "stage-xenium":
             from .datasets import stage_xenium_assets

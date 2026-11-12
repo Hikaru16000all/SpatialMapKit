@@ -6,8 +6,8 @@ import pytest
 import json
 from scipy import sparse
 
-from spatialmapkit.errors import ContractError
-from spatialmapkit.source_audit import audit_10x_import, audit_xenium_import, audit_xenium_boundaries
+from spatialmapkit.errors import ContractError, ResourceLimit
+from spatialmapkit.source_audit import audit_10x_import, audit_xenium_import, audit_xenium_boundaries, audit_mapping_transfer
 
 
 def test_original_count_audit_detects_numerical_corruption(tmp_path):
@@ -113,3 +113,46 @@ def test_source_polygon_audit_detects_vertex_and_transform_changes(tmp_path):
     sdata.shapes["cell_boundaries"].loc["c1", "geometry"] = Polygon(vertices * 2)
     with pytest.raises(ContractError, match="vertices"):
         audit_xenium_boundaries(tmp_path, sdata)
+
+
+def test_mapping_transfer_audit_aligns_reordered_axes_and_detects_corruption(tmp_path):
+    reference = ad.AnnData(sparse.csr_matrix([[1, 0, 3], [0, 4, 5], [6, 7, 0]], dtype=np.int32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    reference_path = tmp_path / "reference.h5ad"
+    reference.write_h5ad(reference_path)
+    selected = reference[[2, 0], [2, 0, 1]].copy()
+    selected.obs["reference_id"] = ["r3", "r1"]
+    selected.obs["spatial_id"] = ["s2", "s1"]
+    selected.obs_names = ["assignment:0", "assignment:1"]
+    selected.uns["spatialmapkit_transfer"] = {
+        "value_semantics": "selected_original_measurements", "generated_values": False}
+    selected_path = tmp_path / "selected.h5ad"
+    selected.write_h5ad(selected_path)
+    report = audit_mapping_transfer(reference_path, selected_path, block_features=1)
+    assert report["exact_original_values"] is True
+    assert report["selected_cells"] == 2 and report["reference_features"] == 3
+
+    selected.X = selected.X.copy()
+    selected.X[0, 0] = 99
+    selected.write_h5ad(selected_path)
+    with pytest.raises(ContractError, match="value differs for spatial_id=s2"):
+        audit_mapping_transfer(reference_path, selected_path, block_features=1)
+
+
+def test_mapping_transfer_audit_requires_ids_budget_and_value_disclosure(tmp_path):
+    reference = ad.AnnData(np.asarray([[1., 2.], [3., 4.]]),
+        obs=pd.DataFrame(index=["r1", "r2"]), var=pd.DataFrame(index=["g1", "g2"]))
+    selected = reference[[0]].copy()
+    selected.obs["reference_id"] = ["r1"]
+    selected.obs["spatial_id"] = ["s1"]
+    selected.uns["spatialmapkit_transfer"] = {
+        "value_semantics": "selected_original_measurements", "generated_values": False}
+    reference_path, selected_path = tmp_path / "reference.h5ad", tmp_path / "selected.h5ad"
+    reference.write_h5ad(reference_path)
+    selected.write_h5ad(selected_path)
+    with pytest.raises(ResourceLimit, match="memory_mib"):
+        audit_mapping_transfer(reference_path, selected_path, memory_mib=1)
+    selected.uns["spatialmapkit_transfer"]["generated_values"] = True
+    selected.write_h5ad(selected_path)
+    with pytest.raises(ContractError, match="original-measurement provenance"):
+        audit_mapping_transfer(reference_path, selected_path)

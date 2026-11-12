@@ -95,6 +95,75 @@ def audit_xenium_boundaries(source_directory, sdata):
             "claim": "exact source geometry and metadata preservation; not independent segmentation accuracy"}
 
 
+def audit_mapping_transfer(reference_path, selected_path, *, block_features=128, memory_mib=512):
+    """Compare every selected reference measurement to its original row by stable IDs."""
+    for name, value in (("block_features", block_features), ("memory_mib", memory_mib)):
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise ContractError(f"{name} must be a positive integer")
+    reference = ad.read_h5ad(reference_path, backed="r")
+    try:
+        selected = ad.read_h5ad(selected_path, backed="r")
+        try:
+            reference_ids = checked_ids(reference.obs_names.tolist(), "reference IDs")
+            selected_reference_ids = checked_ids(
+                selected.obs["reference_id"].tolist() if "reference_id" in selected.obs else [],
+                "selected reference IDs")
+            selected_spatial_ids = checked_ids(
+                selected.obs["spatial_id"].tolist() if "spatial_id" in selected.obs else [],
+                "selected spatial IDs")
+            reference_features = checked_ids(reference.var_names.tolist(), "reference features")
+            selected_features = checked_ids(selected.var_names.tolist(), "selected features")
+            if (not selected_reference_ids or not selected_spatial_ids
+                    or len(selected_reference_ids) != len(selected_spatial_ids)
+                    or len(selected_reference_ids) != selected.n_obs):
+                raise ContractError("selected transfer requires complete reference_id and spatial_id axes")
+            if len(reference_features) != len(selected_features) or set(reference_features) != set(selected_features):
+                raise ContractError("selected transfer must retain the complete reference feature axis")
+            transfer = selected.uns.get("spatialmapkit_transfer", {})
+            if (bool(transfer.get("generated_values", True))
+                    or transfer.get("value_semantics") != "selected_original_measurements"):
+                raise ContractError("selected transfer lacks original-measurement provenance")
+            row_lookup = {identifier: index for index, identifier in enumerate(reference_ids)}
+            missing = [identifier for identifier in selected_reference_ids if identifier not in row_lookup]
+            if missing:
+                raise ContractError(f"selected transfer references {len(missing)} unknown reference IDs")
+            column_lookup = {feature: index for index, feature in enumerate(reference_features)}
+            reference_rows = [row_lookup[identifier] for identifier in selected_reference_ids]
+            reference_columns = [column_lookup[feature] for feature in selected_features]
+            row_span_bytes = len(selected_reference_ids) * len(selected_features) * 32
+            block_bytes = len(selected_reference_ids) * min(block_features, len(selected_features)) * 64
+            estimated = row_span_bytes + block_bytes + 64 * 1024**2
+            if estimated > memory_mib * 1024**2:
+                raise ResourceLimit("transfer audit estimate exceeds declared memory_mib; explicitly revise budget")
+            original_rows = reference.X[reference_rows, :]
+            for start in range(0, len(selected_features), block_features):
+                stop = min(start + block_features, len(selected_features))
+                columns = reference_columns[start:stop]
+                expected = original_rows[:, columns]
+                observed = selected.X[:, start:stop]
+                expected = expected.toarray() if sparse.issparse(expected) else np.asarray(expected)
+                observed = observed.toarray() if sparse.issparse(observed) else np.asarray(observed)
+                if not np.isfinite(expected).all() or not np.isfinite(observed).all():
+                    raise ContractError("selected transfer contains nonfinite measured values")
+                mismatch = np.argwhere(expected != observed)
+                if len(mismatch):
+                    row, column = mismatch[0]
+                    raise ContractError(
+                        f"selected measured value differs for spatial_id={selected_spatial_ids[row]} "
+                        f"reference_id={selected_reference_ids[row]} feature={selected_features[start + column]}")
+            return {"status": "passed", "reference": str(Path(reference_path).resolve()),
+                "selected": str(Path(selected_path).resolve()), "selected_cells": len(selected_reference_ids),
+                "reference_features": len(selected_features), "exact_original_values": True,
+                "complete_reference_and_feature_id_alignment": True,
+                "estimated_working_bytes": estimated, "memory_mib": memory_mib,
+                "block_features": block_features,
+                "claim": "every selected measurement exactly equals its original reference row by stable IDs; not mapping accuracy"}
+        finally:
+            selected.file.close()
+    finally:
+        reference.file.close()
+
+
 def audit_10x_import(counts_path, imported_path, *, positions_path=None, memory_gib=2):
     imported = ad.read_h5ad(imported_path)
     estimated = 0
