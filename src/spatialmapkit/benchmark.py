@@ -10,7 +10,7 @@ from .errors import ContractError, ResourceLimit
 from .evaluation import identity_metrics
 from .matching import MappingResult
 from .runner import run_bounded
-from .workflow import code_identity, load_config, write_json
+from .workflow import code_identity, inspect_run, load_config, write_json
 
 
 def frozen_group_split(units, *, group_kind, seed=0):
@@ -286,6 +286,14 @@ def run_campaign(manifest_path, output_directory):
     for case in manifest["cases"]:
         if "split_binding" in case:
             validate_split_run_inputs(configs[case["case_id"]], case["split_binding"])
+    inspections = {}
+    for case in manifest["cases"]:
+        identifier = case["case_id"]
+        try:
+            inspections[identifier] = {"status": "passed", **inspect_run(configs[identifier])}
+        except Exception as exc:
+            inspections[identifier] = {"status": "failed", "error_type": type(exc).__name__,
+                                       "reason": str(exc)}
     root.mkdir(parents=True)
     write_json(root / "manifest.json", dict(manifest, code_version=code_identity(), truth_read=False))
     start = time.monotonic()
@@ -296,16 +304,20 @@ def run_campaign(manifest_path, output_directory):
         remaining = manifest["total_timeout_seconds"] - (time.monotonic() - start)
         timeout = config.get("budget", {}).get("timeout_seconds", 1800)
         record = {"case_id": identifier, "dataset_id": case["dataset_id"], "method": config["method"],
-                  "task": config["task"], "run_directory": config["output"], "formal_result": False}
+                  "task": config["task"], "run_directory": config["output"], "formal_result": False,
+                  "preflight": inspections[identifier]}
         if "split_binding" in case:
             record["split_binding"] = case["split_binding"]
-        if timeout > remaining:
+        if inspections[identifier]["status"] != "passed":
+            record.update(status="preflight_failed", error_type=inspections[identifier]["error_type"],
+                          reason=inspections[identifier]["reason"])
+        elif timeout > remaining:
             record.update(status="budget_blocked", reason="declared case timeout does not fit remaining campaign budget")
         else:
             snapshot = root / f"{identifier}.config.json"
             write_json(snapshot, config)
             try:
-                result = run_bounded(snapshot, config)
+                result = run_bounded(snapshot, config, inspection=inspections[identifier])
                 resource = json.loads((Path(config["output"]) / "resource_usage.json").read_text(encoding="utf-8"))
                 record.update(status="completed", result=result, resource_usage=resource)
             except Exception as exc:
@@ -314,9 +326,27 @@ def run_campaign(manifest_path, output_directory):
         # Append-only progress remains readable even if a later case fails.
         with (root / "progress.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
+    resource_rows = []
+    for record in outcomes:
+        inspection = record.get("preflight", {})
+        usage = record.get("resource_usage", {})
+        case_config = configs[record["case_id"]]
+        resource_rows.append({"case_id": record["case_id"], "dataset_id": record["dataset_id"],
+            "method": record["method"], "task": record["task"], "status": record["status"],
+            "budget": case_config.get("budget", {}),
+            "estimated_working_bytes": inspection.get("estimated_working_bytes"),
+            "available_memory_bytes_at_preflight": inspection.get("available_memory_bytes"),
+            "free_disk_bytes_at_preflight": inspection.get("free_disk_bytes"),
+            "sampled_peak_tree_rss_bytes": usage.get("sampled_peak_tree_rss_bytes"),
+            "wall_seconds": usage.get("wall_seconds"), "output_bytes": usage.get("output_bytes"),
+            "cpu_affinity_status": usage.get("cpu_affinity_status"),
+            "termination_reason": usage.get("termination_reason"),
+            "preflight_error": record.get("reason") if record["status"] == "preflight_failed" else None})
     report = {"status": "campaign_attempts_finished", "truth_read": False,
               "total": len(outcomes), "completed": sum(r["status"] == "completed" for r in outcomes),
               "elapsed_seconds": time.monotonic() - start, "cases": outcomes,
+              "resource_summary": {"basis": "estimated preflight and sampled supervisor measurements are separate",
+                                   "cases": resource_rows},
               "no_accuracy_or_ranking_generated": True}
     write_json(root / "summary.json", report)
     return report

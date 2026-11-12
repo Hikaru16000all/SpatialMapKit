@@ -181,8 +181,15 @@ def test_campaign_preserves_independent_failure_and_separate_evaluation(tmp_path
         {"case_id": "valid", "dataset_id": "synthetic", "config": "example/mapping.json"}]}))
     report = run_campaign(manifest, tmp_path / "campaign")
     assert report["completed"] == 1 and report["total"] == 2
-    assert report["cases"][0]["status"] == "failed"
+    assert report["cases"][0]["status"] == "preflight_failed"
     assert report["truth_read"] is False
+    resource_rows = {row["case_id"]: row for row in report["resource_summary"]["cases"]}
+    assert resource_rows["valid"]["estimated_working_bytes"] > 0
+    assert resource_rows["valid"]["sampled_peak_tree_rss_bytes"] > 0
+    assert resource_rows["valid"]["wall_seconds"] > 0
+    assert resource_rows["valid"]["output_bytes"] > 0
+    assert resource_rows["budget_failure"]["status"] == "preflight_failed"
+    assert resource_rows["budget_failure"]["estimated_working_bytes"] is None
     evaluation = tmp_path / "evaluator.json"
     evaluation.write_text(json.dumps({"schema_version": 1, "cases": [
         {"case_id": "valid", "dataset_id": "synthetic", "run_directory": "campaign/valid", "identity_truth": "example/identity_truth.json"},
