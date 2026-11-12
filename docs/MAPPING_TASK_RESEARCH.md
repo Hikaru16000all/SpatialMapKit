@@ -1,0 +1,49 @@
+# Mapping task and method research
+
+Updated 2026-11-12. This note supports the user decision on task scope. It does not change the current strict identity-assignment contract or claim a method ranking for SpatialMapKit.
+
+## Product users
+
+- **Mapping users** need source-preserving import, an explicit choice of task and method, resource preflight, interpretable outputs, and an evaluation report whose claims match the available truth.
+- **Method developers** need a versioned input/output contract, isolated execution, fixed splits, complete source/reference axes, a truth-free prediction stage, separate evaluation, and comparable resource records.
+- Both roles need the same task registry and provenance records. MCP and the Skill should invoke those typed operations rather than define a second scientific interface.
+
+## These are separate task families
+
+| Task family | Output contract | Candidate methods / role | Suitable evidence |
+|---|---|---|---|
+| Unique cell identity assignment | Every query spatial cell is assigned to a distinct observed reference cell; infeasible support fails. | Exact Pearson/cosine comparator; constrained assignment. CytoSPACE is related but maps atlas cells toward spatial positions, so it needs a direction-specific contract and is not a drop-in comparator. | Known paired identities or controlled synthetic truth; exact transferred rows; coverage, uncertainty and resource use. |
+| Soft spatial alignment / expression transfer | A mapping matrix or predicted expression across spatial support; one-to-one identity is not implied. | Tangram maps sc/snRNA-seq profiles onto spatial supports ranging from spots to single-cell technologies. | Held-out measured genes, spatial references, independent markers and uncertainty; report transfer error separately from cell identity. |
+| Spot deconvolution | Cell-type proportions or abundances per spot, possibly with posterior uncertainty. | Cell2location and RCTD are distinct model-based routes for cell-type decomposition. | Mixture truth, matched single-cell/spatial data, or calibrated simulations; report proportion error and uncertainty. |
+| Bin-to-cell reconstruction | Source bins are grouped into reconstructed cells with explicit bin membership and segmentation provenance. | Bin2cell is a Visium HD 2 μm bin-to-cell route combining morphology segmentation and expression. | Independent segmentation or molecule evidence, membership completeness, boundary checks and resource use; mapping is a later stage. |
+| Spatial segmentation import/resegmentation | Segmented entities and source polygons/masks are preserved or newly inferred. | Platform-native segmentation import; optional image segmentation methods in a separate runtime. | Exact source geometry preservation and, when available, independent boundary/instance truth; do not equate preservation with accuracy. |
+| Spatial multi-omics integration | Shared spatial domains/embeddings or modality-specific predictions, not necessarily cell identities. | SpatialGlue integrates spatially measured omics to resolve domains; GLUE integrates unpaired single-cell modalities using regulatory links. DIRAC is a recent spatial multi-omic annotation/integration candidate, not yet admitted. | Task-matched spatial labels, held-out modalities and mixing/biological-preservation metrics; no single cross-task score. |
+
+The methods differ in direction, output and assumptions. A method that predicts cell abundance in spots cannot be ranked against a unique-cell decoder using one accuracy score. Tangram's paper demonstrates mapping across multiple spatial supports; CytoSPACE formulates constrained cell placement; Cell2location and RCTD estimate mixture composition; Bin2cell reconstructs cells from bins. These claims describe their intended methods and published evidence, not proof of performance on this project's datasets.
+
+## What the existing data can support
+
+- **Kizhakeyil DLBCL CosMx F2_1** is a valuable existing cell-table import and resource case: the clean import contains 775,829 cells × 1,208 features. Its paired reference has 107,677 cells, and the manifest reports no verifiable sample-ID mapping. It therefore cannot enter the current one-to-one identity task: the query is larger than the reference before any score computation. Its spatial cell-type annotations are reported as reproduced from a marker-scoring workflow, so they are not independent per-cell identity truth. A separately defined, leakage-controlled cell-type transfer task could be considered, but needs an explicit truth and feature-leakage policy.
+- **M068 animal-13 MERFISH** has a 5,726-cell query and a 16,288-cell same-sex reference; exact cosine assignment and transferred-RNA audit already completed with `truth_read=false`. It is technical execution/transfer evidence, not accuracy evidence.
+- **Xenium breast region / Chromium Flex** has a 7,860-cell query and 30,365-cell reference; cosine, Tangram and scVI engineering routes exist, but the pair is cross-sample and lacks independent identity truth. It supports resource and adapter comparison only.
+- The existing Visium HD segmentation chain has a retained negative completeness finding; Bin2cell must remain experimental here until source-bin membership and segmentation quality are qualified.
+- Native Stereo-seq GEF/cell-bin and native MERSCOPE exports remain absent from the existing data inventory. A processed generic H5AD or MERFISH-derived CSV does not substitute for those formats.
+
+The F2_1 raw-source and adapter evidence is in `PLATFORM_INGESTION.md`; the real-data mapping boundaries and acceptance state are in `IMPLEMENTATION_STATUS.md` and `REQUIREMENTS.md`.
+
+## Proposed decision
+
+Recommended: add a versioned **task kind** above the existing method interface. Keep unique identity assignment unchanged as one task. Add separate task contracts only when their evaluators, truth types, input direction and output semantics are defined. Start with label transfer only if an existing dataset supplies labels that can be held out without leaking marker genes; start spot deconvolution with independent or controlled mixture truth. Keep one result table per task family and do not emit a universal winner.
+
+This keeps the stricter identity behavior intact while allowing methods designed for soft alignment, spot mixtures, reconstruction and spatial multi-omics to be evaluated on their own terms.
+
+## Primary references
+
+- [Tangram, Nature Methods (2021)](https://www.nature.com/articles/s41592-021-01264-7)
+- [CytoSPACE, Nature Biotechnology (2023)](https://www.nature.com/articles/s41587-023-01697-9)
+- [Cell2location, Nature Biotechnology (2022)](https://www.nature.com/articles/s41587-021-01139-4)
+- [RCTD, Nature Biotechnology (2022)](https://www.nature.com/articles/s41587-021-00830-w)
+- [Bin2cell, Bioinformatics (2024)](https://pmc.ncbi.nlm.nih.gov/articles/PMC11419951/)
+- [SpatialGlue, Nature Methods (2024)](https://www.nature.com/articles/s41592-024-02316-4)
+- [GLUE, Nature Biotechnology (2022)](https://doi.org/10.1038/s41587-022-01284-4)
+- [DIRAC, Nature Methods (2026)](https://www.nature.com/articles/s41592-026-03282-9)
