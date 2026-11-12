@@ -95,6 +95,108 @@ def prepare_assay_control(source, output, *, query_cells, memory_gib=4):
         raise
 
 
+def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, memory_gib=4):
+    """Prepare an RNA-to-protein cell holdout with test cells absent from reference."""
+    from .workflow import write_json
+    if (not isinstance(test_fraction, (int, float)) or isinstance(test_fraction, bool)
+            or not np.isfinite(test_fraction) or not 0 < test_fraction < 1):
+        raise ContractError("test_fraction must be finite and strictly between zero and one")
+    if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
+        raise ContractError("seed must be a nonnegative integer")
+    root = Path(output).resolve()
+    if root.exists() or not root.parent.is_dir():
+        raise ContractError("holdout output must be new and have an existing parent")
+    assays, info = read_paired_10x(source, memory_gib=memory_gib)
+    n_cells = assays["rna"].n_obs
+    n_test = max(1, int(np.ceil(n_cells * test_fraction)))
+    n_train = n_cells - n_test
+    if n_test >= n_train:
+        raise ContractError("test split must leave more training references than query cells")
+    rng = np.random.default_rng(seed)
+    test_indices = np.sort(rng.choice(n_cells, size=n_test, replace=False))
+    train_indices = np.setdiff1d(np.arange(n_cells), test_indices, assume_unique=True)
+    query_ids = [f"heldout:{index:06d}" for index in range(n_test)]
+
+    root.mkdir()
+    try:
+        train_rna = assays["rna"][train_indices].copy()
+        train_protein = assays["protein"][train_indices].copy()
+        query_rna = assays["rna"][test_indices].copy()
+        query_rna.obs_names = query_ids
+        observed_protein = assays["protein"][test_indices].copy()
+        observed_protein.obs_names = query_ids
+        for name, adata in (("train_rna", train_rna), ("train_protein", train_protein),
+                            ("query_rna", query_rna)):
+            path = root / f"{name}.h5ad"
+            adata.write_h5ad(path)
+            written = ad.read_h5ad(path)
+            if (written.obs_names.tolist() != adata.obs_names.tolist()
+                    or written.var_names.tolist() != adata.var_names.tolist()
+                    or (written.X != adata.X).nnz):
+                raise ContractError(f"written {name} differs from prepared original counts or axes")
+            written.file.close()
+
+        evaluator = root / "evaluator"
+        evaluator.mkdir()
+        observed_path = evaluator / "observed_test_protein.h5ad"
+        observed_protein.write_h5ad(observed_path)
+        check = ad.read_h5ad(observed_path)
+        if (check.obs_names.tolist() != query_ids or check.var_names.tolist() != assays["protein"].var_names.tolist()
+                or (check.X != observed_protein.X).nnz):
+            raise ContractError("written evaluator protein differs from original held-out assay")
+        check.file.close()
+        split_version = root.name.removeprefix("pbmc_protein_holdout_")
+        dataset_id = f"pbmc_10k_protein_random_cell_holdout_{split_version}"
+        campaign_name = f"pbmc_protein_holdout_campaign_{split_version}"
+        evaluation_name = f"pbmc_protein_holdout_evaluation_{split_version}"
+        for method in ("cosine", "pearson"):
+            config = {"schema_version": 1, "task": "cell_unique", "method": method,
+                "spatial": "query_rna.h5ad", "reference": "train_rna.h5ad",
+                "paired_modalities": {"protein": "train_protein.h5ad"}, "output": method,
+                "budget": {"memory_gib": 8, "disk_gib": 4, "threads": 1,
+                           "timeout_seconds": 2400, "max_output_gib": 4}}
+            write_json(root / f"mapping_{method}.json", config)
+        cases = [{"case_id": method, "dataset_id": dataset_id,
+                  "config": f"mapping_{method}.json"} for method in ("cosine", "pearson")]
+        write_json(root / "campaign_run.json", {"schema_version": 1, "total_timeout_seconds": 5400,
+                                                "cases": cases})
+        write_json(root / "campaign_run_operation.json", {"schema_version": 1,
+            "manifest": "campaign_run.json", "output": f"../../outputs/{campaign_name}",
+            "budget": {"memory_gib": 10, "disk_gib": 8, "threads": 1,
+                       "timeout_seconds": 6000, "max_output_gib": 8.5}})
+        evaluations = []
+        for method in ("cosine", "pearson"):
+            evaluations.append({"case_id": method, "dataset_id": dataset_id,
+                "run_directory": f"../../outputs/{campaign_name}/{method}",
+                "modality_truth": {"protein": {"observed": "evaluator/observed_test_protein.h5ad",
+                                                 "evidence": "paired_measured_modality",
+                                                 "memory_mib": 1024, "block_features": 17}}})
+        write_json(root / "campaign_evaluate.json", {"schema_version": 1, "cases": evaluations})
+        write_json(root / "campaign_evaluate_operation.json", {"schema_version": 1,
+            "manifest": "campaign_evaluate.json", "output": f"../../outputs/{evaluation_name}",
+            "budget": {"memory_gib": 2, "disk_gib": 1, "threads": 1,
+                       "timeout_seconds": 3600, "max_output_gib": 2}})
+        split = {"schema_version": 1, "split_kind": "random_cell_holdout_within_one_paired_assay",
+            "seed": seed, "test_fraction_requested": float(test_fraction), "cells_total": n_cells,
+            "cells_train": n_train, "cells_test": n_test, "rna_features": assays["rna"].n_vars,
+            "protein_features": assays["protein"].n_vars, "query_cells_in_reference": False,
+            "test_protein_location": "evaluator/observed_test_protein.h5ad",
+            "query_source_ids_exposed_to_methods": False,
+            "identity_evaluation": "not_applicable because each query's source identity is excluded from the reference candidate pool",
+            "biological_group_metadata_available": False,
+            "generalization_claim": "random cell holdout within one nonspatial source; no donor, animal, spatial or cross-study generalization claim",
+            "feature_policy": "all source RNA and antibody features retained; no test-derived feature selection"}
+        write_json(root / "split_manifest.json", split)
+        return {**info, "status": "prepared", "dataset_id": dataset_id, "seed": seed,
+            "cells_train": n_train, "cells_test": n_test, "query_cells_in_reference": False,
+            "protein_truth_separated": True, "identity_evaluation": "not_applicable",
+            "claim": split["generalization_claim"]}
+    except Exception as exc:
+        write_json(root / "failure.json", {"status": "failed", "error_type": type(exc).__name__,
+                                            "message": str(exc)})
+        raise
+
+
 if __name__ == "__main__":
     import argparse
     import json
