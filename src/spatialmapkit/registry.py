@@ -170,7 +170,7 @@ DATASETS = [
      "use": ["generic_h5ad_spatial_query_import", "paired_RNA_ATAC_reference", "spatial_RNA_ATAC_candidate_development"],
      "evidence": "processed_H5AD_values_axes_and_coordinate_sidecar_exact_audit; reference axes and fixed peak registry staged; evaluator ATAC truth prepared with explicit 10x suffix rule; no mapping score",
      "identity_truth": False,
-     "limitations": "P21 primary only; 2373 query units and fragment-derived evaluator profiles versus 2372 common units in the legacy contract (reconcile before formal scoring); coordinates remain uncalibrated source units; animal/donor identity unknown; evaluator ATAC path must never be used as a mapping input"},
+     "limitations": "P21 primary only; 2373 query units and fragment-derived evaluator profiles versus 2372 common units in the legacy contract (reconcile before formal scoring); no independently supported per-spot cell capacity is staged; coordinates remain uncalibrated source units; animal/donor identity unknown; evaluator ATAC path must never be used as a mapping input"},
     {"id": "gse233153_mge_multiome_reference", "path": "data/gse233153_mge_multiome_reference_v1",
      "platform": "10x multiome RNA+ATAC; single-cell MGE reference",
      "availability": "existing_gs150",
