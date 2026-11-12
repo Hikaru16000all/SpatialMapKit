@@ -1,5 +1,6 @@
 """Capabilities distinguish implemented routes from unvalidated candidates."""
 from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 
 METHODS = {
     "scvi_latent": {"status": "experimental_adapter", "source": "scvi-tools", "version": "1.2.1",
@@ -43,7 +44,11 @@ DATASETS = [
      "evidence": "technical_mapping_runs", "identity_truth": False,
      "limitations": "cross-sample comparison; no independent identity truth"},
     {"id": "xenium_gsm9035023", "path": "data/xenium_gsm9035023_existing", "platform": "Xenium",
-     "inputs": {"spatial": "data/xenium_gsm9035023_existing/spatial.h5ad"},
+     "inputs": {"source_matrix": "data/xenium_gsm9035023_existing/cell_feature_matrix.h5",
+                "cell_metadata": "data/xenium_gsm9035023_existing/cells.csv.gz",
+                "gene_panel": "data/xenium_gsm9035023_existing/gene_panel.json.gz",
+                "rna_import": "outputs/xenium_gsm9035023_rna_spatial_v3/reference_rna.h5ad",
+                "full_panel_import": "outputs/xenium_gsm9035023_reference_all_features_v1/spatial.h5ad"},
      "availability": "existing_gs150", "use": ["cell_rna_centroid_import", "panel_table_import"],
      "evidence": "full_count_axis_centroid_and_panel_audit", "identity_truth": False,
      "limitations": "export version unknown; no boundaries or independent mapping truth"},
@@ -143,3 +148,55 @@ def dataset_catalog():
             "data_root": "/data/linzishu/spatialmapkit",
             "external_read_only_roots": ["/data/linzishu/explore"],
             "policy": "existing data only; paths under data_root are relative and explicitly declared external assets use absolute paths; truth claims require independent evidence"}
+
+
+def audit_dataset_paths(dataset_id, data_root, *, project_root=None, allow_external=False):
+    """Check only explicitly registered paths; never scan a dataset directory."""
+    records = {record["id"]: record for record in DATASETS}
+    if dataset_id not in records:
+        raise ValueError(f"unknown dataset id: {dataset_id}")
+    record = records[dataset_id]
+    root = Path(data_root).resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("data root must be an existing directory")
+    code_root = (Path(project_root).resolve(strict=True) if project_root is not None else
+                 (root / "source" if (root / "source").is_dir() else root))
+    if not code_root.is_dir():
+        raise ValueError("project source root must be an existing directory")
+    declarations = record.get("inputs")
+    directory_declaration = declarations is None
+    declarations = declarations or {"dataset": record["path"]}
+    checked = {}
+    for name, declared in declarations.items():
+        candidate = Path(declared)
+        if candidate.is_absolute():
+            if not allow_external:
+                checked[name] = {"path": str(candidate), "state": "external_not_authorized"}
+                continue
+            allowed_roots = [Path(item).resolve() for item in dataset_catalog()["external_read_only_roots"]]
+            resolved = candidate.resolve()
+            if not any(resolved.is_relative_to(allowed) for allowed in allowed_roots):
+                checked[name] = {"path": str(candidate), "state": "outside_allowed_external_roots"}
+                continue
+        else:
+            base = code_root if candidate.parts and candidate.parts[0] in {"examples", "skills"} else root
+            resolved = (base / candidate).resolve()
+            if not resolved.is_relative_to(base):
+                checked[name] = {"path": declared, "state": "outside_data_root"}
+                continue
+        try:
+            exists = resolved.is_dir() if directory_declaration else resolved.is_file()
+            entry = {"path": str(resolved), "kind": "directory" if directory_declaration else "file",
+                     "state": "present" if exists else "missing"}
+            if exists and not directory_declaration:
+                entry["size_bytes"] = resolved.stat().st_size
+            checked[name] = entry
+        except OSError as exc:
+            checked[name] = {"path": str(resolved), "state": "inaccessible", "error": str(exc)}
+    states = {item["state"] for item in checked.values()}
+    overall = ("registered_paths_present" if states == {"present"} else
+               "registered_paths_missing" if "present" not in states else
+               "registered_paths_partial")
+    return {"dataset_id": dataset_id, "state": overall, "checked_inputs": checked,
+            "scope": "path existence only; does not verify file contents, import audits, mapping execution or truth eligibility",
+            "filesystem_scan": False, "content_read": False, "downloaded": False}

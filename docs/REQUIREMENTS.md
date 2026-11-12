@@ -30,7 +30,7 @@ Local code: `D:\SpatialMapKit`; remote project: `/data/linzishu/spatialmapkit`. 
 
 ## Existing-data-first policy
 
-Prefer data already present under `/data/linzishu/spatialmapkit/data` or explicitly identified in the existing benchmark tree. `spatialmapkit datasets` and MCP `list_datasets` expose the currently reviewed inventory without scanning files or downloading data. Dataset availability, import audit, technical mapping execution and independent biological truth are separate evidence levels; a dataset may support resource or adapter testing while remaining ineligible for accuracy ranking. Add new sources only when an existing asset cannot answer a required question, and record the reason before any acquisition.
+Prefer data already present under `/data/linzishu/spatialmapkit/data` or explicitly identified in the existing benchmark tree. `spatialmapkit datasets` and MCP `list_datasets` expose the currently reviewed inventory without scanning files or downloading data. The explicit CLI `audit-dataset-paths` checks only registered paths and confines external checks to the catalog's read-only allowlist. Dataset availability, import audit, technical mapping execution and independent biological truth are separate evidence levels; a dataset may support resource or adapter testing while remaining ineligible for accuracy ranking. Add new sources only when an existing asset cannot answer a required question, and record the reason before any acquisition.
 
 ## Acceptance ledger
 

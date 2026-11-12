@@ -15,6 +15,13 @@ def main(argv=None):
     commands.add_parser("methods", help="list actual implementation status")
     commands.add_parser("tasks", help="list supported mapping task contracts and evaluation evidence")
     commands.add_parser("datasets", help="list existing qualified and limited data assets")
+    audit_dataset = commands.add_parser("audit-dataset-paths", help="check declared dataset paths without scanning or reading data")
+    audit_dataset.add_argument("dataset_id")
+    audit_dataset.add_argument("--data-root", type=Path, required=True)
+    audit_dataset.add_argument("--project-root", type=Path,
+                               help="project source root for registered examples/ and skills/ files")
+    audit_dataset.add_argument("--allow-external", action="store_true",
+                               help="check registered read-only external paths under the fixed external-root allowlist")
     reference = commands.add_parser("import-10x-reference", help="import complete source Gene Expression axis from 10x HDF5")
     reference.add_argument("source", type=Path)
     reference.add_argument("--output", type=Path, required=True)
@@ -357,6 +364,11 @@ def main(argv=None):
         elif args.command == "datasets":
             from .registry import dataset_catalog
             result = dataset_catalog()
+        elif args.command == "audit-dataset-paths":
+            from .registry import audit_dataset_paths
+            result = audit_dataset_paths(args.dataset_id, args.data_root,
+                                        project_root=args.project_root,
+                                        allow_external=args.allow_external)
         elif args.command == "evaluate-modality":
             from .modality_evaluation import evaluate_modality
             from .workflow import write_json
