@@ -23,7 +23,7 @@ METHODS = {
                 "environment_locks": {"linux": "environments/core-linux-py312.lock"},
                 "environment_records": {"windows": "environments/core-win-py313.txt"},
                 "environment_record_scope": "Windows file records tested direct dependency versions; it is not a portable resolved lock",
-                "resource_evidence": [{"dataset_id": "synthetic_native_scale_10k_x_100k_v1",
+                "resource_evidence": [{"dataset_id": "native_method_scale_10k_100k_v1",
                     "query_cells": 10000, "reference_cells": 100000, "features": 50, "threads": 1,
                     "wall_seconds": 1416.38, "sampled_peak_tree_rss_bytes": 25225170944,
                     "output_bytes": 6979957393, "source_commit": "79d6075e12b9dfffbaca88320508b9c70abc3752",
@@ -39,7 +39,7 @@ METHODS = {
                "environment_locks": {"linux": "environments/core-linux-py312.lock"},
                "environment_records": {"windows": "environments/core-win-py313.txt"},
                "environment_record_scope": "Windows file records tested direct dependency versions; it is not a portable resolved lock",
-               "resource_evidence": [{"dataset_id": "synthetic_native_scale_10k_x_100k_v1",
+               "resource_evidence": [{"dataset_id": "native_method_scale_10k_100k_v1",
                    "query_cells": 10000, "reference_cells": 100000, "features": 50, "threads": 1,
                    "wall_seconds": 2747.07, "sampled_peak_tree_rss_bytes": 25254109184,
                    "output_bytes": 6178970463, "source_commit": "79d6075e12b9dfffbaca88320508b9c70abc3752",
@@ -62,6 +62,15 @@ METHODS = {
 }
 
 DATASETS = [
+    {"id": "native_method_scale_10k_100k_v1", "path": "data/native_method_scale_10k_100k_v1",
+     "platform": "synthetic H5AD positive control", "availability": "existing_gs150",
+     "inputs": {"spatial": "data/native_method_scale_10k_100k_v1/spatial.h5ad",
+                "reference": "data/native_method_scale_10k_100k_v1/reference.h5ad"},
+     "use": ["cell_unique", "resource_comparison", "synthetic_scale_positive_control"],
+     "evidence": "10k_query_by_100k_reference_planted_identity_positive_control",
+     "identity_truth": True,
+     "truth_access": "evaluator-only; separate truth-free method manifests and evaluator manifest are retained",
+     "limitations": "synthetic copied rows establish workflow/scale mechanics only; not biological mapping accuracy or method recommendation"},
     {"id": "her2st_A1_spot_capacity", "path": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized",
      "platform": "Visium", "availability": "existing_gs150_external_read_only",
      "inputs": {"spatial": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/st.sanitized.h5ad",
