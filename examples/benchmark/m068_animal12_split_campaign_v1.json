@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "partition": "test",
+  "total_timeout_seconds": 3600,
+  "cases": [
+    {
+      "case_id": "cosine",
+      "dataset_id": "M068_animal12_animal_held_out",
+      "config": "m068_animal12_split_cosine_v1.json",
+      "split_manifest": "m068_animal_split_v1.json",
+      "unit_id": "spatial_12"
+    },
+    {
+      "case_id": "pearson",
+      "dataset_id": "M068_animal12_animal_held_out",
+      "config": "m068_animal12_split_pearson_v1.json",
+      "split_manifest": "m068_animal_split_v1.json",
+      "unit_id": "spatial_12"
+    }
+  ]
+}

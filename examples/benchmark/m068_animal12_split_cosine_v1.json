@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "cosine",
+  "spatial": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/prepared/benchmark_split_v1/spatial_test_animal_12.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/prepared/benchmark_split_v1/reference_train.h5ad",
+  "output": "/data/linzishu/spatialmapkit/outputs/m068_animal12_split_cosine_v1",
+  "budget": {"memory_gib": 8, "disk_gib": 1, "threads": 1, "timeout_seconds": 1800, "max_output_gib": 3}
+}
