@@ -163,6 +163,8 @@ def reconstruct_bins(bins, config):
                 or (secondary_mask.data < 0).any()
                 or not np.equal(secondary_mask.data, np.floor(secondary_mask.data)).all()):
             raise ContractError("secondary GEX segmentation must be a nonnegative integer sparse label image")
+        if "array_check" not in data.uns.get("bin2cell", {}):
+            b2c.check_array_coordinates(data)
         secondary_pixels = b2c.get_mpp_coords(data, basis="array", mpp=config["secondary_labels_mpp"])
         secondary_inside = ((secondary_pixels[:, 0] >= 0) & (secondary_pixels[:, 0] < secondary_mask.shape[0])
                             & (secondary_pixels[:, 1] >= 0) & (secondary_pixels[:, 1] < secondary_mask.shape[1]))
