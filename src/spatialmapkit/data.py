@@ -79,7 +79,7 @@ def import_10x_reference(source, output, *, memory_gib=4, cells_csv=None):
             raise ContractError("Xenium cells CSV must exist")
         metadata = pd.read_csv(cells_csv, compression="infer", usecols=["cell_id", "x_centroid", "y_centroid"])
         metadata_ids = checked_ids(metadata["cell_id"].astype(str).tolist(), "10x cell metadata IDs")
-        if metadata_ids != list(cells):
+        if metadata_ids != cells:
             raise ContractError("Xenium cells CSV must match the complete ordered HDF5 barcode axis")
         coordinates = metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=np.float64)
         if not np.isfinite(coordinates).all():
