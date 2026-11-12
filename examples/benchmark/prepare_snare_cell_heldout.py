@@ -46,7 +46,7 @@ def _minimal_subset(source, ids, *, modality, partition, manifest_path):
 
 
 def prepare(rna_path, atac_path, output_directory, run_directory, *, seed=20261112,
-            test_fraction=0.2, memory_mib=8192):
+            test_fraction=0.05, memory_mib=8192):
     start = time.monotonic()
     rna_path, atac_path, output_directory, run_directory = map(
         lambda value: Path(value).resolve(),
@@ -188,7 +188,7 @@ def main():
     parser.add_argument("output_directory", type=Path)
     parser.add_argument("run_directory", type=Path)
     parser.add_argument("--seed", type=int, default=20261112)
-    parser.add_argument("--test-fraction", type=float, default=0.2)
+    parser.add_argument("--test-fraction", type=float, default=0.05)
     parser.add_argument("--memory-mib", type=int, default=8192)
     args = parser.parse_args()
     result = prepare(args.rna, args.atac, args.output_directory, args.run_directory,
