@@ -20,7 +20,7 @@ READER_OPTIONS = {
     "xenium": {"cells_boundaries", "nucleus_boundaries", "cells_as_circles", "cells_labels", "nucleus_labels", "transcripts", "morphology_mip", "morphology_focus", "aligned_images", "cells_table", "gex_only"},
     "cosmx": {"transcripts", "cell_table_only", "expression_file", "metadata_file",
               "fov_column", "cell_id_column", "coordinate_x_column", "coordinate_y_column",
-              "unmatched_policy", "duplicate_policy"},
+              "unmatched_policy", "duplicate_policy", "exclude_feature_columns"},
     "merscope": {"z_layers", "region_name", "slide_name", "transcripts", "cells_boundaries", "cells_table", "mosaic_images"},
     "stereoseq": {"read_square_bin", "optional_tif"},
     "generic_h5ad": set(), "spatialdata": set(),

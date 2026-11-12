@@ -48,10 +48,18 @@ def read_cosmx_cell_table(config):
         expression_columns = next(csv.reader(stream))
     if len(expression_columns) != len(set(expression_columns)):
         raise ContractError("CosMx expression CSV contains duplicate column names")
+    excluded_feature_columns = options.get("exclude_feature_columns", [])
+    if (not isinstance(excluded_feature_columns, list)
+            or any(not isinstance(column, str) or not column for column in excluded_feature_columns)
+            or len(excluded_feature_columns) != len(set(excluded_feature_columns))):
+        raise ContractError("CosMx exclude_feature_columns must be a list of unique nonempty column names")
     key_columns = {fov_column, cell_column}
     if not key_columns <= set(expression_columns):
         raise ContractError("CosMx expression CSV lacks configured FOV/cell ID columns")
-    feature_columns = [column for column in expression_columns if column not in key_columns]
+    if not set(excluded_feature_columns) <= set(expression_columns):
+        raise ContractError("CosMx excluded feature columns are absent from the expression CSV")
+    feature_columns = [column for column in expression_columns
+                       if column not in key_columns and column not in excluded_feature_columns]
     if not feature_columns:
         raise ContractError("CosMx expression CSV has no feature columns")
 
@@ -132,6 +140,7 @@ def read_cosmx_cell_table(config):
         "duplicate_metadata_ids": duplicate_metadata_ids,
         "duplicate_expression_rows_excluded": int(duplicate_expression_mask.sum()),
         "duplicate_metadata_rows_excluded": int(duplicate_metadata_mask.sum()),
+        "excluded_nonfeature_columns": excluded_feature_columns,
         "coordinate_columns": [x_column, y_column], "coordinate_unit": "pixel",
         "geometry_scope": "cell-table centroids and source metadata only; no images, cell masks or polygon boundaries imported",
     }
