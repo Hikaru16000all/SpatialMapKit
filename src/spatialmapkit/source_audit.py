@@ -17,6 +17,8 @@ def audit_xenium_import(source_directory, imported_path, *, memory_gib=2, spatia
     """Independently compare every original RNA value/ID and centroid, not a sampled check."""
     source = Path(source_directory)
     if not (source / "experiment.xenium").is_file() and (source / "cells.csv.gz").is_file():
+        if spatialdata_path is not None:
+            raise ContractError("Xenium cells.csv-only export has no source polygons to audit")
         return audit_xenium_cell_csv_import(source, imported_path, memory_gib=memory_gib)
     report = audit_10x_import(source / "cell_feature_matrix.h5", imported_path, memory_gib=memory_gib)
     imported = ad.read_h5ad(imported_path)
@@ -123,7 +125,7 @@ def audit_xenium_gene_panel(source_directory, imported_path, *, memory_gib=2):
         ids = metadata["cell_id"].astype(str).tolist()
         if ids != imported.obs_names.tolist():
             raise ContractError("Xenium cells.csv cell order/coverage differs from imported identities")
-        if not np.array_equal(metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=float), imported.obsm["spatial"]):
+        if not np.array_equal(metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=float), imported.obsm.get("spatial")):
             raise ContractError("Xenium imported coordinates differ from cells.csv centroids")
         return dict(report, all_gene_expression_features_preserved=True,
             excluded_non_gene_features=expected_total-len(gene_ids),
