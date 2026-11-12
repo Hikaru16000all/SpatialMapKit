@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "source_fragments": "/data/linzishu/spatialmapkit/data/gse205055_p21_primary_spatial_atac_v1/source/spatial/P21_primary/GSM6204623_MouseBrain_20um_fragments.tsv.gz",
+  "spatial_query": "/data/linzishu/spatialmapkit/data/gse205055_p21_primary_spatial_atac_v1/spatialmapkit_import_v3/spatial.h5ad",
+  "peak_registry": "/data/linzishu/spatialmapkit/data/gse205055_p21_primary_spatial_atac_v1/reference/mousedevvis_mm10_500bp_v1_p14.fixed_tile_registry.tsv",
+  "barcode_suffix": "-1",
+  "output": "/data/linzishu/spatialmapkit/data/gse205055_p21_primary_spatial_atac_v1/evaluator/atac_truth_v2",
+  "dataset_id": "gse205055_p21_primary_spatial_atac_candidate",
+  "peak_registry_id": "mousedevvis_mm10_500bp_v1_p14",
+  "genome_build": "mm10",
+  "tile_size": 500,
+  "budget": {
+    "memory_gib": 32,
+    "disk_gib": 8,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 12
+  }
+}
