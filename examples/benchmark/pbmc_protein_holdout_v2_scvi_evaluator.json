@@ -30,7 +30,7 @@
     {
       "case_id": "scvi_latent",
       "dataset_id": "pbmc_10k_protein_random_cell_holdout_v2",
-      "run_directory": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_scvi_campaign_v1/scvi",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_scvi_campaign_v2/scvi_latent",
       "modality_truth": {
         "protein": {
           "observed": "/data/linzishu/spatialmapkit/data/pbmc_protein_holdout_v2/evaluator/observed_test_protein.h5ad",

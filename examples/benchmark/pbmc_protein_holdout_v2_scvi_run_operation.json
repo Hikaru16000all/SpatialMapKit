@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "manifest": "pbmc_protein_holdout_v2_scvi_campaign.json",
-  "output": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_scvi_campaign_v1",
+  "output": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_scvi_campaign_v2",
   "budget": {
     "memory_gib": 24.5,
     "disk_gib": 3,
     "threads": 1,
-    "timeout_seconds": 3660,
+    "timeout_seconds": 3720,
     "max_output_gib": 2.1
   }
 }

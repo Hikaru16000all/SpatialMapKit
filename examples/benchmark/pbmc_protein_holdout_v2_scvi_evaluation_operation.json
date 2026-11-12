@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "manifest": "pbmc_protein_holdout_v2_scvi_evaluator.json",
-  "output": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_scvi_evaluation_v1",
+  "output": "/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_scvi_evaluation_v2",
   "budget": {
     "memory_gib": 4,
     "disk_gib": 1,
