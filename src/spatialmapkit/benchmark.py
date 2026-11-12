@@ -128,6 +128,7 @@ def prepare_split_dataset(source_path, split_path, output_path, *, unit_column, 
             "schema_version": 1, "split_manifest": str(split_file), "split_seed": split.get("seed"),
             "group_kind": split["group_kind"], "partition": partition, "unit_column": unit_column,
             "selected_units": materialized_units, "source_observations": int(data.n_obs),
+            "selected_group_by_unit": {unit: split["group_by_unit"][unit] for unit in materialized_units},
             "selected_observations": int(selected.n_obs), "source_features": int(data.n_vars),
             "retained_obs_columns": retained_obs_columns,
             "excluded_obs_columns": [name for name in data.obs.columns if name not in retained_obs_columns],
@@ -225,6 +226,56 @@ def read_manifest(path, kind):
     return manifest
 
 
+def validate_split_run_inputs(config, binding):
+    """Require split-derived query/reference/modality files for a bound benchmark case."""
+    import anndata as ad
+
+    split_path = Path(binding["split_manifest"]).resolve()
+    try:
+        split = json.loads(split_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ContractError(f"cannot read frozen split bound to campaign: {exc}") from exc
+
+    def check_artifact(path, expected_partition, *, query_unit=None):
+        source = ad.read_h5ad(path, backed="r")
+        try:
+            metadata = source.uns.get("spatialmapkit_frozen_split", {})
+            if (metadata.get("schema_version") != 1
+                    or Path(metadata.get("split_manifest", "")).resolve() != split_path
+                    or metadata.get("split_seed") != split.get("seed")
+                    or metadata.get("group_kind") != split.get("group_kind")
+                    or metadata.get("partition") != expected_partition):
+                raise ContractError(f"{path} lacks matching frozen {expected_partition} split provenance")
+            units = metadata.get("selected_units")
+            declared_groups = metadata.get("selected_group_by_unit")
+            unit_column = metadata.get("unit_column")
+            if isinstance(units, np.ndarray):
+                units = units.tolist()
+            if (not isinstance(units, (list, tuple)) or not units or not isinstance(declared_groups, dict)
+                    or not isinstance(unit_column, str) or unit_column not in source.obs):
+                raise ContractError(f"{path} has incomplete frozen split unit provenance")
+            if len(set(units)) != len(units) or set(declared_groups) != set(units):
+                raise ContractError(f"{path} frozen split unit metadata is inconsistent")
+            actual_units = set(source.obs[unit_column].tolist())
+            if actual_units != set(units):
+                raise ContractError(f"{path} observations disagree with declared frozen split units")
+            for unit in units:
+                group = split.get("group_by_unit", {}).get(unit)
+                if (group is None or declared_groups.get(unit) != group
+                        or split.get("units", {}).get(unit) != expected_partition
+                        or split.get("groups", {}).get(group) != expected_partition):
+                    raise ContractError(f"{path} contains unit {unit} outside the expected frozen split")
+            if query_unit is not None and set(units) != {query_unit}:
+                raise ContractError(f"spatial query must contain only its bound unit {query_unit}")
+        finally:
+            source.file.close()
+
+    check_artifact(config["spatial"], binding["partition"], query_unit=binding["unit_id"])
+    check_artifact(config["reference"], "train")
+    for modality, path in config.get("paired_modalities", {}).items():
+        check_artifact(path, "train")
+
+
 def run_campaign(manifest_path, output_directory):
     manifest = read_manifest(manifest_path, "run")
     root = Path(output_directory).resolve()
@@ -232,6 +283,9 @@ def run_campaign(manifest_path, output_directory):
         raise ContractError("campaign output already exists")
     # Validate all configs before creating a campaign; never open evaluator truth.
     configs = {case["case_id"]: load_config(case["config"]) for case in manifest["cases"]}
+    for case in manifest["cases"]:
+        if "split_binding" in case:
+            validate_split_run_inputs(configs[case["case_id"]], case["split_binding"])
     root.mkdir(parents=True)
     write_json(root / "manifest.json", dict(manifest, code_version=code_identity(), truth_read=False))
     start = time.monotonic()

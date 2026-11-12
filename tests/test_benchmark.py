@@ -92,15 +92,45 @@ def test_split_bound_campaign_selects_partition_and_evaluator_must_match(tmp_pat
     create_example(example)
     split = frozen_group_split({"sample_a": "donor_a", "sample_b": "donor_b", "sample_c": "donor_c",
                                 "sample_d": "donor_d", "sample_e": "donor_e"}, group_kind="donor", seed=1)
-    (tmp_path / "split.json").write_text(json.dumps(split))
+    split_path = tmp_path / "split.json"
+    split_path.write_text(json.dumps(split))
     heldout = next(unit for unit, partition in split["units"].items() if partition == "test")
+    example_data = example
+    reference = ad.read_h5ad(example_data / "reference_rna.h5ad")
+    train_units = [unit for unit, partition in split["units"].items() if partition == "train"]
+    reference.obs["sample_id"] = [train_units[index % len(train_units)] for index in range(reference.n_obs)]
+    reference_source = example_data / "reference_with_units.h5ad"
+    reference.write_h5ad(reference_source)
+    spatial = ad.read_h5ad(example_data / "spatial.h5ad")
+    spatial.obs["sample_id"] = [heldout] * spatial.n_obs
+    spatial_source = example_data / "spatial_with_units.h5ad"
+    spatial.write_h5ad(spatial_source)
+    train_reference = example_data / "reference_train.h5ad"
+    test_spatial = example_data / "spatial_test.h5ad"
+    prepare_split_dataset(reference_source, split_path, train_reference,
+        unit_column="sample_id", partition="train", memory_mib=128)
+    prepare_split_dataset(spatial_source, split_path, test_spatial,
+        unit_column="sample_id", partition="test", unit_id=heldout, memory_mib=128)
+    config = json.loads((example_data / "mapping.json").read_text())
+    config.update(spatial=str(test_spatial), reference=str(train_reference), paired_modalities={})
+    config_path = example_data / "split_mapping.json"
+    config_path.write_text(json.dumps(config))
     binding = {"split_manifest": "split.json", "unit_id": heldout}
     campaign = tmp_path / "campaign.json"
     campaign.write_text(json.dumps({"schema_version": 1, "partition": "test", "total_timeout_seconds": 300,
-        "cases": [{"case_id": "heldout", "dataset_id": "demo", "config": "example/mapping.json", **binding}]}))
+        "cases": [{"case_id": "heldout", "dataset_id": "demo", "config": "example/split_mapping.json", **binding}]}))
     report = run_campaign(campaign, tmp_path / "campaign")
     assert report["completed"] == 1
     assert report["cases"][0]["split_binding"]["partition"] == "test"
+
+    leaking = dict(config, reference=str(test_spatial))
+    leaking_path = example_data / "leaking_mapping.json"
+    leaking_path.write_text(json.dumps(leaking))
+    rejected = tmp_path / "leaking_campaign.json"
+    rejected.write_text(json.dumps({"schema_version": 1, "partition": "test", "cases": [
+        {"case_id": "heldout", "dataset_id": "demo", "config": "example/leaking_mapping.json", **binding}]}))
+    with pytest.raises(ContractError, match="frozen train split provenance"):
+        run_campaign(rejected, tmp_path / "leaking_runs")
 
     wrong_partition = tmp_path / "wrong_partition.json"
     wrong_partition.write_text(json.dumps({"schema_version": 1, "partition": "train", "cases": [
