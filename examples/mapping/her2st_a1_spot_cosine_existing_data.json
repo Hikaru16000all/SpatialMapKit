@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "task": "spot_capacity",
+  "method": "cosine",
+  "spatial": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/st.sanitized.h5ad",
+  "reference": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/sc.sanitized.h5ad",
+  "output": "/data/linzishu/spatialmapkit/outputs/her2st_a1_spot_cosine_v1",
+  "capacity_file": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/full_method_frozen_capacity.csv",
+  "capacity_dataset_id": "HER2ST",
+  "capacity_slice_id": "A1",
+  "capacity_split_id": "all_shared",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 0.25,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 2
+  }
+}
