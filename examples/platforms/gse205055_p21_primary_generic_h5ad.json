@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "platform": "generic_h5ad",
-  "source": "../../data/gse205055_p21_primary_spatial_atac_v1/source/spatial/P21_primary/ST.h5ad",
-  "output": "../../data/gse205055_p21_primary_spatial_atac_v1/spatialmapkit_import_v1",
+  "source": "../../../data/gse205055_p21_primary_spatial_atac_v1/source/spatial/P21_primary/ST.h5ad",
+  "output": "../../../data/gse205055_p21_primary_spatial_atac_v1/spatialmapkit_import_v1",
   "dataset_id": "gse205055_p21_primary_spatial_atac_v1",
   "export_version": "preexisting_processed_h5ad_from_spatial_rna_atac_preflight",
   "spatial_unit": "bin",
