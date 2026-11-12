@@ -17,16 +17,7 @@ The user selects a task:
 
 Read the toolkit README for current configuration fields. Inputs are H5AD measured matrices with unique IDs; paired modalities share stable reference IDs, not necessarily row order. Identity shortage or unsupported/infeasible matching must fail; do not add edges, duplicate references, downsample the pool or replace raw reconstructed values.
 
-Use MCP `inspect_mapping` or the Python API below to check shape and estimated RAM/disk; there is no `inspect` CLI subcommand:
-
-```python
-from pathlib import Path
-from spatialmapkit.workflow import inspect_run, load_config
-
-print(inspect_run(load_config(Path("CONFIG"))))
-```
-
-Explain the selected task, method/adaptation, input/output paths and resource budget before execution. When the user has authorized that configuration, run it with the same budget; do not ask again merely because this Skill is used. A budget failure calls for an explicit revised choice, not automatic approximation or unbounded retry.
+Use `inspect CONFIG` (or MCP `inspect_mapping`) to check shape and estimated RAM/disk. Explain the selected task, method/adaptation, input/output paths and resource budget before execution. When the user has authorized that configuration, run it with the same budget; do not ask again merely because this Skill is used. A budget failure calls for an explicit revised choice, not automatic approximation or unbounded retry.
 
 MCP runs via `spatialmapkit serve-mcp --root DATA_ROOT`. Its tools include `list_datasets`, `list_tasks` and `list_methods`, `inspect_mapping`, `run_mapping`, `get_run_status`, `submit_mapping` and `get_job_status`. Execution/submission needs `execute=true`; all input/output/config/job paths must remain under that root. The interface exposes no arbitrary shell execution or truth-reading tool. Prefer detached `submit_mapping` for long native jobs, then query its actual process/outcome. CLI equivalents are `submit CONFIG --job-directory NEW_DIRECTORY`, `job-status DIRECTORY` and `job-cancel DIRECTORY`; cancellation checks PID, creation time and exact worker command before terminating its process tree.
 
