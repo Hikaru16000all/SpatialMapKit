@@ -19,6 +19,66 @@ def identity_metrics(result, truth):
             "claim": "identity agreement on annotated query units only; spatial provenance requires dataset evidence"}
 
 
+def label_transfer_metrics(result, truth):
+    """Compare mapped reference labels with evaluator-only spatial labels."""
+    if result.task != "cell_unique":
+        raise ContractError("categorical label transfer evaluation requires cell_unique mappings")
+    if (not isinstance(truth, dict) or set(truth) != {"label_kind", "spatial_labels", "reference_labels"}
+            or truth["label_kind"] not in {"anatomical_region", "cell_type"}):
+        raise ContractError("label truth requires label_kind, spatial_labels and reference_labels")
+    spatial_labels, reference_labels = truth["spatial_labels"], truth["reference_labels"]
+    for name, labels in (("spatial_labels", spatial_labels), ("reference_labels", reference_labels)):
+        if (not isinstance(labels, dict) or not labels
+                or any(not isinstance(key, str) or not key.strip() for key in labels)
+                or any(not isinstance(value, str) or not value.strip() for value in labels.values())):
+            raise ContractError(f"{name} must map nonempty stable IDs to nonempty categorical strings")
+    predicted_by_spatial = dict(zip(result.spatial_ids, result.reference_ids))
+    unknown = set(spatial_labels) - set(predicted_by_spatial)
+    if unknown:
+        raise ContractError("spatial label truth contains IDs outside the mapping query")
+    pairs = [(spatial_labels[spatial_id], reference_labels[reference_id])
+             for spatial_id, reference_id in predicted_by_spatial.items()
+             if spatial_id in spatial_labels and reference_id in reference_labels]
+    observed, predicted = zip(*pairs) if pairs else ((), ())
+    reason = None
+    value = None
+    if len(pairs) < 2:
+        reason = "fewer than two labeled mapped cells"
+    elif len(set(observed)) < 2 or len(set(predicted)) < 2:
+        reason = "one or both label partitions contain fewer than two categories"
+    else:
+        from collections import Counter
+
+        def choose_two(count):
+            return count * (count - 1) / 2
+
+        joint = Counter(zip(observed, predicted))
+        observed_counts = Counter(observed)
+        predicted_counts = Counter(predicted)
+        index = sum(choose_two(count) for count in joint.values())
+        observed_index = sum(choose_two(count) for count in observed_counts.values())
+        predicted_index = sum(choose_two(count) for count in predicted_counts.values())
+        total_pairs = choose_two(len(pairs))
+        expected = observed_index * predicted_index / total_pairs
+        maximum = 0.5 * (observed_index + predicted_index)
+        denominator = maximum - expected
+        if denominator > 0:
+            value = (index - expected) / denominator
+        else:
+            reason = "adjusted Rand denominator is zero"
+    labeled_spatial = sum(spatial_id in spatial_labels for spatial_id in predicted_by_spatial)
+    available_reference = len(pairs)
+    return {"metric": "adjusted_rand_index", "label_kind": truth["label_kind"],
+            "evidence": "evaluator_only_categorical_labels", "value": value,
+            "valid": len(pairs), "total_mapping": len(result.spatial_ids),
+            "annotated_query": len(spatial_labels), "mapped_annotated_query": labeled_spatial,
+            "reference_label_coverage": available_reference / labeled_spatial if labeled_spatial else None,
+            "coverage_of_annotated_query": available_reference / len(spatial_labels),
+            "observed_categories": len(set(observed)), "predicted_categories": len(set(predicted)),
+            "undefined_reason": reason,
+            "claim": "categorical label agreement for mapped query cells; auxiliary evidence, not cell identity accuracy"}
+
+
 def feature_metrics(predicted, observed):
     """Per-feature correlations, retaining undefined and constant features."""
     x, y = np.asarray(predicted, dtype=float), np.asarray(observed, dtype=float)

@@ -18,6 +18,8 @@ An independent research-quality toolkit for mapping users and mapping-method dev
 
 ## Evaluation and reproducibility
 
+Evaluator-only `label_truth` supports auxiliary anatomical-region/cell-type agreement for `cell_unique` mappings; it is reported separately from direct identity accuracy. Spot-capacity label-proportion evaluation remains unimplemented.
+
 Built-in standard tasks plus user datasets/method plugins; fixed splits, method/evaluator separation, exact ID alignment, uncertainty/undefined coverage reporting, resource statistics and reports. Direct identity/location/modality metrics require appropriate truth. Held-out features, regional agreement, stability and QC remain auxiliary. No false accuracy or universal composite score. Freeze source release/commit, dependency environment, model assets, feature links, parameters and implementation/adaptation identity.
 
 ## Execution
