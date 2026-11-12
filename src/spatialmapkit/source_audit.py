@@ -328,8 +328,18 @@ def audit_10x_import(counts_path, imported_path, *, positions_path=None, memory_
         "claim": "source-value/ID/coordinate preservation; not biological correctness or segmentation accuracy"}
 
 
-def audit_h5ad_import(source_path, imported_path, *, memory_mib=512, block_rows=256):
+def audit_h5ad_import(source_path, imported_path, *, memory_mib=512, block_rows=256,
+                      coordinate_file=None, coordinate_id_column=None, coordinate_columns=None):
     """Compare a generic H5AD import to its declared source, without loading the full matrix."""
+    if coordinate_file is None and (coordinate_id_column is not None or coordinate_columns is not None):
+        raise ContractError("coordinate sidecar audit requires coordinate_file")
+    if coordinate_file is not None and (
+            not isinstance(coordinate_id_column, str) or not coordinate_id_column.strip()
+            or not isinstance(coordinate_columns, list) or len(coordinate_columns) not in {2, 3}
+            or any(not isinstance(column, str) or not column.strip() for column in coordinate_columns)
+            or len(set(coordinate_columns)) != len(coordinate_columns)
+            or coordinate_id_column in coordinate_columns):
+        raise ContractError("coordinate sidecar audit requires an ID column and two or three unique coordinate columns")
     for name, value in (("memory_mib", memory_mib), ("block_rows", block_rows)):
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             raise ContractError(f"{name} must be a positive integer")
@@ -359,9 +369,30 @@ def audit_h5ad_import(source_path, imported_path, *, memory_mib=512, block_rows=
             if imported_features != expected_features:
                 raise ContractError("imported feature order/coverage differs from source H5AD")
             coordinate_key = metadata.get("source_coordinate_key")
-            if not isinstance(coordinate_key, str) or coordinate_key not in source.obsm or "spatial" not in imported.obsm:
-                raise ContractError("declared source/imported spatial coordinates are missing")
-            source_coordinates = np.asarray(source.obsm[coordinate_key])
+            if "spatial" not in imported.obsm:
+                raise ContractError("imported spatial coordinates are missing")
+            if coordinate_file is None:
+                if not isinstance(coordinate_key, str) or coordinate_key not in source.obsm:
+                    raise ContractError("declared source spatial coordinates are missing")
+                source_coordinates = np.asarray(source.obsm[coordinate_key])
+                coordinate_source = str(Path(source_path).resolve())
+            else:
+                if (coordinate_id_column is None or coordinate_columns is None
+                        or len(coordinate_columns) not in {2, 3}):
+                    raise ContractError("coordinate sidecar audit requires an ID column and two or three coordinate columns")
+                coordinate_table = pd.read_csv(coordinate_file)
+                if (coordinate_id_column not in coordinate_table
+                        or set(coordinate_columns) - set(coordinate_table.columns)):
+                    raise ContractError("coordinate sidecar audit lacks a declared ID or coordinate column")
+                coordinate_ids = checked_ids(coordinate_table[coordinate_id_column].tolist(), "coordinate sidecar IDs")
+                if set(coordinate_ids) != set(source_obs):
+                    raise ContractError("coordinate sidecar ID set must exactly match source H5AD observations")
+                try:
+                    source_coordinates = coordinate_table.set_index(coordinate_id_column).loc[
+                        source_obs, coordinate_columns].to_numpy(dtype=float)
+                except (TypeError, ValueError) as exc:
+                    raise ContractError("coordinate sidecar values must be numeric") from exc
+                coordinate_source = str(Path(coordinate_file).resolve())
             imported_coordinates = np.asarray(imported.obsm["spatial"])
             if (source_coordinates.shape != imported_coordinates.shape
                     or not np.isfinite(source_coordinates).all() or not np.isfinite(imported_coordinates).all()
@@ -386,6 +417,7 @@ def audit_h5ad_import(source_path, imported_path, *, memory_mib=512, block_rows=
             return {"status": "passed", "source": str(Path(source_path).resolve()),
                 "imported": str(Path(imported_path).resolve()), "observations": source.n_obs,
                 "features": source.n_vars, "spatial_coordinate_key": coordinate_key,
+                "coordinate_source": coordinate_source,
                 "exact_original_values": True, "complete_observation_and_feature_axes": True,
                 "coordinates_equal_original": True, "estimated_working_bytes": estimated,
                 "memory_mib": memory_mib, "block_rows": block_rows,

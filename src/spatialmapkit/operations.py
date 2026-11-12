@@ -67,6 +67,8 @@ def declared_paths(kind, config):
             paths.extend(str(Path(config["score_graph"]) / name) for name in ("manifest.json", "edges.npz"))
     elif kind == "platform_import":
         paths.append(config["source"])
+        if "coordinate_file" in config:
+            paths.append(config["coordinate_file"])
         for key in ("counts_file", "fullres_image_file", "tissue_positions_file", "scalefactors_file"):
             value = config["reader_options"].get(key)
             if value is not None:
