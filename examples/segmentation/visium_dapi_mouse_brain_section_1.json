@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "image": "../../../data/visium_dapi_mouse_brain_section_1/source/V1_Adult_Mouse_Brain_Coronal_Section_1_image.tif",
-  "output": "../../../outputs/visium_dapi_mouse_brain_section_1_stardist_v1",
+  "output": "../../../outputs/visium_dapi_mouse_brain_section_1_stardist_v2",
   "dataset_id": "TENX_MOUSE_BRAIN_CORONAL_SECTION_1_DAPI",
   "model": "2D_versatile_fluo",
   "image_channel_index": 0,
@@ -10,14 +10,14 @@
   "coordinate_unit": "pixel",
   "pixel_size_um": 0.366748,
   "prepared_model_bundle": "../../../cache/model_bundles/stardist_fluo_v01_offline",
-  "block_size": 1024,
+  "block_size": 4096,
   "min_overlap": 128,
   "context": 128,
   "budget": {
     "memory_gib": 32,
     "disk_gib": 4,
     "threads": 4,
-    "timeout_seconds": 2400,
+    "timeout_seconds": 3600,
     "max_output_gib": 8
   }
 }
