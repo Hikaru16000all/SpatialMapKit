@@ -30,6 +30,13 @@ python -m spatialmapkit tasks
 python -m spatialmapkit datasets
 ```
 
+Check only the files explicitly registered for one existing dataset. This does not recurse through directories, read file contents, or download anything; `examples/` and `skills/` paths resolve under the detected `source/` checkout (or `--project-root`), while dataset/output paths resolve under `--data-root`. Absolute external paths remain unchecked unless `--allow-external` is supplied, and are still limited to the catalog's fixed read-only external roots. The result reports path presence only, not content validity or benchmark eligibility:
+
+```bash
+spatialmapkit audit-dataset-paths m068_animal12_heldout_merfish --data-root /data/linzishu/spatialmapkit
+spatialmapkit audit-dataset-paths her2st_A1_spot_capacity --data-root /data/linzishu/spatialmapkit --allow-external
+```
+
 The h5py 3.15.1 pin has a CPython 3.12 Linux wheel on [PyPI](https://pypi.org/project/h5py/3.15.1/). `--only-binary=:all:` makes installation fail clearly if a compatible wheel is unavailable instead of compiling native dependencies implicitly. The editable install uses the setuptools version pinned in the lock.
 
 The same locked core was installed and exercised in WSL2 with CPython 3.12.14. If the distribution does not provide Python 3.12, `uv` can install it without changing the system Python:

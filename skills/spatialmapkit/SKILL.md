@@ -5,7 +5,7 @@ description: Use SpatialMapKit for versioned platform import, Bin2cell reconstru
 
 # SpatialMapKit
 
-Use the installed `spatialmapkit` command or `python -m spatialmapkit`. Source invocation needs the project's `src` on `PYTHONPATH`. Inspect `datasets` to select existing inputs, then `tasks` to choose a mapping contract and `methods` to select a route: implemented, experimental, dependency-ready and formally validated are different states. Pearson/cosine are reference comparators, and current Tangram uses a disclosed adapted unique decoder. Do not describe them as universal benchmark winners.
+Use the installed `spatialmapkit` command or `python -m spatialmapkit`. Source invocation needs the project's `src` on `PYTHONPATH`. Inspect `datasets` to select existing inputs, then `tasks` to choose a mapping contract and `methods` to select a route: implemented, experimental, dependency-ready and formally validated are different states. Use `audit-dataset-paths DATASET_ID --data-root DATA_ROOT` to check only explicitly declared files without reading content or scanning directories; `examples/` and `skills/` resolve under the detected source checkout or `--project-root`. External paths require `--allow-external` and remain limited to the catalog's fixed read-only roots. This reports path presence only, not content validity or benchmark eligibility. Pearson/cosine are reference comparators, and current Tangram uses a disclosed adapted unique decoder. Do not describe them as universal benchmark winners.
 
 The user selects a task:
 - `cell_unique`: every spatial cell gets one distinct observed reference cell, with unused references allowed.
