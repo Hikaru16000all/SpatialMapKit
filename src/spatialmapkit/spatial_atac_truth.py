@@ -24,7 +24,7 @@ def load_spatial_atac_truth_config(path):
         config = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
         raise ContractError(f"invalid spatial ATAC truth config: {exc}") from exc
-    required = {"schema_version", "source_fragments", "spatial_query", "peak_registry",
+    required = {"schema_version", "source_fragments", "spatial_query", "peak_registry", "barcode_suffix",
                 "output", "dataset_id", "peak_registry_id", "genome_build", "tile_size", "budget"}
     if (not isinstance(config, dict) or set(config) != required or config["schema_version"] != 1
             or not isinstance(config["budget"], dict)):
@@ -36,6 +36,8 @@ def load_spatial_atac_truth_config(path):
     for key in ("dataset_id", "peak_registry_id", "genome_build"):
         if not isinstance(config[key], str) or not config[key].strip():
             raise ContractError(f"{key} must be a nonempty string")
+    if not isinstance(config["barcode_suffix"], str) or any(char.isspace() for char in config["barcode_suffix"]):
+        raise ContractError("barcode_suffix must be a string without whitespace; use an empty string for exact IDs")
     if (not isinstance(config["tile_size"], int) or isinstance(config["tile_size"], bool)
             or config["tile_size"] <= 0):
         raise ContractError("tile_size must be a positive integer")
@@ -105,8 +107,9 @@ def prepare_spatial_atac_truth(config):
     barcode_to_row = {barcode: row for row, barcode in enumerate(query_ids)}
     registry_lookup, tile_ids, tile_rows = _load_registry(config["peak_registry"], config["tile_size"])
     counts = sparse.csr_matrix((len(query_ids), len(tile_ids)), dtype=np.int64)
-    seen_barcodes, excluded_barcodes = set(), set()
+    seen_barcodes, excluded_barcodes, barcode_sources = set(), set(), {}
     scanned = comments = invalid = excluded_contigs = uncovered_fragments = processed_fragments = 0
+    suffix_normalized_fragments = exact_query_fragments = 0
     row_buffer, col_buffer, value_buffer = [], [], []
     source = Path(config["source_fragments"])
     opener = gzip.open if source.suffix in {".gz", ".bgz"} else open
@@ -125,6 +128,10 @@ def prepare_spatial_atac_truth(config):
                     invalid += 1
                     continue
                 chrom, start_text, end_text, barcode, value_text = fields
+                raw_barcode = barcode
+                suffix = config["barcode_suffix"]
+                if suffix and barcode.endswith(suffix):
+                    barcode = barcode[:-len(suffix)]
                 try:
                     start, end, value = int(start_text), int(end_text), int(value_text)
                     if start < 0 or end <= start or value < 0:
@@ -136,6 +143,13 @@ def prepare_spatial_atac_truth(config):
                 if row is None:
                     excluded_barcodes.add(barcode)
                     continue
+                previous_source = barcode_sources.setdefault(barcode, raw_barcode)
+                if previous_source != raw_barcode:
+                    raise ContractError(f"multiple fragment barcodes normalize to spatial query ID {barcode}")
+                if raw_barcode == barcode:
+                    exact_query_fragments += 1
+                else:
+                    suffix_normalized_fragments += 1
                 seen_barcodes.add(barcode)
                 processed_fragments += 1
                 if value == 0:
@@ -184,7 +198,8 @@ def prepare_spatial_atac_truth(config):
             "modality": "atac", "score_semantics": "fragment_count_per_fixed_tile",
             "tile_size": config["tile_size"], "genome_build": config["genome_build"],
             "peak_registry_id": config["peak_registry_id"], "source_fragments": str(source.resolve()),
-            "adapter_version": "spatial_atac_fragment_adapter_v1", "code_version": identity,
+            "barcode_suffix_removed": config["barcode_suffix"],
+            "adapter_version": "spatial_atac_fragment_adapter_v2", "code_version": identity,
             "method_input": False}
         output_file = output / "observed_atac.h5ad"
         result.write_h5ad(output_file)
@@ -198,6 +213,10 @@ def prepare_spatial_atac_truth(config):
             "registry_features": len(tile_ids), "nonzero_entries": int(observed.nnz),
             "query_barcodes_without_registry_overlap": int(np.sum(np.asarray(observed.getnnz(axis=1)).ravel() == 0)),
             "lines_scanned": scanned, "processed_query_fragments": processed_fragments, "comment_lines": comments,
+            "barcode_suffix_removed": config["barcode_suffix"],
+            "query_fragment_rows_exact_barcode": exact_query_fragments,
+            "query_fragment_rows_suffix_normalized": suffix_normalized_fragments,
+            "query_barcodes_matched": len(seen_barcodes),
             "noncanonical_contig_rows": excluded_contigs,
             "fragments_without_registry_overlap": uncovered_fragments,
             "fragment_only_barcodes": len(excluded_barcodes),
