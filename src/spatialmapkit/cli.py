@@ -16,6 +16,7 @@ def main(argv=None):
     reference.add_argument("source", type=Path)
     reference.add_argument("--output", type=Path, required=True)
     reference.add_argument("--memory-gib", type=float, default=4)
+    reference.add_argument("--cells-csv", type=Path, help="optional Xenium cells.csv[.gz] to retain cell metadata and centroids")
     region = commands.add_parser("select-region", help="select all cells inside an explicit source-coordinate rectangle")
     region.add_argument("source", type=Path)
     region.add_argument("--output", type=Path, required=True)
@@ -148,7 +149,8 @@ def main(argv=None):
     try:
         if args.command == "import-10x-reference":
             from .data import import_10x_reference
-            result = import_10x_reference(args.source, args.output, memory_gib=args.memory_gib)
+            result = import_10x_reference(args.source, args.output, memory_gib=args.memory_gib,
+                                          cells_csv=args.cells_csv)
         elif args.command == "select-region":
             from .region import select_rectangle
             result = select_rectangle(args.source, args.output, bounds=args.bounds,

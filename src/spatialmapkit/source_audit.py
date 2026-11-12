@@ -107,7 +107,7 @@ def audit_xenium_cell_csv_import(source_directory, imported_path, *, memory_gib=
 
 
 def audit_xenium_gene_panel(source_directory, imported_path, *, memory_gib=2):
-    """Audit only Gene Expression features when non-gene panel rows are explicitly excluded."""
+    """Audit complete RNA axis and, when supplied, source cells.csv centroids."""
     source = Path(source_directory)
     imported = ad.read_h5ad(imported_path)
     try:
@@ -126,18 +126,16 @@ def audit_xenium_gene_panel(source_directory, imported_path, *, memory_gib=2):
         if ids != imported.obs_names.tolist():
             raise ContractError("Xenium cells.csv cell order/coverage differs from imported identities")
         coordinates = metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=float)
-        if "spatial" in imported.obsm:
-            if not np.array_equal(coordinates, imported.obsm["spatial"]):
-                raise ContractError("Xenium imported coordinates differ from cells.csv centroids")
-        else:
-            raise ContractError("Xenium imported table lacks cells.csv centroid coordinates")
+        coordinates_present = "spatial" in imported.obsm
+        if coordinates_present and not np.array_equal(coordinates, imported.obsm["spatial"]):
+            raise ContractError("Xenium imported coordinates differ from cells.csv centroids")
         return dict(report, all_gene_expression_features_preserved=True,
             excluded_non_gene_features=expected_total-len(gene_ids),
-            coordinates_equal_original=True, original_coordinate_unit="micrometer",
-            coordinate_calibration_status="source_metadata_centroids_preserved; independent calibration unavailable",
+            coordinates_equal_original=coordinates_present, original_coordinate_unit="micrometer",
+            coordinate_calibration_status=("source_metadata_centroids_preserved; independent calibration unavailable" if coordinates_present else "cells.csv comparison only; coordinates absent from imported reference"),
             export_version="not_recorded_in_supplied_assets",
             segmentation_geometry_present=False,
-            claim="exact HDF5 RNA values, complete ordered RNA feature IDs/barcodes and cells.csv centroids; non-gene controls excluded explicitly; no geometry or biological-accuracy claim")
+            claim="exact HDF5 RNA values and complete ordered RNA feature IDs/barcodes; non-gene controls excluded explicitly; source cell-table coordinates verified only when present; no geometry or biological-accuracy claim")
     finally:
         imported.file.close()
 

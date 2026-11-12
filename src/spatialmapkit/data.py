@@ -43,7 +43,7 @@ def matrix_storage(path):
             "working_bytes": entries * (64 if is_sparse else 32) + sum(shape) * 64}
 
 
-def import_10x_reference(source, output, *, memory_gib=4):
+def import_10x_reference(source, output, *, memory_gib=4, cells_csv=None):
     """Import the complete original Gene Expression axis from a 10x HDF5 matrix."""
     source, output = Path(source).resolve(), Path(output).resolve()
     if not source.is_file() or output.exists() or not output.parent.is_dir():
@@ -71,9 +71,26 @@ def import_10x_reference(source, output, *, memory_gib=4):
         if not np.isfinite(values).all() or (values < 0).any():
             raise ContractError("10x counts must be finite and nonnegative")
         original = sparse.csc_matrix((values, matrix["indices"][:], matrix["indptr"][:]), shape=shape).T.tocsr()[:, positions]
-    result = ad.AnnData(original, obs=pd.DataFrame(index=list(cells)),
+    obs = pd.DataFrame(index=list(cells))
+    coordinates = None
+    if cells_csv is not None:
+        cells_csv = Path(cells_csv).resolve()
+        if not cells_csv.is_file():
+            raise ContractError("Xenium cells CSV must exist")
+        metadata = pd.read_csv(cells_csv, compression="infer", usecols=["cell_id", "x_centroid", "y_centroid"])
+        metadata_ids = checked_ids(metadata["cell_id"].astype(str).tolist(), "10x cell metadata IDs")
+        if metadata_ids != list(cells):
+            raise ContractError("Xenium cells CSV must match the complete ordered HDF5 barcode axis")
+        coordinates = metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=np.float64)
+        if not np.isfinite(coordinates).all():
+            raise ContractError("Xenium cells CSV centroids must be finite")
+        obs = metadata.drop(columns=["x_centroid", "y_centroid"])
+        obs.index = list(cells)
+    result = ad.AnnData(original, obs=obs,
         var=pd.DataFrame({"source_name": [names[i] for i in positions],
                           "feature_type": [kinds[i] for i in positions]}, index=list(selected_ids)))
+    if coordinates is not None:
+        result.obsm["spatial"] = coordinates
     output.mkdir()
     try:
         result.write_h5ad(output / "reference_rna.h5ad")
@@ -82,6 +99,7 @@ def import_10x_reference(source, output, *, memory_gib=4):
             raise ContractError("written reference differs from original source axis or values")
         report = {"status": "completed", "source": str(source), "cells": len(cells), "gene_features": len(selected_ids),
             "source_feature_types": sorted(set(kinds)), "excluded_non_gene_features": len(ids) - len(positions),
+            "coordinates_imported": coordinates is not None,
             "original_counts_and_axes_roundtrip": True, "estimated_working_bytes": estimated,
             "claim": "full original Gene Expression reference; identity and sample correspondence not inferred"}
         write_json(output / "result.json", report)
