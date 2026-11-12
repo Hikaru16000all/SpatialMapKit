@@ -79,6 +79,42 @@ def test_storage_estimate_reads_sparse_entries_and_full_axes(tmp_path):
     assert sparse_info["working_bytes"] < dense_info["working_bytes"]
 
 
+def test_spot_capacity_csv_aligns_by_id_and_preserves_source_provenance(tmp_path):
+    path = make_case(tmp_path)
+    capacity_file = tmp_path / "spot_capacity.csv"
+    capacity_file.write_text(
+        "dataset_id,slice_id,split_id,spot_id,cell_count,capacity_source,mean_cell_numbers,pipeline_version\n"
+        "HER2ST,A1,all_shared,s2,2,cytospace_rna_training_panel_mcn5,5,cytospace_v1.1.0_training_panel\n"
+        "HER2ST,A1,all_shared,s1,1,cytospace_rna_training_panel_mcn5,5,cytospace_v1.1.0_training_panel\n",
+        encoding="utf-8")
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", capacity_file="spot_capacity.csv",
+        capacity_dataset_id="HER2ST", capacity_slice_id="A1", capacity_split_id="all_shared")
+    path.write_text(json.dumps(config))
+    loaded = load_config(path)
+    assert loaded["capacities"] == [1, 2]
+    assert loaded["capacity_source"] == "cytospace_rna_training_panel_mcn5"
+    result = execute(loaded)
+    assert result["status"] == "completed" and result["assignments"] == 3
+    mapping = json.loads((tmp_path / "run/mapping.json").read_text())
+    assert {row["spatial_id"] for row in mapping["assignments"]} == {"s1", "s2"}
+    assert mapping["provenance"]["capacity_input"]["pipeline_version"] == "cytospace_v1.1.0_training_panel"
+
+
+def test_spot_capacity_csv_requires_exact_spot_coverage(tmp_path):
+    path = make_case(tmp_path)
+    capacity_file = tmp_path / "spot_capacity.csv"
+    capacity_file.write_text(
+        "dataset_id,slice_id,split_id,spot_id,cell_count,capacity_source,mean_cell_numbers,pipeline_version\n"
+        "HER2ST,A1,all_shared,s1,1,image_estimate,5,example-v1\n", encoding="utf-8")
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", capacity_file="spot_capacity.csv",
+        capacity_dataset_id="HER2ST", capacity_slice_id="A1", capacity_split_id="all_shared")
+    path.write_text(json.dumps(config))
+    with pytest.raises(ContractError, match="coverage differs"):
+        load_config(path)
+
+
 def test_bounded_cli_real_subprocess_and_separate_evaluator(tmp_path):
     path = make_case(tmp_path)
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"), PYTHONDONTWRITEBYTECODE="1")

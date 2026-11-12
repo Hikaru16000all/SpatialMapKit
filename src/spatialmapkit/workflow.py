@@ -30,7 +30,9 @@ def load_config(path):
     if not isinstance(config, dict):
         raise ContractError("configuration must be an object")
     allowed = {"schema_version", "task", "method", "spatial", "reference", "output",
-               "budget", "capacities", "capacity_source", "paired_modalities", "method_parameters", "score_graph"}
+               "budget", "capacities", "capacity_source", "capacity_file", "capacity_dataset_id",
+               "capacity_slice_id", "capacity_split_id",
+               "paired_modalities", "method_parameters", "score_graph"}
     if set(config) - allowed:
         raise ContractError(f"unknown/method-forbidden configuration fields: {sorted(set(config) - allowed)}")
     if config.get("schema_version") != 1:
@@ -57,6 +59,10 @@ def load_config(path):
         if not isinstance(config.get(key), str) or not config[key]:
             raise ContractError(f"{key} path required")
         config[key] = str((config_path.parent / config[key]).resolve())
+    if "capacity_file" in config:
+        if not isinstance(config["capacity_file"], str) or not config["capacity_file"]:
+            raise ContractError("capacity_file must be a nonempty path")
+        config["capacity_file"] = str((config_path.parent / config["capacity_file"]).resolve())
     if config["method"] == "native_score_graph":
         if not isinstance(config.get("score_graph"), str) or not config["score_graph"]:
             raise ContractError("native score graph directory required")
@@ -65,10 +71,25 @@ def load_config(path):
         raise ContractError("score_graph only applies to native_score_graph method")
     if config.get("capacity_source") == "benchmark_truth":
         raise ContractError("benchmark truth capacities are forbidden in production run inputs")
-    if config["task"] == "cell_unique" and ("capacities" in config or "capacity_source" in config):
+    capacity_file_keys = {"capacity_file", "capacity_dataset_id", "capacity_slice_id", "capacity_split_id"}
+    if config["task"] == "cell_unique" and ("capacities" in config or "capacity_source" in config or
+                                                capacity_file_keys.intersection(config)):
         raise ContractError("capacity inputs only apply to the spot task")
-    if config["task"] == "spot_capacity" and ("capacities" not in config or "capacity_source" not in config):
-        raise ContractError("spot task requires capacities and capacity_source")
+    if config["task"] == "spot_capacity":
+        has_inline = "capacities" in config or "capacity_source" in config
+        has_file = capacity_file_keys.intersection(config)
+        if has_inline and has_file:
+            raise ContractError("provide inline capacities or capacity_file selectors, not both")
+        if has_file:
+            if has_file != capacity_file_keys or config["capacity_file"] is None:
+                raise ContractError("capacity_file requires dataset, slice and split selectors")
+            from .capacity import load_capacity_csv
+            config["capacities"], config["capacity_provenance"] = load_capacity_csv(
+                config["capacity_file"], config["spatial"], dataset_id=config["capacity_dataset_id"],
+                slice_id=config["capacity_slice_id"], split_id=config["capacity_split_id"])
+            config["capacity_source"] = config["capacity_provenance"]["capacity_source"]
+        elif not {"capacities", "capacity_source"}.issubset(config):
+            raise ContractError("spot task requires inline capacities or a capacity_file with selectors")
     if not isinstance(config.get("budget", {}), dict):
         raise ContractError("budget must be an object")
     if set(config.get("budget", {})) - {f.name for f in fields(Budget)}:
@@ -183,6 +204,9 @@ def execute(config):
             if config["task"] == "cell_unique":
                 result = assign_cells(*args, provenance=provenance)
             else:
+                capacity_provenance = config.get("capacity_provenance")
+                if capacity_provenance:
+                    provenance["capacity_input"] = capacity_provenance
                 result = assign_spots(*args, config["capacities"], capacity_source=config["capacity_source"],
                                       provenance=provenance)
             # Native scores and explicit support remain available for audit.
