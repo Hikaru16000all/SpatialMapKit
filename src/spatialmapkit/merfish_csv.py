@@ -89,6 +89,7 @@ def stage_merfish_csv(counts_path, genes_path, output_path, *, dataset_id, expor
     data.obsm["spatial"] = coordinates
     data.uns["spatialmapkit_input"] = {
         "dataset_id": dataset_id, "platform": "merfish", "reader": "spatialmapkit_merfish_cell_by_gene_csv",
+        "source_counts_filename": Path(counts_path).name, "source_gene_list_filename": Path(genes_path).name,
         "export_version": export_version, "spatial_unit": "cell", "coordinate_unit": "micrometer",
         "coordinate_system": "source_x_um_y_um", "source_coordinate_key": "spatial",
         "coordinate_calibration_status": "source_declared_not_independently_calibrated",
@@ -101,6 +102,7 @@ def stage_merfish_csv(counts_path, genes_path, output_path, *, dataset_id, expor
         "cells": len(cell_ids), "features": len(features), "gene_list_features": len(gene_names),
         "features_not_in_gene_list": missing_from_gene_list,
         "coordinates": "source_x_um_y_um", "label_columns_excluded": ["simpleClass"],
+        "source_counts_filename": Path(counts_path).name, "source_gene_list_filename": Path(genes_path).name,
         "estimated_working_bytes": estimated, "output": str(output_path)}
 
 
@@ -135,7 +137,9 @@ def audit_merfish_csv(counts_path, genes_path, imported_path, *, memory_mib=512,
                 raise ContractError(f"MERFISH imported measurements differ from source CSV at rows {start}:{stop}")
         metadata = imported.uns.get("spatialmapkit_input", {})
         if (metadata.get("platform") != "merfish" or metadata.get("source_software_version") != "not_reported"
-                or metadata.get("coordinate_calibration_status") != "source_declared_not_independently_calibrated"):
+                or metadata.get("coordinate_calibration_status") != "source_declared_not_independently_calibrated"
+                or metadata.get("source_counts_filename") != Path(counts_path).name
+                or metadata.get("source_gene_list_filename") != Path(genes_path).name):
             raise ContractError("MERFISH provenance disclosure is missing or inconsistent")
     finally:
         imported.file.close()
@@ -143,6 +147,7 @@ def audit_merfish_csv(counts_path, genes_path, imported_path, *, memory_mib=512,
         "gene_list_features": len(gene_names), "features_not_in_gene_list": missing_from_gene_list,
         "exact_original_counts_and_axes": True, "coordinates_equal_source_x_um_y_um": True,
         "label_column_excluded": True, "software_version_reported_by_source": False,
+        "source_counts_filename": Path(counts_path).name, "source_gene_list_filename": Path(genes_path).name,
         "coordinate_calibration_independently_verified": False,
         "estimated_working_bytes": estimated,
         "claim": "source CSV values and cell centroids preserved; not vendor export-version, segmentation-accuracy, or mapping-accuracy qualification"}
