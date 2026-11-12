@@ -22,6 +22,20 @@ Add `"label_truth": "labels.json"` to the evaluator case. `label_truth_memory_mi
 
 For spot-capacity mappings, use `spatial_label_proportions` instead of `spatial_labels`. Each annotated spot maps to categorical proportions summing to one. The proportions must come from independent, evaluator-only truth. Do not substitute the mapping capacity source itself (including an estimated cell count) as label-composition truth. The evaluator reports mean JSD over annotated mapped spots, the number of scored spots and reference-label coverage.
 
+```json
+{
+  "label_kind": "cell_type",
+  "spatial_label_proportions": {
+    "spot-001": {"B-cell": 0.25, "T-cell": 0.75},
+    "spot-002": {"B-cell": 1.0}
+  },
+  "reference_labels": {
+    "reference-cell-017": "B-cell",
+    "reference-cell-028": "T-cell"
+  }
+}
+```
+
 An evaluator case may point to a completed `run_directory` (with supervisor evidence) or directly to an existing `mapping_file`. The latter supports reusing previously generated mappings; it does not establish the run's resource-supervisor completion state. Direct mapping-file cases support identity and label evaluation; measured modality evaluation still requires `run_directory` outputs. Mapping JSON has a declared memory estimate controlled by optional `mapping_memory_mib` (default 512 MiB).
 
 When multiple methods share a `dataset_id` and `label_kind`, the campaign report also computes common-domain ARI only for query IDs with consistent spatial labels and reference labels across all evaluator files. Failed or unscored cases are excluded. No universal method ranking is generated. This operation does not currently evaluate spot-capacity label proportions.
