@@ -13,8 +13,33 @@ def segmentation_preview(image_path, labels_path, output_path, *, roi=None, disp
     if output.exists() or not output.parent.is_dir():
         raise ContractError("preview output must be new with an existing parent")
     labels = sparse.load_npz(labels_path)
-    with Image.open(image_path) as image:
-        width, height = image.size
+    image_array = None
+    try:
+        import tifffile
+        image_array = tifffile.memmap(image_path, mode="r")
+    except (ImportError, OSError, ValueError):
+        pass
+    if image_array is None:
+        with Image.open(image_path) as image:
+            width, height = image.size
+            if labels.shape != (height, width):
+                raise ContractError("preview image and labels have different pixel geometry")
+            bounds = (0, 0, width, height) if roi is None else tuple(roi)
+            if (len(bounds) != 4 or not all(isinstance(v, int) for v in bounds)
+                    or not (0 <= bounds[0] < bounds[2] <= width and 0 <= bounds[1] < bounds[3] <= height)):
+                raise ContractError("preview ROI must be an in-bounds integer left/top/right/bottom rectangle")
+            left, top, right, bottom = bounds
+            cropped = image.crop(bounds)
+            scale = min(1, display_max_side / max(cropped.size))
+            size = (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale)))
+            values = np.asarray(cropped.resize(size, Image.Resampling.LANCZOS))
+    else:
+        if image_array.ndim == 2:
+            height, width = image_array.shape
+        elif image_array.ndim == 3 and image_array.shape[2] == 3:
+            height, width = image_array.shape[:2]
+        else:
+            raise ContractError("preview expects a 2-D grayscale or RGB TIFF")
         if labels.shape != (height, width):
             raise ContractError("preview image and labels have different pixel geometry")
         bounds = (0, 0, width, height) if roi is None else tuple(roi)
@@ -22,10 +47,11 @@ def segmentation_preview(image_path, labels_path, output_path, *, roi=None, disp
                 or not (0 <= bounds[0] < bounds[2] <= width and 0 <= bounds[1] < bounds[3] <= height)):
             raise ContractError("preview ROI must be an in-bounds integer left/top/right/bottom rectangle")
         left, top, right, bottom = bounds
-        cropped = image.crop(bounds)
-        scale = min(1, display_max_side / max(cropped.size))
-        size = (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale)))
-        values = np.asarray(cropped.resize(size, Image.Resampling.LANCZOS))
+        scale = min(1, display_max_side / max(right - left, bottom - top))
+        size = (max(1, round((right - left) * scale)), max(1, round((bottom - top) * scale)))
+        sample_rows = top + np.minimum(np.arange(size[1]) * (bottom - top) // size[1], bottom - top - 1)
+        sample_columns = left + np.minimum(np.arange(size[0]) * (right - left) // size[0], right - left - 1)
+        values = np.asarray(image_array[sample_rows[:, None], sample_columns[None, :]])
     # Sample sparse labels only for the displayed pixels; no full-resolution
     # dense mask or full-resolution float RGB copies are needed for a preview.
     sample_rows = top + np.minimum(np.arange(size[1]) * (bottom - top) // size[1], bottom - top - 1)
