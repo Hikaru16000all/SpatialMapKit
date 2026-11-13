@@ -7,7 +7,8 @@ import pytest
 
 from spatialmapkit.errors import ContractError
 from spatialmapkit.platforms import (canonical_table, execute_import, load_import_config,
-    link_xenium_boundaries, inspect_import, inspect_stereoseq_layout, validate_stereoseq_axes)
+    link_xenium_boundaries, inspect_import, inspect_stereoseq_cellbin_gef, inspect_stereoseq_layout,
+    validate_stereoseq_axes)
 from spatialmapkit.source_audit import audit_h5ad_import
 
 
@@ -186,6 +187,57 @@ def test_stereoseq_inspect_reports_selected_native_assets(tmp_path, monkeypatch)
     assert report["stereoseq_assets"]["square_bin_gef"] == "sample.gef"
     assert report["stereoseq_assets"]["axis_validation"]["exact_order_match"] is True
     assert report["coordinate_calibration_verified"] is False
+
+
+def test_stereoseq_direct_cellbin_gef_import_preserves_axes_counts_and_boundaries(tmp_path):
+    import h5py
+
+    source = tmp_path / "sample.cellbin.gef"
+    cells = np.array([(0, 10, 20, 0, 2, 3, 2, 5, 0),
+                      (1, 11, 21, 2, 1, 3, 1, 4, 0)], dtype=[
+        ("id", "u4"), ("x", "i4"), ("y", "i4"), ("offset", "u4"),
+        ("geneCount", "u2"), ("expCount", "u2"), ("dnbCount", "u2"),
+        ("area", "u2"), ("clusterID", "u2")])
+    genes = np.array([(b"ENSMUSG1", b"Duplicate", 0, 1, 1),
+                      (b"ENSMUSG2", b"Duplicate", 1, 2, 5)], dtype=[
+        ("geneID", "S16"), ("geneName", "S16"), ("offset", "u4"),
+        ("cellCount", "u4"), ("expCount", "u4")])
+    cell_exp = np.array([(0, 1), (1, 2), (1, 3)], dtype=[("geneID", "u4"), ("count", "u2")])
+    gene_exp = np.array([(0, 1), (0, 2), (1, 3)], dtype=[("cellID", "u4"), ("count", "u2")])
+    borders = np.full((2, 32, 2), 32767, dtype=np.int16)
+    borders[0, :3] = [[-1, -1], [1, -1], [0, 1]]
+    borders[1, :3] = [[-1, -1], [1, -1], [0, 1]]
+    with h5py.File(source, "w") as gef:
+        gef.attrs["version"] = np.array([4], dtype=np.uint32)
+        gef.attrs["geftool_ver"] = np.array([1, 2, 2], dtype=np.uint32)
+        gef.attrs["resolution"] = np.array([500], dtype=np.uint32)
+        gef.attrs["sn"] = "SAMPLE"
+        group = gef.create_group("cellBin")
+        group.create_dataset("cell", data=cells)
+        group.create_dataset("gene", data=genes)
+        group.create_dataset("cellExp", data=cell_exp)
+        group.create_dataset("geneExp", data=gene_exp)
+        group.create_dataset("cellBorder", data=borders)
+    output_parent = tmp_path / "outputs"
+    output_parent.mkdir()
+    config_path = config_for(tmp_path, platform="stereoseq", source=str(source), output=str(output_parent / "import"),
+        dataset_id="sample", export_version="SAW 8.1 / GEF format 4", spatial_unit="cell",
+        coordinate_unit="source_unit", coordinate_system="GEF cell centroid grid", estimated_memory_gib=0.01)
+    config = load_import_config(config_path)
+    inspection = inspect_import(config)
+    assert inspection["stereoseq_assets"]["cell_count"] == 2
+    result = execute_import(config)
+    imported = ad.read_h5ad(output_parent / "import" / "spatial.h5ad")
+    assert result["source_adapter"]["cell_gene_reverse_index_exact"] is True
+    assert result["source_adapter"]["format_version"] == 4
+    assert result["source_adapter"]["chip_id"] == "SAMPLE"
+    assert imported.obs_names.tolist() == ["sample:0", "sample:1"]
+    assert imported.var_names.tolist() == ["ENSMUSG1", "ENSMUSG2"]
+    assert imported.var["gene_name"].tolist() == ["Duplicate", "Duplicate"]
+    assert imported.X.toarray().tolist() == [[1, 2], [0, 3]]
+    assert imported.obsm["spatial"].tolist() == [[10, 20], [11, 21]]
+    assert imported.obsm["cell_border_delta"].shape == (2, 32, 2)
+    assert imported.obsm["cell_border_valid"].sum(axis=1).tolist() == [3, 3]
 
 
 def test_stereoseq_read_square_bin_option_must_be_boolean(tmp_path):

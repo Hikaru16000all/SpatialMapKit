@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "platform": "stereoseq",
+  "source": "../../../data/stereoseq_c04144d5_v1/C04144D5.cellbin.gef",
+  "output": "../../../outputs/stereoseq_c04144d5_cellbin_gef_v1",
+  "dataset_id": "stereoseq_c04144d5_mouse_brain",
+  "export_version": "Stereo-seq N FFPE V1.0; SAW 8.1; StereoMap 4.1; GEF CellBin format 4",
+  "spatial_unit": "cell",
+  "coordinate_unit": "source_unit",
+  "coordinate_system": "GEF cell centroid grid; source resolution 500 nm per coordinate unit; no transform applied",
+  "estimated_memory_gib": 2,
+  "reader_options": {"read_square_bin": false},
+  "save_spatialdata": false,
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 2
+  }
+}

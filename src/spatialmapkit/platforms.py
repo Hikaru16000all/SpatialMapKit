@@ -129,22 +129,34 @@ def inspect_import(config):
     stereoseq_assets = None
     if config["platform"] == "stereoseq":
         stereoseq_assets = inspect_stereoseq_layout(source, config)
+    native_cellbin_gef = (config["platform"] == "stereoseq" and source.is_file()
+                          and source.name.endswith(".cellbin.gef"))
     table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
     if (config["platform"] not in {"generic_h5ad", "spatialdata"} and not table_only
+            and not native_cellbin_gef
             and version("spatialdata-io") != READER_VERSION):
         raise ContractError(f"native platform readers require spatialdata-io=={READER_VERSION}")
-    report = preflight(int(config["estimated_memory_gib"] * 1024**3), Budget(**config.get("budget", {})), output.parent)
+    estimated_bytes = int(config["estimated_memory_gib"] * 1024**3)
+    if native_cellbin_gef:
+        estimated_bytes = max(estimated_bytes, stereoseq_assets["estimated_working_bytes"])
+    report = preflight(estimated_bytes, Budget(**config.get("budget", {})), output.parent)
     result = dict(report, platform=config["platform"], export_version=config["export_version"],
                   coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False)
-    if stereoseq_assets is not None:
+    if stereoseq_assets is not None and not native_cellbin_gef:
         stereoseq_assets["axis_validation"] = validate_stereoseq_axes(source, stereoseq_assets)
+        result["stereoseq_assets"] = stereoseq_assets
+    elif native_cellbin_gef:
         result["stereoseq_assets"] = stereoseq_assets
     return result
 
 
 def inspect_stereoseq_layout(source, config):
-    """Validate the file layout consumed by pinned spatialdata-io 0.7.1."""
+    """Validate the legacy SpatialData layout or a directly supplied native CellBin GEF."""
     root = Path(source)
+    if root.is_file():
+        if not root.name.endswith(".cellbin.gef"):
+            raise ContractError("direct Stereo-seq input must be a native *.cellbin.gef file")
+        return inspect_stereoseq_cellbin_gef(root)
     cellcut = root / "041.cellcut"
     cellcluster = root / "051.cellcluster"
     tissuecut = root / "04.tissuecut"
@@ -170,6 +182,150 @@ def inspect_stereoseq_layout(source, config):
     return {"reader": "spatialdata-io==0.7.1.stereoseq", "cellbin_gef": cellbin[0],
             "cell_cluster_h5ad": cell_tables[0], "square_bin_gef": square_bins[0] if square_bins else None,
             "read_square_bin": read_square_bin, "source_layout_validated": True}
+
+
+def _decode_gef_ids(values):
+    return [value.decode("utf-8") if isinstance(value, (bytes, np.bytes_)) else str(value)
+            for value in values]
+
+
+def inspect_stereoseq_cellbin_gef(path):
+    """Read native GEF axes and bounded metadata without loading expression values."""
+    import h5py
+
+    with h5py.File(path, "r") as gef:
+        if "cellBin" not in gef:
+            raise ContractError("Stereo-seq input lacks the required cellBin group")
+        group = gef["cellBin"]
+        required = {"cell", "gene", "cellExp", "geneExp", "cellBorder"}
+        if required - set(group):
+            raise ContractError("Stereo-seq CellBin GEF lacks required cell, gene, expression or boundary datasets")
+        cells_ds, genes_ds, cell_exp_ds = group["cell"], group["gene"], group["cellExp"]
+        cell_fields, gene_fields, exp_fields = cells_ds.dtype.names, genes_ds.dtype.names, cell_exp_ds.dtype.names
+        if not cell_fields or not {"id", "x", "y", "offset", "geneCount"} <= set(cell_fields):
+            raise ContractError("Stereo-seq GEF cell records lack required IDs, coordinates or expression offsets")
+        if not gene_fields or not {"geneID", "geneName"} <= set(gene_fields):
+            raise ContractError("Stereo-seq GEF gene records lack stable IDs and display names")
+        gene_exp_fields = group["geneExp"].dtype.names
+        if not exp_fields or not {"geneID", "count"} <= set(exp_fields):
+            raise ContractError("Stereo-seq GEF cellExp records lack gene indices and counts")
+        if not gene_exp_fields or not {"cellID", "count"} <= set(gene_exp_fields):
+            raise ContractError("Stereo-seq GEF geneExp records lack cell indices and counts")
+        if not {"offset", "cellCount", "expCount"} <= set(gene_fields):
+            raise ContractError("Stereo-seq GEF gene records lack expression offsets and totals")
+        format_version = int(np.asarray(gef.attrs.get("version", [-1])).reshape(-1)[0])
+        if format_version != 4:
+            raise ContractError(f"unsupported direct Stereo-seq CellBin GEF format version: {format_version}")
+        cells, genes = cells_ds[:], genes_ds[:]
+        cell_ids = _decode_gef_ids(cells["id"])
+        gene_ids = _decode_gef_ids(genes["geneID"])
+        checked_ids(cell_ids, "Stereo-seq GEF cell IDs")
+        checked_ids(gene_ids, "Stereo-seq GEF stable gene IDs")
+        if group["cellBorder"].shape != (len(cells), 32, 2):
+            raise ContractError("Stereo-seq GEF cellBorder must contain 32 two-dimensional vertices per cell")
+        offsets = cells["offset"].astype(np.uint64)
+        counts = cells["geneCount"].astype(np.uint64)
+        expected_offsets = np.concatenate((np.array([0], dtype=np.uint64), np.cumsum(counts)))
+        if not np.array_equal(offsets, expected_offsets[:-1]) or int(expected_offsets[-1]) != cell_exp_ds.shape[0]:
+            raise ContractError("Stereo-seq GEF cell expression offsets do not exactly cover cellExp")
+        if not len(cells) or not len(genes) or not cell_exp_ds.shape[0]:
+            raise ContractError("Stereo-seq CellBin GEF must contain cells, stable gene IDs and expression entries")
+        resolution = int(np.asarray(gef.attrs.get("resolution", [0])).reshape(-1)[0])
+        chip_id = gef.attrs.get("sn", "")
+        if isinstance(chip_id, bytes):
+            chip_id = chip_id.decode("utf-8")
+        cell_count, gene_count, nnz = len(cells), len(genes), cell_exp_ds.shape[0]
+        return {"reader": "spatialmapkit.stereoseq_cellbin_gef_v1", "source_layout_validated": True,
+                "format_version": format_version, "geftool_version": np.asarray(gef.attrs.get("geftool_ver", [])).reshape(-1).tolist(),
+                "chip_id": str(chip_id), "resolution_nm": resolution,
+                "cell_count": cell_count, "gene_count": gene_count, "cell_expression_entries": nnz,
+                "duplicate_display_gene_names": len(set(_decode_gef_ids(genes["geneName"]))) != gene_count,
+                "cell_border_shape": list(group["cellBorder"].shape),
+                "coordinate_bounds": [[int(cells["x"].min()), int(cells["y"].min())],
+                                       [int(cells["x"].max()), int(cells["y"].max())]],
+                "estimated_working_bytes": max(int(Path(path).stat().st_size) * 3,
+                    int(nnz) * 12 + int(cell_count) * 256 + int(gene_count) * 128)}
+
+
+def read_stereoseq_cellbin_gef(config):
+    """Read exact integer cell-by-gene counts, source IDs, centroids and border deltas."""
+    import h5py
+    import pandas as pd
+
+    with h5py.File(config["source"], "r") as gef:
+        group = gef["cellBin"]
+        cells, genes = group["cell"][:], group["gene"][:]
+        cell_exp = group["cellExp"][:]
+        cell_border = group["cellBorder"][:]
+        cell_ids = cells["id"].astype(np.uint64)
+        gene_ids = _decode_gef_ids(genes["geneID"])
+        gene_names = _decode_gef_ids(genes["geneName"])
+        offsets = cells["offset"].astype(np.uint64)
+        gene_counts = cells["geneCount"].astype(np.uint64)
+        expected_offsets = np.concatenate((np.array([0], dtype=np.uint64), np.cumsum(gene_counts)))
+        if not np.array_equal(offsets, expected_offsets[:-1]) or int(expected_offsets[-1]) != len(cell_exp):
+            raise ContractError("Stereo-seq GEF cellExp rows are not in exact source-cell order")
+        if len(set(gene_ids)) != len(gene_ids) or int(cell_exp["geneID"].max(initial=0)) >= len(gene_ids):
+            raise ContractError("Stereo-seq GEF has duplicate stable gene IDs or an out-of-range gene index")
+        if np.any(cell_exp["count"] == 0):
+            raise ContractError("Stereo-seq GEF cellExp contains explicit zero counts")
+        indptr = expected_offsets.astype(np.int64)
+        matrix = sparse.csr_matrix((cell_exp["count"], cell_exp["geneID"], indptr),
+                                   shape=(len(cells), len(genes)))
+        source_entries_sorted = matrix.has_sorted_indices
+        if not source_entries_sorted:
+            matrix.sort_indices()
+        if not matrix.has_canonical_format:
+            raise ContractError("Stereo-seq GEF cellExp contains duplicate cell-gene entries")
+        gene_exp = group["geneExp"][:]
+        gene_offsets = genes["offset"].astype(np.uint64)
+        gene_counts = genes["cellCount"].astype(np.uint64)
+        expected_gene_offsets = np.concatenate((np.array([0], dtype=np.uint64), np.cumsum(gene_counts)))
+        if (not np.array_equal(gene_offsets, expected_gene_offsets[:-1])
+                or int(expected_gene_offsets[-1]) != len(gene_exp)):
+            raise ContractError("Stereo-seq GEF gene expression offsets do not exactly cover geneExp")
+        gene_matrix = sparse.csr_matrix((gene_exp["count"], gene_exp["cellID"],
+            expected_gene_offsets.astype(np.int64)), shape=(len(genes), len(cells)))
+        if np.any(gene_exp["count"] == 0):
+            raise ContractError("Stereo-seq GEF geneExp contains explicit zero counts")
+        gene_entries_sorted = gene_matrix.has_sorted_indices
+        if not gene_entries_sorted:
+            gene_matrix.sort_indices()
+        if not gene_matrix.has_canonical_format:
+            raise ContractError("Stereo-seq GEF geneExp contains duplicate gene-cell entries")
+        if (matrix != gene_matrix.transpose().tocsr()).nnz:
+            raise ContractError("Stereo-seq GEF cellExp and geneExp do not encode identical counts")
+        coordinates = np.column_stack((cells["x"], cells["y"])).astype(np.float64)
+        if not np.isfinite(coordinates).all():
+            raise ContractError("Stereo-seq GEF contains non-finite cell coordinates")
+        ids = [f"{config['dataset_id']}:{int(value)}" for value in cell_ids]
+        obs = pd.DataFrame({"source_gef_cell_id": cell_ids,
+            "source_cluster_id": cells["clusterID"] if "clusterID" in cells.dtype.names else np.zeros(len(cells), dtype=np.uint32),
+            "source_cell_area": cells["area"] if "area" in cells.dtype.names else np.zeros(len(cells), dtype=np.uint32),
+            "source_dnb_count": cells["dnbCount"] if "dnbCount" in cells.dtype.names else np.zeros(len(cells), dtype=np.uint32)},
+            index=ids)
+        var = pd.DataFrame({"gene_ids": gene_ids, "gene_name": gene_names}, index=gene_ids)
+        table = ad.AnnData(X=matrix, obs=obs, var=var,
+            obsm={"spatial": coordinates, "cell_border_delta": cell_border,
+                  "cell_border_valid": ~np.all(cell_border == 32767, axis=2)})
+        total_counts = int(cell_exp["count"].sum(dtype=np.uint64))
+        if "expCount" in cells.dtype.names and int(cells["expCount"].sum(dtype=np.uint64)) != total_counts:
+            raise ContractError("Stereo-seq GEF cell totals do not match cellExp values")
+        if "expCount" in genes.dtype.names and int(genes["expCount"].sum(dtype=np.uint64)) != total_counts:
+            raise ContractError("Stereo-seq GEF gene totals do not match cellExp values")
+        report = {"reader": "spatialmapkit.stereoseq_cellbin_gef_v1", "cell_axis": "cellBin/cell.id",
+            "feature_axis": "cellBin/gene.geneID", "matrix_source": "cellBin/cellExp",
+            "counts_are_integer_and_nonnegative": True, "source_cell_order_preserved": True,
+            "source_feature_order_preserved": True, "cell_count": len(cells), "gene_count": len(genes),
+            "nonzero_entries": len(cell_exp), "total_counts": total_counts,
+            "source_entries_sorted": source_entries_sorted, "gene_entries_sorted": gene_entries_sorted,
+            "cell_gene_reverse_index_exact": True,
+            "duplicate_gene_names_retained_as_metadata": len(set(gene_names)) != len(gene_names),
+            "cell_border_source": "cellBin/cellBorder delta vertices; 32767,32767 denotes padding",
+            "coordinate_resolution_nm": int(np.asarray(gef.attrs["resolution"]).reshape(-1)[0]),
+            "coordinate_transform": "raw GEF center coordinates; no transform applied"}
+        table.uns["spatialmapkit_stereoseq_gef"] = report
+    return table, report
 
 
 def validate_stereoseq_axes(source, assets):
@@ -248,6 +404,8 @@ def canonical_table(table, config):
         "feature_id_source": feature_column or "reader_index", "source": config["source"],
         "segmentation_provenance": "source_provided" if config["spatial_unit"] == "cell" else "not_cell_segmented",
         "reader_version": ("spatialmapkit_cosmx_cell_csv_v1" if table_only else
+            "spatialmapkit.stereoseq_cellbin_gef_v1" if config["platform"] == "stereoseq"
+                and Path(config["source"]).is_file() else
             READER_VERSION if config["platform"] in READER_OPTIONS and config["platform"] not in {"generic_h5ad", "spatialdata"} else "not_used"),
     }
     if "coordinate_file" in config:
@@ -322,7 +480,10 @@ def execute_import(config):
                     "coordinate_id_column": id_column, "coordinate_columns": columns,
                     "exact_id_set_match": True, "reordered_to_h5ad_observation_order": coordinate_ids != source_ids}
         else:
-            if config["platform"] == "spatialdata":
+            if config["platform"] == "stereoseq" and Path(config["source"]).is_file():
+                table, source_adapter = read_stereoseq_cellbin_gef(config)
+                source_adapter = dict(inspection["stereoseq_assets"], **source_adapter)
+            elif config["platform"] == "spatialdata":
                 from spatialdata import read_zarr
                 sdata = read_zarr(config["source"])
             else:
@@ -334,16 +495,17 @@ def execute_import(config):
                     assets = inspect_stereoseq_layout(config["source"], config)
                     source_adapter = {"stereoseq_axis_validation": validate_stereoseq_axes(config["source"], assets)}
                 sdata = getattr(io, config["platform"])(config["source"], **options)
-            name = config.get("table_key")
-            if name is None:
-                if len(sdata.tables) != 1:
-                    raise ContractError(f"multiple/no native tables; choose table_key from {list(sdata.tables)}")
-                name = next(iter(sdata.tables))
-            if name not in sdata.tables:
-                raise ContractError("requested table_key missing")
-            if config["platform"] == "xenium":
-                annotation_adapter = link_xenium_boundaries(sdata, name)
-            table = sdata.tables[name]
+            if sdata is not None:
+                name = config.get("table_key")
+                if name is None:
+                    if len(sdata.tables) != 1:
+                        raise ContractError(f"multiple/no native tables; choose table_key from {list(sdata.tables)}")
+                    name = next(iter(sdata.tables))
+                if name not in sdata.tables:
+                    raise ContractError("requested table_key missing")
+                if config["platform"] == "xenium":
+                    annotation_adapter = link_xenium_boundaries(sdata, name)
+                table = sdata.tables[name]
         canonical = canonical_table(table, config)
         canonical.write_h5ad(output / "spatial.h5ad")
         elements = {}
