@@ -1,6 +1,8 @@
 """Build the frozen A02677B5/GSE186078 paired count reference."""
 
 import argparse
+import csv
+import gzip
 import json
 from pathlib import Path
 
@@ -11,9 +13,21 @@ def build(audit_path, panel_path, matrix_root, output_path, code_version):
     audit = json.loads(Path(audit_path).read_text(encoding="utf-8"))
     if audit.get("status") != "admitted_for_preparation" or not audit.get("all_candidate_targets_measured_in_every_library"):
         raise ValueError("source count audit has not admitted the seven-library cohort")
-    common_ids = audit["common_gene_feature_ids"]
-    if len(common_ids) != audit["common_gene_id_count"] or not common_ids:
-        raise ValueError("count audit does not provide its exact common RNA feature-ID list")
+    common_ids = None
+    names_by_sample = []
+    for gsm, library in SAMPLES:
+        feature_path = Path(matrix_root) / f"{gsm}_{library}_features.tsv.gz"
+        with gzip.open(feature_path, "rt", encoding="utf-8", newline="") as stream:
+            rows = list(csv.reader(stream, delimiter="\t"))
+        sample_names = {row[0]: row[1] for row in rows if len(row) == 3 and row[2] == "Gene Expression"}
+        names_by_sample.append(sample_names)
+        ids = set(sample_names)
+        common_ids = ids if common_ids is None else common_ids & ids
+    common_ids = sorted(common_ids or ())
+    if len(common_ids) != audit["common_gene_id_count"]:
+        raise ValueError("current source feature axes differ from the admitted count audit")
+    if any(len({sample[feature_id] for sample in names_by_sample}) != 1 for feature_id in common_ids):
+        raise ValueError("common RNA feature IDs have conflicting display names")
     with Path(panel_path).open("r", encoding="utf-8", newline="") as stream:
         import csv
         panel = list(csv.DictReader(stream, delimiter="\t"))
