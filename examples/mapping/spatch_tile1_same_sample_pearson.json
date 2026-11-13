@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "pearson",
+  "spatial": "../../../outputs/spatch_tile1_to_same_sample_scrna_features_v1/spatial.h5ad",
+  "reference": "../../../data/spatch_visium_hd_coad_v1/reference_scRNA.h5ad",
+  "output": "../../../outputs/spatch_tile1_same_sample_pearson_v1",
+  "budget": {"memory_gib": 4, "disk_gib": 1, "threads": 1, "timeout_seconds": 1800, "max_output_gib": 2}
+}
