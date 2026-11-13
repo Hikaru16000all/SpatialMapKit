@@ -72,8 +72,10 @@ def create_spot_example(directory):
         obs=pd.DataFrame(index=["spot:0", "spot:1", "spot:2"]),
         var=pd.DataFrame(index=gene_ids))
     spatial.obsm["spatial"] = np.array([[0, 0], [1, 0], [2, 0]], dtype=float)
-    atac = ad.AnnData(sparse.csr_matrix(rng.poisson(3, size=(8, 7)).astype(np.float32)),
-        obs=pd.DataFrame(index=reference_ids),
+    atac_order = rng.permutation(len(reference_ids))
+    atac = ad.AnnData(sparse.csr_matrix(
+        rng.poisson(3, size=(8, 7)).astype(np.float32)[atac_order]),
+        obs=pd.DataFrame(index=[reference_ids[i] for i in atac_order]),
         var=pd.DataFrame(index=[f"peak:{i}" for i in range(7)]))
     reference.write_h5ad(root / "reference_rna.h5ad")
     spatial.write_h5ad(root / "spatial.h5ad")

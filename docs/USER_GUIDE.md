@@ -49,7 +49,7 @@ spatialmapkit inspect NEW_SPOT_EXAMPLE/mapping.json
 spatialmapkit run NEW_SPOT_EXAMPLE/mapping.json
 ```
 
-The fixture has three spots with capacities 2, 0 and 1. Inspect `NEW_SPOT_EXAMPLE/run_cosine/mapping.json`: it should contain exactly three assignments, no assignment to the zero-capacity spot, and no repeated reference ID. `transferred_atac.h5ad` contains original measured rows selected by those IDs. The generated capacity values are a contract fixture, not an observed biological estimate; the example intentionally has no identity-truth file.
+The fixture has three spots with capacities 2, 0 and 1. The paired ATAC reference is deliberately stored in a different cell order from RNA. Inspect `NEW_SPOT_EXAMPLE/run_cosine/mapping.json`: it should contain exactly three assignments, no assignment to the zero-capacity spot, and no repeated reference ID. `transferred_atac.h5ad` contains the exact original measured rows selected by those stable IDs. The generated capacity values are a contract fixture, not an observed biological estimate; the example intentionally has no identity-truth file.
 
 ## 4. Configure your own data
 
