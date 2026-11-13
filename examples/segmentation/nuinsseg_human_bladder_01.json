@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "image": "../../../data/nuinsseg_v1/case_human_bladder_01/image.png",
+  "output": "../../../outputs/nuinsseg_human_bladder_01_stardist_v1",
+  "dataset_id": "nuinsseg_human_bladder_01",
+  "model": "2D_versatile_he",
+  "prepared_model_bundle": "../../../cache/model_bundles/stardist_he_v01",
+  "coordinate_system": "source_image_pixels",
+  "coordinate_unit": "pixel",
+  "block_size": 1024,
+  "min_overlap": 128,
+  "context": 128,
+  "budget": {"memory_gib": 4, "disk_gib": 0.1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 1}
+}

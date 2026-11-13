@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "prediction": "../../../outputs/nuinsseg_human_bladder_01_stardist_v1/labels.npz",
+  "truth": "../../../data/nuinsseg_v1/case_human_bladder_01/reference_labels.tif",
+  "ambiguous_mask": "../../../data/nuinsseg_v1/case_human_bladder_01/ambiguous.png",
+  "output": "../../../outputs/nuinsseg_human_bladder_01_evaluation_v1",
+  "truth_provenance": "NuInsSeg human bladder 01, manual nuclear instance labels, authors' modified label mask; https://doi.org/10.5281/zenodo.10518968",
+  "coordinate_system": "source_image_pixels",
+  "iou_threshold": 0.5,
+  "memory_mib": 512,
+  "budget": {"memory_gib": 1, "disk_gib": 0.1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 1}
+}

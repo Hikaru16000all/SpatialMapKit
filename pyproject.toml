@@ -9,6 +9,9 @@ description = "Auditable unique spatial cell mapping and multimodal benchmark wo
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26,<3", "scipy>=1.13,<2", "anndata>=0.10,<0.13", "psutil>=6,<8"]
 
+[project.optional-dependencies]
+image-evaluation = ["Pillow==11.0.0"]
+
 [project.scripts]
 spatialmapkit = "spatialmapkit.cli:main"
 
