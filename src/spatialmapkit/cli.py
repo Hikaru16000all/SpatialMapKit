@@ -196,6 +196,10 @@ def main(argv=None):
     merscope_audit.add_argument("--output", type=Path, required=True)
     merscope_audit.add_argument("--memory-mib", type=int, default=512)
     merscope_audit.add_argument("--block-rows", type=int, default=2048)
+    hd_region_audit = commands.add_parser("audit-visium-hd-region", help="compare every imported regional count and coordinate to source")
+    hd_region_audit.add_argument("--source", type=Path, required=True)
+    hd_region_audit.add_argument("--imported", type=Path, required=True)
+    hd_region_audit.add_argument("--output", type=Path, required=True)
     labelme = commands.add_parser("rasterize-labelme", help="convert explicit LabelMe polygons into independent instance-evaluation inputs")
     labelme.add_argument("--image", type=Path, required=True)
     labelme.add_argument("--annotation", type=Path, required=True)
@@ -345,6 +349,9 @@ def main(argv=None):
             result = audit_merscope_cell_tables(args.source, args.imported,
                 memory_mib=args.memory_mib, block_rows=args.block_rows)
             write_json(args.output, result)
+        elif args.command == "audit-visium-hd-region":
+            from .visium_hd_region_audit import audit_region
+            result = audit_region(args.source, args.imported, args.output)
         elif args.command == "rasterize-labelme":
             from .labelme_annotations import rasterize_labelme
             result = rasterize_labelme(args.image, args.annotation, args.output, label=args.label, memory_mib=args.memory_mib)

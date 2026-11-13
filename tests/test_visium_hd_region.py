@@ -10,6 +10,8 @@ import pandas as pd
 from scipy import sparse
 
 from spatialmapkit.visium_hd_region import execute_region, load_region_config
+from spatialmapkit.visium_hd_region_audit import audit_region
+from spatialmapkit.errors import ContractError
 
 
 class VisiumRegionTest(unittest.TestCase):
@@ -44,6 +46,12 @@ class VisiumRegionTest(unittest.TestCase):
             np.testing.assert_array_equal(data.obsm["region_pixels"], [[3, 3], [1, 1]])
             self.assertEqual(result["region_positions_without_filtered_counts"], 1)
             self.assertFalse(result["image_to_bin_registration_verified"])
+            audit = audit_region(source, root / "region/spatial.h5ad", root / "audit.json")
+            self.assertTrue(audit["all_imported_counts_exact"])
+            data.X.data[0] += 1
+            data.write_h5ad(root / "altered.h5ad")
+            with self.assertRaises(ContractError):
+                audit_region(source, root / "altered.h5ad", root / "failed_audit.json")
 
 
 if __name__ == "__main__":
