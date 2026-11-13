@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "pearson",
+      "dataset_id": "GSE308167_GSM9239734",
+      "mapping_file": "../../../outputs/gse308167_dbitplus_gsm9239734_pearson_v1/mapping.json",
+      "label_truth": "../../../data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/evaluator_only/label_truth.json",
+      "label_truth_memory_mib": 512,
+      "mapping_memory_mib": 512
+    },
+    {
+      "case_id": "cosine",
+      "dataset_id": "GSE308167_GSM9239734",
+      "mapping_file": "../../../outputs/gse308167_dbitplus_gsm9239734_cosine_v1/mapping.json",
+      "label_truth": "../../../data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/evaluator_only/label_truth.json",
+      "label_truth_memory_mib": 512,
+      "mapping_memory_mib": 512
+    }
+  ]
+}

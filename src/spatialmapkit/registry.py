@@ -207,6 +207,21 @@ DATASETS = [
      "availability": "existing_gs150", "use": ["paired_protein_transfer_mechanics"],
      "evidence": "exact_self_control_transfer", "identity_truth": False,
      "limitations": "query cells are copied from the reference pool; expected self-control only"},
+    {"id": "gse308167_gsm9239734_dbitplus_spot_capacity_v1",
+     "path": "data/gse308167_dbitplus_gsm9239734_v1", "platform": "DBiT-Plus spatial RNA with same-section CODEX",
+     "availability": "existing_gs150",
+     "inputs": {"spatial": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/spatial.h5ad",
+                "reference": "data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
+                "capacity_file": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/capacity.csv",
+                "pearson_config": "examples/benchmark/gse308167_dbitplus_gsm9239734_pearson_v1.json",
+                "cosine_config": "examples/benchmark/gse308167_dbitplus_gsm9239734_cosine_v1.json",
+                "evaluator_manifest": "examples/benchmark/gse308167_dbitplus_gsm9239734_label_evaluator_v1.json",
+                "evaluator_report": "outputs/gse308167_dbitplus_gsm9239734_label_eval_v1/evaluation.json"},
+     "use": ["spot_capacity_mapping", "comparator_resource_evaluation", "auxiliary_label_composition"],
+     "evidence": "existing_data_prepared_and_truth_free_Pearson_Cosine_runs_completed; evaluator_only_label_JSD_pending",
+     "identity_truth": False, "capacity_truth": True,
+     "evaluator_truth": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/evaluator_only/label_truth.json",
+     "limitations": "1,991 registered spots and 9,814 measured CODEX capacities; no direct spatial cell identity truth; broad label crosswalk covers 8,326/9,814 cells and excludes Large B cells; 509 RNA-only spots omitted; coordinates are grid indices without micron calibration; reference paired protein matrix unavailable"},
 ]
 
 TASKS = {
