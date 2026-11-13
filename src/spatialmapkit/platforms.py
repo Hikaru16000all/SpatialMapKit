@@ -281,9 +281,10 @@ def read_stereoseq_cellbin_gef(config):
         gene_offsets = genes["offset"].astype(np.uint64)
         gene_counts = genes["cellCount"].astype(np.uint64)
         expected_gene_offsets = np.concatenate((np.array([0], dtype=np.uint64), np.cumsum(gene_counts)))
-        if (not np.array_equal(gene_offsets, expected_gene_offsets[:-1])
+        nonempty_genes = gene_counts > 0
+        if (not np.array_equal(gene_offsets[nonempty_genes], expected_gene_offsets[:-1][nonempty_genes])
                 or int(expected_gene_offsets[-1]) != len(gene_exp)):
-            raise ContractError("Stereo-seq GEF gene expression offsets do not exactly cover geneExp")
+            raise ContractError("Stereo-seq GEF nonempty gene offsets do not exactly cover geneExp")
         gene_matrix = sparse.csr_matrix((gene_exp["count"], gene_exp["cellID"],
             expected_gene_offsets.astype(np.int64)), shape=(len(genes), len(cells)))
         if np.any(gene_exp["count"] == 0):
