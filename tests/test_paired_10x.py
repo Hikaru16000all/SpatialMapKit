@@ -4,13 +4,15 @@ import pytest
 from scipy import sparse
 
 from spatialmapkit.errors import ContractError, ResourceLimit
-from spatialmapkit.paired_10x import read_paired_10x, prepare_assay_control, prepare_assay_holdout
+from spatialmapkit.paired_10x import read_paired_10x, prepare_assay_control, prepare_assay_holdout, prepare_paired_reference
 from spatialmapkit.data import import_10x_reference
 
 
 def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
     import gzip
+    import json
     from scipy import io
+    from spatialmapkit.mcp_server import MappingTools
 
     source = tmp_path / "matrix"
     source.mkdir()
@@ -25,6 +27,12 @@ def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
     np.testing.assert_array_equal(assays["rna"].X.toarray(), [[1, 3], [2, 4]])
     np.testing.assert_array_equal(assays["protein"].X.toarray(), [[9], [8]])
     assert info["rna_features"] == 2 and info["protein_features"] == 1
+    result = prepare_paired_reference(source, tmp_path / "full_reference")
+    assert result["complete_value_and_axis_roundtrip"] and result["spatial_or_donor_pairing_verified"] is False
+    config = {"schema_version": 1, "source": "matrix", "output": "bounded_reference", "budget": {"memory_gib": 2}}
+    (tmp_path / "paired.json").write_text(json.dumps(config))
+    inspection = MappingTools(tmp_path).call("inspect_operation", {"config_path": "paired.json", "operation": "paired_reference_prepare"})
+    assert inspection["source_cells"] == 2 and inspection["source_features"] == 3
     with pytest.raises(ContractError, match="explicit dataset_id"):
         prepare_assay_holdout(source, tmp_path / "holdout")
     with pytest.raises(ResourceLimit):

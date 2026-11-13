@@ -84,6 +84,33 @@ def read_paired_10x(path, *, memory_gib=2):
         "claim": "original measured counts; no independent spatial or biological accuracy claim"}
 
 
+def prepare_paired_reference(source, output, *, memory_gib=2):
+    """Write complete RNA/protein reference axes and check every stored value."""
+    from .workflow import code_identity, write_json
+    root = Path(output).resolve()
+    if root.exists() or not root.parent.is_dir():
+        raise ContractError("reference output must be new and have an existing parent")
+    assays, info = read_paired_10x(source, memory_gib=memory_gib)
+    root.mkdir()
+    try:
+        for name, original in assays.items():
+            path = root / f"reference_{name}.h5ad"
+            original.write_h5ad(path)
+            written = ad.read_h5ad(path)
+            if (written.obs_names.tolist() != original.obs_names.tolist() or
+                    written.var_names.tolist() != original.var_names.tolist() or
+                    (written.X != original.X).nnz):
+                raise ContractError(f"written {name} differs from source values or axes")
+        result = dict(info, status="completed", operation="prepare_paired_reference",
+                      code_version=code_identity(), complete_value_and_axis_roundtrip=True,
+                      spatial_or_donor_pairing_verified=False)
+        write_json(root / "result.json", result)
+        return result
+    except Exception as exc:
+        write_json(root / "failure.json", {"status": "failed", "error_type": type(exc).__name__, "message": str(exc)})
+        raise
+
+
 def inspect_10x_multiome_source(source):
     """Read 10x axes and estimate paired RNA/ATAC import without loading counts."""
     source = Path(source).resolve(strict=True)
