@@ -24,3 +24,20 @@ def test_merscope_audit_checks_counts_blanks_ids_and_coordinates(tmp_path):
     metadata.to_csv(tmp_path / "cell_metadata.csv", index=False)
     with pytest.raises(ContractError, match="centroids differ"):
         audit_merscope_cell_tables(tmp_path, path, block_rows=1)
+
+
+@pytest.mark.parametrize("column,expected", [("gene", "gene counts"), ("Blank-1", "blank probe counts"),
+                                              ("cell", "cell IDs")])
+def test_merscope_audit_rejects_changed_source_rows(tmp_path, column, expected):
+    counts = pd.DataFrame({"cell": ["123456789012345678"], "gene": [2], "Blank-1": [4]})
+    metadata = pd.DataFrame({"EntityID": ["123456789012345678"], "center_x": [1.], "center_y": [2.]})
+    metadata.to_csv(tmp_path / "cell_metadata.csv", index=False)
+    data = ad.AnnData(np.array([[2]]), obs=pd.DataFrame(index=metadata.EntityID), var=pd.DataFrame(index=["gene"]))
+    data.obsm["spatial"] = np.array([[1., 2.]])
+    data.obsm["blank"] = pd.DataFrame({"Blank-1": [4]}, index=data.obs_names)
+    path = tmp_path / "spatial.h5ad"
+    data.write_h5ad(path)
+    counts.loc[0, column] = "123456789012345679" if column == "cell" else 5
+    counts.to_csv(tmp_path / "cell_by_gene.csv", index=False)
+    with pytest.raises(ContractError, match=expected):
+        audit_merscope_cell_tables(tmp_path, path, block_rows=1)
