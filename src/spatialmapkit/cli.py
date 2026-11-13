@@ -196,6 +196,12 @@ def main(argv=None):
     merscope_audit.add_argument("--output", type=Path, required=True)
     merscope_audit.add_argument("--memory-mib", type=int, default=512)
     merscope_audit.add_argument("--block-rows", type=int, default=2048)
+    labelme = commands.add_parser("rasterize-labelme", help="convert explicit LabelMe polygons into independent instance-evaluation inputs")
+    labelme.add_argument("--image", type=Path, required=True)
+    labelme.add_argument("--annotation", type=Path, required=True)
+    labelme.add_argument("--label", required=True)
+    labelme.add_argument("--output", type=Path, required=True)
+    labelme.add_argument("--memory-mib", type=int, default=512)
     segmented_merfish = commands.add_parser("import-segmented-merfish", help="import source cell-by-gene counts with linked Cellpose multi-z polygons")
     segmented_merfish.add_argument("--source", type=Path, required=True)
     segmented_merfish.add_argument("--dataset-id", required=True)
@@ -339,6 +345,9 @@ def main(argv=None):
             result = audit_merscope_cell_tables(args.source, args.imported,
                 memory_mib=args.memory_mib, block_rows=args.block_rows)
             write_json(args.output, result)
+        elif args.command == "rasterize-labelme":
+            from .labelme_annotations import rasterize_labelme
+            result = rasterize_labelme(args.image, args.annotation, args.output, label=args.label, memory_mib=args.memory_mib)
         elif args.command == "import-segmented-merfish":
             from .merfish_segmentation import import_segmented_merfish
             result = import_segmented_merfish(args.source, args.output,
