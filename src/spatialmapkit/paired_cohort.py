@@ -20,9 +20,10 @@ def load_cohort_config(path):
     path = Path(path).resolve()
     config = json.loads(path.read_text(encoding="utf-8"))
     expected = {"schema_version", "samples", "rna_feature_ids", "protein_feature_ids", "output", "budget"}
+    expected_cohort = expected | {"cohort_metadata"}
     audit_expected = expected | {"reference", "audit_report"}
     if (not isinstance(config, dict) or config.get("schema_version") != 1
-            or set(config) not in (expected, audit_expected)):
+            or set(config) not in (expected, expected_cohort, audit_expected)):
         raise ContractError("paired cohort config requires schema 1, source axes, output and budget")
     if not isinstance(config["samples"], list) or not config["samples"]:
         raise ContractError("samples must be a nonempty ordered list")
@@ -52,6 +53,9 @@ def load_cohort_config(path):
         config["reference"] = str((path.parent / config["reference"]).resolve())
     if not isinstance(config["budget"], dict):
         raise ContractError("budget must be an object")
+    metadata = config.get("cohort_metadata")
+    if metadata is not None and not isinstance(metadata, dict):
+        raise ContractError("cohort_metadata must be an object")
     Budget(**config["budget"])
     return config
 

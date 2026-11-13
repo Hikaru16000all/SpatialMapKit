@@ -38,12 +38,13 @@ def build(audit_path, panel_path, matrix_root, metadata_root, output_path, code_
     for gsm, library in SAMPLES:
         source = Path(matrix_root) / f"{gsm}_{library}"
         sample_items.append({"sample_id": gsm, "source": str(source)})
-    config = {"schema_version": 1, "source_audit": str(Path(audit_path).resolve()),
-              "source_audit_code_version": audit["code_version"], "code_version": code_version,
+    config = {"schema_version": 1,
               "samples": sample_items, "rna_feature_ids": common_ids,
               "protein_feature_ids": [panel_targets[target] for target in TARGETS],
-              "protein_target_labels": list(TARGETS),
-              "protein_feature_names_by_target": panel_targets,
+              "cohort_metadata": {"source_audit": str(Path(audit_path).resolve()),
+                  "source_audit_code_version": audit["code_version"], "code_version": code_version,
+                  "protein_target_labels": list(TARGETS),
+                  "protein_feature_names_by_target": panel_targets},
               "output": str(Path(output_path).resolve()),
               "budget": {"memory_gib": 16, "disk_gib": 2, "threads": 1,
                          "timeout_seconds": 7200, "max_output_gib": 8}}
