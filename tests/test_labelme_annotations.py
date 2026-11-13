@@ -20,7 +20,7 @@ def test_labelme_preserves_instances_and_excludes_polygon_overlap(tmp_path):
     ambiguous = np.asarray(Image.open(tmp_path / "converted/ambiguous.png"))
     assert set(np.unique(labels)) == {0, 1, 2}
     assert report["ambiguous_pixels"] == int((ambiguous > 0).sum()) == 4
-    shapes[1]["points"] = shapes[0]["points"]
+    shapes[1]["points"] = list(reversed(shapes[0]["points"][1:] + shapes[0]["points"][:1]))
     annotation.write_text(json.dumps({"imageWidth": 8, "imageHeight": 8, "shapes": shapes}))
     with pytest.raises(ContractError, match="duplicate"):
         rasterize_labelme(image, annotation, tmp_path / "duplicate", label="nucleus")

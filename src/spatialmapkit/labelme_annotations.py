@@ -35,7 +35,7 @@ def rasterize_labelme(image_path, annotation_path, output, *, label, memory_mib=
     ambiguous = np.zeros((height, width), dtype=bool)
     seen = set()
     for instance_id, shape in enumerate(shapes, 1):
-        if shape.get("label") != label or shape.get("shape_type") != "polygon":
+        if not isinstance(shape, dict) or shape.get("label") != label or shape.get("shape_type") != "polygon":
             raise ContractError("all annotations must have the selected label and polygon type")
         points = shape.get("points")
         if not isinstance(points, list) or len(points) < 3:
@@ -48,9 +48,13 @@ def rasterize_labelme(image_path, annotation_path, output, *, label, memory_mib=
                 any(not math.isfinite(x) or not math.isfinite(y) or x < 0 or y < 0 or x >= width or y >= height
                     for x, y in points)):
             raise ContractError("polygon coordinates must be finite and within the image")
-        if points in seen:
+        # The same polygon can start at any vertex and can use either orientation.
+        reverse = points[::-1]
+        canonical = min(*(points[i:] + points[:i] for i in range(len(points))),
+                        *(reverse[i:] + reverse[:i] for i in range(len(points))))
+        if canonical in seen:
             raise ContractError("duplicate annotation polygon")
-        seen.add(points)
+        seen.add(canonical)
         x0, y0 = math.floor(min(x for x, _ in points)), math.floor(min(y for _, y in points))
         x1, y1 = math.ceil(max(x for x, _ in points)), math.ceil(max(y for _, y in points))
         x1, y1 = min(x1, width - 1), min(y1, height - 1)
