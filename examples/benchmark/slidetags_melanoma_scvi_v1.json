@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "scvi_latent",
+  "spatial": "../../../outputs/slidetags_melanoma_split_v1/inputs/query_rna.h5ad",
+  "reference": "../../../outputs/slidetags_melanoma_split_v1/inputs/reference_rna.h5ad",
+  "method_parameters": {"max_epochs": 200, "seed": 0, "batch_size": 128, "n_latent": 10},
+  "paired_modalities": {
+    "rna": "../../../outputs/slidetags_melanoma_split_v1/inputs/reference_rna_holdout.h5ad",
+    "atac": "../../../outputs/slidetags_melanoma_split_v1/inputs/reference_atac.h5ad"
+  },
+  "output": "../../../outputs/slidetags_melanoma_scvi_v1",
+  "budget": {"memory_gib": 8, "disk_gib": 1, "threads": 1, "timeout_seconds": 3600, "max_output_gib": 2}
+}
