@@ -1,6 +1,12 @@
 # Implementation history and evidence
 
-Snapshot through 2026-11-13. This file preserves prior decisions, runs and their evidence. Its status statements are historical and may be superseded; use `IMPLEMENTATION_STATUS.md` for current release decisions and next actions.
+Snapshot through 2026-11-14. This file preserves prior decisions, runs and their evidence. Its status statements are historical and may be superseded; use `IMPLEMENTATION_STATUS.md` for current release decisions and next actions.
+
+## 2026-11-14 P21/P22 and evaluator status correction
+
+The P22 v3 ATAC evaluator submission was rechecked after the prior snapshot. Its supervisor record is terminal: worker exit `-9` at the declared 14,400-second wall limit, sampled peak process-tree RSS 731,365,376 bytes, zero output bytes, and no report. The failure does not support an ATAC metric. No subsequent P22 evaluation job exists, and no process remains active. The current P22 Pearson and Cosine run configurations explicitly declare `task: cell_unique` and return 9,215 distinct reference assignments, but their spatial units are mixed 20 μm units without a source-supported integer capacity. Treat those outputs only as exploratory row-wise assignment and paired-value transfer checks; they do not validate cell identity or spot-capacity mapping.
+
+The source-header review and current ordered imports show 2,373/2,498/9,215 barcodes for P21 primary/replicate/P22, with the first barcode present in each current import and no leading gene-name placeholder. The historical counts 2,372/2,497/9,214 are exactly one lower. This strongly supports an off-by-one header-count assumption, but the code that generated the historical counts has not been located, so the exact historical operation remains unproven. The frozen legacy counts should remain annotated as historical/uncertain; no row should be removed to make current data conform.
 
 ## P21/P22 header discrepancy follow-up
 
