@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "platform": "merscope",
+  "source": "../../../data/gse266688_gsm8253800_merscope_v1/source",
+  "output": "../../../outputs/gse266688_gsm8253800_merscope_cell_tables_v1",
+  "dataset_id": "gse266688_gsm8253800_control1",
+  "export_version": "not_reported_visualizer_manifest_version_1.0.9_uninterpreted",
+  "spatial_unit": "cell",
+  "coordinate_unit": "source_unit",
+  "coordinate_system": "source center_x and center_y; calibration not independently verified",
+  "estimated_memory_gib": 8,
+  "reader_options": {"transcripts": false, "cells_boundaries": false, "cells_table": true, "mosaic_images": false},
+  "save_spatialdata": false,
+  "budget": {"memory_gib": 12, "disk_gib": 2, "threads": 1, "timeout_seconds": 1800, "max_output_gib": 4}
+}

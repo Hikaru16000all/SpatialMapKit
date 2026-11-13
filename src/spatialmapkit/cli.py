@@ -190,6 +190,12 @@ def main(argv=None):
     merfish_audit.add_argument("--output", type=Path, required=True)
     merfish_audit.add_argument("--memory-mib", type=int, default=512)
     merfish_audit.add_argument("--block-rows", type=int, default=256)
+    merscope_audit = commands.add_parser("audit-merscope-cell-tables", help="compare native MERSCOPE cell tables to the imported data")
+    merscope_audit.add_argument("--source", type=Path, required=True)
+    merscope_audit.add_argument("--imported", type=Path, required=True)
+    merscope_audit.add_argument("--output", type=Path, required=True)
+    merscope_audit.add_argument("--memory-mib", type=int, default=512)
+    merscope_audit.add_argument("--block-rows", type=int, default=2048)
     segmented_merfish = commands.add_parser("import-segmented-merfish", help="import source cell-by-gene counts with linked Cellpose multi-z polygons")
     segmented_merfish.add_argument("--source", type=Path, required=True)
     segmented_merfish.add_argument("--dataset-id", required=True)
@@ -327,6 +333,12 @@ def main(argv=None):
             from .workflow import write_json
             result = audit_merfish_csv(args.counts, args.genes, args.imported,
                 memory_mib=args.memory_mib, block_rows=args.block_rows)
+        elif args.command == "audit-merscope-cell-tables":
+            from .merscope_audit import audit_merscope_cell_tables
+            from .workflow import write_json
+            result = audit_merscope_cell_tables(args.source, args.imported,
+                memory_mib=args.memory_mib, block_rows=args.block_rows)
+            write_json(args.output, result)
         elif args.command == "import-segmented-merfish":
             from .merfish_segmentation import import_segmented_merfish
             result = import_segmented_merfish(args.source, args.output,
