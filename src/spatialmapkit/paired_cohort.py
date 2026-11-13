@@ -129,12 +129,10 @@ def _inspect_sources(config):
         if len(names) != 1:
             raise ContractError("declared shared feature IDs have conflicting display names")
     budget = Budget(**config["budget"])
-    projected_bytes = selected_nnz_estimate * 32 + total_cells * (len(rna_axis) + len(protein_axis)) * 16
+    projected_bytes = selected_nnz_estimate * 32 + total_cells * 256
     estimate = max_source_estimate + projected_bytes + 512 * 1024**2
     resources = preflight(estimate, budget, output.parent)
-    output_estimate = (selected_nnz_estimate * 16
-                       + total_cells * (len(rna_axis) + len(protein_axis)) * 64
-                       + 256 * 1024**2)
+    output_estimate = selected_nnz_estimate * 16 + total_cells * 256 + 256 * 1024**2
     if output_estimate > budget.max_output_gib * 1024**3:
         raise ResourceLimit("paired cohort output estimate exceeds declared maximum")
     if resources["free_disk_bytes"] < output_estimate + budget.disk_gib * 1024**3:
