@@ -15,6 +15,8 @@ Updated 2026-11-13. The full first-release objective is **active and incomplete*
 
 ## Implemented and exercised
 
+- Added Stereo-seq native-import layout preflight for the pinned `spatialdata-io==0.7.1` reader. `inspect-platform` now identifies its selected cellbin and cluster H5AD files, requires an unambiguous square-bin GEF when square-bin reading is enabled, and supports explicit cellbin-only inspection. Focused direct checks cover missing and ambiguous files, cellbin-only mode, report output and invalid option types; the modified modules compile. This is a structural preflight only. Real GEF content import and comparison against source remain pending. See `docs/PLATFORM_INGESTION.md` and `tests/test_platforms.py`.
+
 - Reused existing CosMx Kizhakeyil DLBCL F2_1 CSVs; no source data were downloaded or modified. At code commit `05ac6e42d166239e70fd37cd1ec17877089118a6`, the cell-table-only import and independent source audit passed for 775,829 × 1,208, preserving exact counts, ordered axes, metadata and global centroids. Four IDs had 1,208 repeated four-field expression rows each (4,832 rows); those cells and their metadata were explicitly excluded without aggregation or filling. Sparse conversion uses 2,048-row blocks. Import took 250.52 s on one CPU, peak tree RSS was 23,279,325,184 bytes, output was 917,257,334 bytes. Audit estimated 22,761,269,824 working bytes under a declared 32 GiB limit. Export version, calibration, images, masks, transcript points, boundaries and mapping accuracy remain unqualified. Three failed attempts remain retained. See `docs/PLATFORM_INGESTION.md`.
 
 - Independent Git project `D:\SpatialMapKit`, branch `codex/initial-release`. Existing `D:\Benchmarking` files were not modified by this project.
