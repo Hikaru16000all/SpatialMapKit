@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "manifest": "m068_animal12_three_method_label_evaluator_v1.json",
+  "output": "/data/linzishu/spatialmapkit/outputs/m068_animal12_three_method_label_evaluation_v1",
+  "budget": {"memory_gib": 4, "disk_gib": 0.1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 1}
+}
