@@ -42,6 +42,9 @@ def create_example(directory):
     write_json(root / "mapping_native_score_graph.json", native_config)
     config.update(method="tangram", method_parameters={"num_epochs": 20, "seed": 0}, output="run_tangram")
     write_json(root / "mapping_tangram.json", config)
+    tied_config = dict(config, schema_version=2, output="run_tangram_v2",
+                       method_parameters={"num_epochs": 20, "seed": 0, "flat_tie_policy": "retain"})
+    write_json(root / "mapping_tangram_v2.json", tied_config)
     write_json(root / "identity_truth.json", {f"cell:{i}": refs[j] for i, j in enumerate(positions)})
     write_json(root / "dataset.json", {"dataset_id": "synthetic_paired_demo_v1", "seed": 71,
         "biological_data": False, "purpose": "installation and identity-safe workflow demonstration",

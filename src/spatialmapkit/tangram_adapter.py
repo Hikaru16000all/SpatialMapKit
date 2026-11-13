@@ -9,9 +9,9 @@ from .errors import ContractError
 
 
 def checked_parameters(parameters):
-    params = {"num_epochs": 1000, "seed": 0, "learning_rate": 0.1}
+    params = {"num_epochs": 1000, "seed": 0, "learning_rate": 0.1, "flat_tie_policy": "reject"}
     if set(parameters) - set(params):
-        raise ContractError("Tangram adapter only accepts num_epochs, seed and learning_rate")
+        raise ContractError("Tangram adapter only accepts num_epochs, seed, learning_rate and flat_tie_policy")
     params.update(parameters)
     if (not isinstance(params["num_epochs"], int) or isinstance(params["num_epochs"], bool)
             or not 1 <= params["num_epochs"] <= 100000):
@@ -21,7 +21,23 @@ def checked_parameters(parameters):
     rate = params["learning_rate"]
     if not isinstance(rate, (int, float)) or isinstance(rate, bool) or not np.isfinite(rate) or rate <= 0:
         raise ContractError("learning_rate must be finite and positive")
+    if not isinstance(params["flat_tie_policy"], str) or params["flat_tie_policy"] not in {"reject", "retain"}:
+        raise ContractError("flat_tie_policy must be reject or retain")
     return params
+
+
+def _native_probability_support(values, spatial_ids):
+    """Preserve positive native probabilities and disclose fully tied rows."""
+    support = values > 0
+    flat = np.ptp(values, axis=1) == 0
+    return support, [str(spatial_ids[index]) for index in np.flatnonzero(flat & support.any(axis=1))]
+
+
+def _decoder_probability_support(values, native_support, policy):
+    support = native_support.copy()
+    if policy == "reject":
+        support[np.ptp(values, axis=1) == 0, :] = False
+    return support
 
 
 def native_scores(spatial, reference, genes, parameters):
@@ -61,10 +77,8 @@ def native_scores(spatial, reference, genes, parameters):
     values = np.asarray(native.X).T.copy()
     if not np.isfinite(values).all() or (values < 0).any():
         raise ContractError("native Tangram output is nonfinite or negative; no rectification applied")
-    support = values > 0
-    # A flat target row does not encode reference identity preference.
-    informative = np.ptp(values, axis=1) > 0
-    support &= informative[:, None]
+    native_support, flat_ids = _native_probability_support(values, spatial.obs_names)
+    support = _decoder_probability_support(values, native_support, params["flat_tie_policy"])
     return values, support, {"method": "tangram", "method_status": "experimental_adapter",
         "native_version": "1.0.4", "torch_version": torch.__version__,
         "score_semantics": "native_reference_to_spatial_probability_transposed",
@@ -72,6 +86,12 @@ def native_scores(spatial, reference, genes, parameters):
         "parameters": params, "training_features": list(ref.uns["training_genes"]),
         "native_density_prior": "rna_count_based", "lambda_d": 0,
         "preprocessing": "native zero-gene filtering; case preserved; no added normalization",
-        "unsupported_policy": "native zero probabilities and flat target rows excluded",
+        "unsupported_policy": ("native zero probabilities and flat rows excluded by legacy decoder policy"
+                               if params["flat_tie_policy"] == "reject" else
+                               "native zero probabilities excluded; positive tied rows retained"),
+        "flat_positive_score_spatial_ids": flat_ids,
+        "flat_score_interpretation": ("no native reference preference; legacy decoder rejects tied rows"
+                                      if params["flat_tie_policy"] == "reject" else
+                                      "no native reference preference; unique decoder selects among tied edges"),
         "adaptation": "经改编: transpose native output and apply independent global unique decoder",
         "license": "BSD-3-Clause"}
