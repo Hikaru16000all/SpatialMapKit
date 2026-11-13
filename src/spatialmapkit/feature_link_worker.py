@@ -13,7 +13,8 @@ def main(config_path):
         source_feature_column=config["source_feature_column"],
         memory_mib=int(budget["memory_gib"] * 1024),
         disk_reserve_mib=max(1, int(budget["disk_gib"] * 1024)),
-        exclude_unsupported_cells=config.get("exclude_unsupported_cells", False))
+        exclude_unsupported_cells=config.get("exclude_unsupported_cells", False),
+        exclude_ambiguous_features=config.get("exclude_ambiguous_features", False))
     return 0
 
 

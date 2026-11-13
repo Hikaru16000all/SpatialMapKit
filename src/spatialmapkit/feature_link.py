@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+from collections import Counter
 
 import anndata as ad
 import numpy as np
@@ -22,7 +23,7 @@ def load_feature_link_config(config_path):
     except Exception as exc:
         raise ContractError(f"invalid feature-link configuration: {exc}") from exc
     allowed = {"schema_version", "source", "reference", "output", "source_feature_column",
-               "exclude_unsupported_cells", "budget"}
+               "exclude_unsupported_cells", "exclude_ambiguous_features", "budget"}
     required = {"schema_version", "source", "reference", "output", "source_feature_column", "budget"}
     if (not isinstance(config, dict) or config.get("schema_version") != 1
             or not required <= set(config) or set(config) - allowed
@@ -32,8 +33,9 @@ def load_feature_link_config(config_path):
         if not isinstance(config[key], str) or not config[key].strip():
             raise ContractError(f"feature-link config {key} must be a nonempty path")
         config[key] = str((path.parent / config[key]).resolve())
-    if "exclude_unsupported_cells" in config and not isinstance(config["exclude_unsupported_cells"], bool):
-        raise ContractError("exclude_unsupported_cells must be boolean")
+    for key in ("exclude_unsupported_cells", "exclude_ambiguous_features"):
+        if key in config and not isinstance(config[key], bool):
+            raise ContractError(f"{key} must be boolean")
     try:
         config["budget"] = Budget(**config["budget"]).__dict__
     except (TypeError, ValueError) as exc:
@@ -58,11 +60,14 @@ def inspect_feature_link(config):
     try:
         if config["source_feature_column"] not in source.var:
             raise ContractError(f"source var lacks feature-link column {config['source_feature_column']!r}")
-        source_ids = checked_ids(source.var[config["source_feature_column"]].tolist(), "source feature links")
+        source_ids = source.var[config["source_feature_column"]].tolist()
+        if any(not isinstance(value, str) or not value.strip() for value in source_ids):
+            raise ContractError("source feature-link values must be nonempty strings")
         reference_ids = set(checked_ids(reference.var_names.tolist(), "reference features"))
-        if len(set(source_ids)) != len(source_ids):
+        counts = Counter(source_ids)
+        if any(n > 1 for n in counts.values()) and not config.get("exclude_ambiguous_features", False):
             raise ContractError("source feature-link values are duplicated; aggregation or tie-breaking is not implicit")
-        shared = sum(value in reference_ids for value in source_ids)
+        shared = sum(value in reference_ids and counts[value] == 1 for value in source_ids)
         if shared < 2:
             raise ContractError("fewer than two exact source-provided features match the reference")
         return {"status": "passed", "operation": "feature_link_prepare", "source_shape": list(source.shape),
@@ -78,7 +83,7 @@ def inspect_feature_link(config):
 
 def prepare_feature_linked_h5ad(source_path, reference_path, output_directory, *,
                                 source_feature_column, memory_mib=4096,
-                                disk_reserve_mib=1024, exclude_unsupported_cells=False):
+                                disk_reserve_mib=1024, exclude_unsupported_cells=False, exclude_ambiguous_features=False):
     """Link exact source-provided feature names; never guess aliases or aggregate duplicates."""
     source_path = Path(source_path).resolve(strict=True)
     reference_path = Path(reference_path).resolve(strict=True)
@@ -89,7 +94,7 @@ def prepare_feature_linked_h5ad(source_path, reference_path, output_directory, *
     if (not isinstance(source_feature_column, str) or not source_feature_column.strip()
             or not isinstance(memory_mib, int) or isinstance(memory_mib, bool) or memory_mib < 1
             or not isinstance(disk_reserve_mib, int) or isinstance(disk_reserve_mib, bool) or disk_reserve_mib < 1
-            or not isinstance(exclude_unsupported_cells, bool)):
+            or not isinstance(exclude_unsupported_cells, bool) or not isinstance(exclude_ambiguous_features, bool)):
         raise ContractError("feature column and positive memory/disk budgets are required")
 
     estimate = int(matrix_storage(source_path)["working_bytes"])
@@ -113,10 +118,11 @@ def prepare_feature_linked_h5ad(source_path, reference_path, output_directory, *
         link_values = source.var[source_feature_column].tolist()
         if any(not isinstance(value, str) or not value.strip() for value in link_values):
             raise ContractError("source feature-link values must be nonempty strings")
-        if len(set(link_values)) != len(link_values):
+        link_counts = Counter(link_values)
+        if any(n > 1 for n in link_counts.values()) and not exclude_ambiguous_features:
             raise ContractError("source feature-link values are duplicated; aggregation or tie-breaking is not implicit")
         reference_set = set(reference_ids)
-        positions = [i for i, value in enumerate(link_values) if value in reference_set]
+        positions = [i for i, value in enumerate(link_values) if value in reference_set and link_counts[value] == 1]
         linked_ids = [link_values[i] for i in positions]
         if len(linked_ids) < 2:
             raise ContractError("fewer than two exact source-provided features match the reference")
@@ -144,7 +150,8 @@ def prepare_feature_linked_h5ad(source_path, reference_path, output_directory, *
         selected.uns["spatialmapkit_feature_link"] = {
             "schema_version": 1, "source": str(source_path), "reference": str(reference_path),
             "source_feature_column": source_feature_column, "link_semantics": "exact source value to reference var_name",
-            "external_annotation_used": False, "duplicate_link_policy": "reject",
+            "external_annotation_used": False, "duplicate_link_policy": "exclude_all_ambiguous" if exclude_ambiguous_features else "reject",
+            "ambiguous_source_feature_ids": [source_feature_ids[i] for i, value in enumerate(link_values) if link_counts[value] > 1],
             "aggregation": False, "source_features": len(source_feature_ids),
             "reference_features": len(reference_ids), "linked_features": len(linked_ids),
             "unlinked_source_feature_ids": [source_feature_ids[i] for i, value in enumerate(link_values)
@@ -181,6 +188,7 @@ def prepare_feature_linked_h5ad(source_path, reference_path, output_directory, *
                 "source_features": len(source_feature_ids), "reference_features": len(reference_ids),
                 "linked_features": len(linked_ids), "unlinked_source_features": len(source_feature_ids) - len(linked_ids),
                 "unsupported_cells": len(unsupported_ids), "unsupported_cells_excluded": exclude_unsupported_cells,
+                "ambiguous_features_excluded": sum(link_counts[value] > 1 for value in link_values),
                 "exact_source_feature_ids_retained": True, "exact_values_roundtrip": True,
                 "estimated_working_bytes": estimate, "memory_mib": memory_mib,
                 "disk_reserve_mib": disk_reserve_mib, "code_identity": code_identity(),
