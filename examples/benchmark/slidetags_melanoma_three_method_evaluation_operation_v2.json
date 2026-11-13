@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "slidetags_melanoma_three_method_evaluator_v1.json",
+  "output": "/data/linzishu/spatialmapkit/outputs/slidetags_melanoma_three_method_evaluation_v2",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 1
+  }
+}
