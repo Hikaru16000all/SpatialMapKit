@@ -13,6 +13,7 @@ def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
     import json
     from scipy import io
     from spatialmapkit.mcp_server import MappingTools
+    from spatialmapkit.paired_reference_audit import audit_paired_reference
 
     source = tmp_path / "matrix"
     source.mkdir()
@@ -29,6 +30,15 @@ def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
     assert info["rna_features"] == 2 and info["protein_features"] == 1
     result = prepare_paired_reference(source, tmp_path / "full_reference")
     assert result["complete_value_and_axis_roundtrip"] and result["spatial_or_donor_pairing_verified"] is False
+    audit = audit_paired_reference(source, tmp_path / "full_reference", tmp_path / "audit.json")
+    assert audit["assays"]["protein"]["all_values_exact"]
+    import anndata as ad
+    protein_path = tmp_path / "full_reference/reference_protein.h5ad"
+    altered = ad.read_h5ad(protein_path)
+    altered.X.data[0] += 1
+    altered.write_h5ad(protein_path)
+    with pytest.raises(ContractError, match="values differ"):
+        audit_paired_reference(source, tmp_path / "full_reference", tmp_path / "bad_audit.json")
     config = {"schema_version": 1, "source": "matrix", "output": "bounded_reference", "budget": {"memory_gib": 2}}
     (tmp_path / "paired.json").write_text(json.dumps(config))
     inspection = MappingTools(tmp_path).call("inspect_operation", {"config_path": "paired.json", "operation": "paired_reference_prepare"})

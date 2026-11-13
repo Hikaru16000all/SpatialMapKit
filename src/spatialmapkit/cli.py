@@ -100,6 +100,11 @@ def main(argv=None):
     paired_reference.add_argument("source", type=Path)
     paired_reference.add_argument("output", type=Path)
     paired_reference.add_argument("--memory-gib", type=float, default=2)
+    paired_audit = commands.add_parser("audit-paired-reference", help="independently compare a paired 10x MTX reference to source")
+    paired_audit.add_argument("source", type=Path)
+    paired_audit.add_argument("output", type=Path)
+    paired_audit.add_argument("report", type=Path)
+    paired_audit.add_argument("--memory-mib", type=int, default=512)
     for name in ("inspect-feature-link", "prepare-feature-link"):
         feature_link = commands.add_parser(name,
             help="inspect or prepare an explicit source-feature link config under resource supervision")
@@ -415,6 +420,9 @@ def main(argv=None):
         elif args.command == "prepare-paired-reference":
             from .paired_10x import prepare_paired_reference
             result = prepare_paired_reference(args.source, args.output, memory_gib=args.memory_gib)
+        elif args.command == "audit-paired-reference":
+            from .paired_reference_audit import audit_paired_reference
+            result = audit_paired_reference(args.source, args.output, args.report, memory_mib=args.memory_mib)
         elif args.command in {"inspect-feature-link", "prepare-feature-link"}:
             from .feature_link import load_feature_link_config, inspect_feature_link
             from .runner import run_bounded
