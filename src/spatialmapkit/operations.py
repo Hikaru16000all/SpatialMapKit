@@ -5,11 +5,14 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "feature_link_prepare", "slidetags_split_prepare", "paired_reference_prepare",
+              "benchmark_run", "benchmark_evaluation", "feature_link_prepare", "slidetags_split_prepare", "paired_reference_prepare", "paired_reference_audit",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
 def operation_api(kind):
+    if kind == "paired_reference_audit":
+        from .paired_audit_operation import load_paired_audit_config, inspect_paired_audit
+        return load_paired_audit_config, inspect_paired_audit, "spatialmapkit.paired_audit_worker"
     if kind == "paired_reference_prepare":
         from .paired_reference import load_paired_reference_config, inspect_paired_reference
         return load_paired_reference_config, inspect_paired_reference, "spatialmapkit.paired_reference_worker"
@@ -74,6 +77,11 @@ def operation_api(kind):
 
 
 def declared_paths(kind, config):
+    if kind == "paired_reference_audit":
+        source, ref = Path(config["source"]), Path(config["reference"])
+        return [str(source), str(ref), config["output"],
+                *(str(source / x) for x in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")),
+                *(str(ref / f"reference_{x}.h5ad") for x in ("rna", "protein"))]
     if kind == "paired_reference_prepare":
         source = Path(config["source"])
         children = [str(source / x) for x in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")] if source.is_dir() else []

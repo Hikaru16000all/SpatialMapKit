@@ -32,6 +32,10 @@ def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
     assert result["complete_value_and_axis_roundtrip"] and result["spatial_or_donor_pairing_verified"] is False
     audit = audit_paired_reference(source, tmp_path / "full_reference", tmp_path / "audit.json")
     assert audit["assays"]["protein"]["all_values_exact"]
+    audit_config = {"schema_version": 1, "source": "matrix", "reference": "full_reference",
+                    "output": "bounded_audit", "budget": {"memory_gib": 2}}
+    (tmp_path / "audit_config.json").write_text(json.dumps(audit_config))
+    assert MappingTools(tmp_path).call("inspect_operation", {"config_path": "audit_config.json", "operation": "paired_reference_audit"})["source_cells"] == 2
     import anndata as ad
     protein_path = tmp_path / "full_reference/reference_protein.h5ad"
     altered = ad.read_h5ad(protein_path)
