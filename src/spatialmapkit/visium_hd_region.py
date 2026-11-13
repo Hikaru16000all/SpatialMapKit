@@ -66,7 +66,11 @@ def execute_region(config):
         barcodes = matrix["barcodes"][:].astype(str)
         if len(np.unique(barcodes)) != len(barcodes):
             raise ContractError("filtered count matrix contains duplicate barcodes")
-        selected = np.flatnonzero(np.isin(barcodes, positions.index.to_numpy()))
+        # Pandas string indexes are object arrays. NumPy's object-array path
+        # compares every candidate against the entire barcode axis; use a
+        # fixed-width Unicode array so it can perform a sorted membership join.
+        position_ids = np.asarray(positions.index.to_numpy(), dtype=str)
+        selected = np.flatnonzero(np.isin(barcodes, position_ids))
         if not len(selected):
             raise ContractError("no selected positions have a filtered count barcode")
         shape = tuple(int(v) for v in matrix["shape"][:])
