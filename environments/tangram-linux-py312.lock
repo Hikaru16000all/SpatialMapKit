@@ -27,6 +27,7 @@ numpy==2.0.2
 packaging==26.3
 pandas==2.3.3
 patsy==1.0.3
+pip==26.3
 pillow==13.0.0
 psutil==7.0.0
 pynndescent==0.7.0
