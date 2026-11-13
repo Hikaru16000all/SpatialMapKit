@@ -559,20 +559,28 @@ def evaluate_campaign(manifest_path, output_path):
             consistent_ids = sorted(spot_id for spot_id in candidates
                 if all(item["truth"]["spatial_label_proportions"][spot_id]
                        == items[0]["truth"]["spatial_label_proportions"][spot_id] for item in items))
-            assignments = [dict(zip(item["mapping"].spatial_ids, item["mapping"].reference_ids)) for item in items]
-            selected_references = {assignment[spot_id] for assignment in assignments for spot_id in consistent_ids}
+            consistent_set = set(consistent_ids)
+            assignments = []
+            for item in items:
+                by_spot = {}
+                for spot_id, reference_id in zip(item["mapping"].spatial_ids, item["mapping"].reference_ids):
+                    if spot_id in consistent_set:
+                        by_spot.setdefault(spot_id, []).append(reference_id)
+                assignments.append(by_spot)
+            selected_references = {reference_id for by_spot in assignments
+                                   for references in by_spot.values() for reference_id in references}
             common_reference_ids = {reference_id for reference_id in selected_references
                 if all(reference_id in item["truth"]["reference_labels"] for item in items)
                 and len({item["truth"]["reference_labels"][reference_id] for item in items}) == 1}
             shared_ids = [spot_id for spot_id in consistent_ids
-                if all(all(reference_id in common_reference_ids for mapped_spot, reference_id
-                           in zip(item["mapping"].spatial_ids, item["mapping"].reference_ids)
-                           if mapped_spot == spot_id) for item in items)]
+                if all(all(reference_id in common_reference_ids for reference_id in by_spot[spot_id])
+                       for by_spot in assignments)]
+            shared_set = set(shared_ids)
             per_case = []
             for item in items:
                 selected = [(spot, ref, score) for spot, ref, score in zip(
                     item["mapping"].spatial_ids, item["mapping"].reference_ids, item["mapping"].scores)
-                    if spot in shared_ids]
+                    if spot in shared_set]
                 subset = MappingResult(tuple(row[0] for row in selected), tuple(row[1] for row in selected),
                     tuple(row[2] for row in selected), "spot_capacity", item["mapping"].provenance) if selected else None
                 subset_truth = {"label_kind": label_kind,

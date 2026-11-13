@@ -231,6 +231,31 @@ def test_identity_comparison_uses_consistent_common_query_domain(tmp_path, monke
     assert [case["common_domain_accuracy"] for case in comparison["cases"]] == [1.0, 1.0]
 
 
+def test_spot_label_comparison_keeps_all_assigned_references(tmp_path):
+    truth = {"label_kind": "cell_type",
+             "spatial_label_proportions": {"spot-a": {"A": 0.5, "B": 0.5}, "spot-b": {"A": 1.0}},
+             "reference_labels": {"r1": "A", "r2": "B", "r3": "A", "r4": "A",
+                                  "r5": "A", "r6": "B", "r7": "A"}}
+    (tmp_path / "truth.json").write_text(json.dumps(truth))
+    cases = []
+    for name, refs in (("first", ["r1", "r2", "r3", "r4"]),
+                       ("second", ["r5", "r6", "r7", "missing-label"])):
+        mapping = {"task": "spot_capacity", "provenance": {"method": name},
+                   "assignments": [{"spatial_id": spot, "reference_id": ref, "score": 1.0}
+                                   for spot, ref in zip(["spot-a", "spot-a", "spot-b", "spot-b"], refs)]}
+        (tmp_path / f"{name}.json").write_text(json.dumps(mapping))
+        cases.append({"case_id": name, "dataset_id": "example", "mapping_file": f"{name}.json",
+                      "label_truth": "truth.json"})
+    manifest = tmp_path / "evaluate.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "cases": cases}))
+    report = evaluate_campaign(manifest, tmp_path / "report.json")
+    comparison = report["common_domain_label_comparisons"][0]
+    assert comparison["common_spatial_ids"] == ["spot-a"]
+    assert comparison["reference_label_disagreement_or_missing_excluded"] == 1
+    assert [case["metrics"]["covered_mapped_cells"] for case in comparison["cases"]] == [2, 2]
+    assert [case["metrics"]["value"] for case in comparison["cases"]] == [0.0, 0.0]
+
+
 def test_external_method_example_runs_in_campaign_and_is_evaluated_separately(tmp_path, monkeypatch):
     project = Path(__file__).resolve().parents[1]
     monkeypatch.setenv("PYTHONPATH", str(project / "src"))
