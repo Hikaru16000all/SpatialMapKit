@@ -248,6 +248,9 @@ def main(argv=None):
     modality.add_argument("--memory-mib", type=int, default=512)
     modality.add_argument("--coverage-policy", choices=["exact", "observed_subset"], default="exact")
     modality.add_argument("--output", type=Path, required=True)
+    compare_modality = commands.add_parser("compare-modality-reports", help="compare existing reports on their shared measured axes")
+    compare_modality.add_argument("--report", nargs=2, action="append", metavar=("NAME", "PATH"), required=True)
+    compare_modality.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "prepare-10x-multiome-reference":
@@ -482,6 +485,11 @@ def main(argv=None):
                 block_features=args.block_features, memory_mib=args.memory_mib,
                 coverage_policy=args.coverage_policy)
             write_json(args.output, result)
+        elif args.command == "compare-modality-reports":
+            from .modality_comparison import compare_modality_reports
+            if len({name for name, _ in args.report}) != len(args.report):
+                raise ContractError("comparison report names must be unique")
+            result = compare_modality_reports(dict(args.report), args.output)
         elif args.command == "example-reconstruction":
             from .examples import create_reconstruction_example
             result = create_reconstruction_example(args.directory)

@@ -5,11 +5,14 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "feature_link_prepare", "slidetags_split_prepare", "paired_reference_prepare", "paired_reference_audit",
+              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "paired_reference_prepare", "paired_reference_audit",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
 def operation_api(kind):
+    if kind == "modality_comparison":
+        from .modality_comparison_operation import load_comparison_config, inspect_comparison
+        return load_comparison_config, inspect_comparison, "spatialmapkit.modality_comparison_worker"
     if kind == "paired_reference_audit":
         from .paired_audit_operation import load_paired_audit_config, inspect_paired_audit
         return load_paired_audit_config, inspect_paired_audit, "spatialmapkit.paired_audit_worker"
@@ -77,6 +80,8 @@ def operation_api(kind):
 
 
 def declared_paths(kind, config):
+    if kind == "modality_comparison":
+        return [config["output"], *config["reports"].values()]
     if kind == "paired_reference_audit":
         source, ref = Path(config["source"]), Path(config["reference"])
         return [str(source), str(ref), config["output"],
