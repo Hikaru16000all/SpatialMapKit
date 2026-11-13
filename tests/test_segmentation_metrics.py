@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,7 +9,7 @@ from scipy import sparse
 from spatialmapkit.errors import ContractError
 from spatialmapkit.mcp_server import tools
 from spatialmapkit.operations import declared_paths, operation_api
-from spatialmapkit.segmentation_evaluation import execute_segmentation_evaluation
+from spatialmapkit.runner import run_bounded
 from spatialmapkit.segmentation_metrics import instance_segmentation_metrics
 
 
@@ -52,7 +53,8 @@ def test_instance_metrics_report_ambiguous_pixel_exclusion():
         instance_segmentation_metrics(predicted, observed, valid_mask=np.ones((2, 3), dtype=int))
 
 
-def test_registered_segmentation_evaluation_uses_declared_truth_and_excludes_ambiguous(tmp_path):
+def test_registered_segmentation_evaluation_uses_declared_truth_and_excludes_ambiguous(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     predicted = np.array([[1, 1, 0], [1, 1, 2]], dtype=np.int32)
     sparse.save_npz(tmp_path / "prediction.npz", sparse.csr_matrix(predicted))
     Image.fromarray(np.array([[3, 3, 0], [3, 3, 0]], dtype=np.uint16)).save(tmp_path / "truth.tif")
@@ -68,7 +70,7 @@ def test_registered_segmentation_evaluation_uses_declared_truth_and_excludes_amb
     assert set(declared_paths("segmentation_instance_evaluation", config)) == {
         config["prediction"], config["truth"], config["ambiguous_mask"], config["output"]}
     assert inspect(config)["registration_verified"] is False
-    result = execute_segmentation_evaluation(config)
+    result = run_bounded(config_path, config, worker_module=worker, inspection=inspect(config))
     assert result["truth_provenance"] == "manual annotation"
     assert result["truth_independence_verified"] is False
     assert result["metrics"]["matched_instances"] == 1
