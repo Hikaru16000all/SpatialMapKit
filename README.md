@@ -193,7 +193,7 @@ For the supplied MERFISH/Cellpose layout (`cell_by_gene.csv`, `cell_metadata.csv
 
 Third-party method developers can run `examples/method_plugin/native_score_graph.py`. The bundled `spatialmapkit example NEW_DIRECTORY` also creates a ready-to-use `mapping_native_score_graph.json`:
 
-The end-to-end producer contract, provenance fields, evaluation boundary, and admission criteria are documented in [the method developer guide](docs/METHOD_DEVELOPER_GUIDE.md). The included cosine producer validates interface mechanics only; the experimental real-data Tangram case measures integration and resources without claiming accuracy or recommendation.
+The end-to-end producer contract, provenance fields, evaluation boundary, and admission criteria are documented in [the method developer guide](docs/METHOD_DEVELOPER_GUIDE.md). The included cosine producer validates interface mechanics only. `examples/method_plugin/tangram_external.py` additionally demonstrates a real official method as an external producer on synthetic data; its short run is not biological qualification or a recommendation.
 
 ```bash
 spatialmapkit example demo

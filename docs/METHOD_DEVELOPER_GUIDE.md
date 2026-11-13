@@ -36,6 +36,19 @@ For an external real method, preserve the producer command, frozen inputs, metho
 
 ## Existing real-data engineering example
 
+`examples/method_plugin/tangram_external.py` is a complete external-producer example using the official `tangram-sc==1.0.4` package directly rather than the built-in adapter. In the pinned Tangram environment, create the synthetic paired example with `spatialmapkit example DEMO`, then run:
+
+```bash
+python examples/method_plugin/tangram_external.py DEMO/spatial.h5ad DEMO/reference_rna.h5ad DEMO/score_graph
+spatialmapkit submit DEMO/mapping_native_score_graph.json --operation mapping --job-directory NEW_JOB_DIRECTORY
+spatialmapkit job-status NEW_JOB_DIRECTORY
+spatialmapkit evaluate DEMO/run_native_score_graph/mapping.json --identity-truth DEMO/identity_truth.json --output DEMO/external_identity_evaluation.json
+```
+
+Evaluate only after the job reports completion. The producer strips annotations, records the exact native training features, uses 20 CPU epochs and seed 17, transposes the native matrix, and exports every positive native probability without top-k truncation. Positive tied rows are retained; the project decoder is separate. It refuses more than 100,000 candidate pairs and inputs with a working-set estimate over 512 MiB. These are input guards, not a hard cap on the whole external process; use the developer's own resource supervisor for production runs. The environment lock is `environments/tangram-linux-py312.lock`.
+
+The complete example was run on gs150: the native producer wrote 72 supported edges for six query and twelve reference cells, with no truth input; the project then produced six unique assignments and evaluated identity in a separate step. The toy evaluation was 0/6, which is retained as a real result of this short synthetic run, not a biological accuracy claim or method ranking. The producer used one CPU, 7.40 s wall and 483,220 KiB maximum RSS reported by `/usr/bin/time` for that process; the separately supervised mapping used one CPU, 1.39 s wall and 127,332,352-byte sampled peak tree RSS. Artifacts are under `/data/linzishu/spatialmapkit/data/tangram_ties_v2_example/`; the mapping job is `source-tangram-ties-v2/jobs/external_tangram_score_graph_example`. The code checkout was at `c51ce33` with this new producer untracked during the run; its committed version is the source of the example, while the preceding local/remote training artifacts retain their original identities.
+
 The experimental Tangram adapter on the Xenium Sample 2 / Chromium Flex 1 mm region demonstrates that an external native method can be run in a pinned optional environment and decoded into distinct reference assignments. Its recorded 20-epoch run used the full 7,860-cell spatial region and 30,365-cell reference, retained 238,668,900 supported native-score edges, and used one CPU with a sampled peak process-tree RSS of about 8.08 GB. The 20-epoch configuration does not establish convergence. The cross-sample pair has no independent identity truth, so this case proves bounded integration and resource measurement only. It is not an accuracy result, recommendation, or evidence of donor equivalence. See `docs/TANGRAM_ADAPTATION.md` for the adapter and run provenance.
 
 ## Admission checklist
