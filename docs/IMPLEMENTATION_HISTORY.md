@@ -2,6 +2,10 @@
 
 Snapshot through 2026-11-13. This file preserves prior decisions, runs and their evidence. Its status statements are historical and may be superseded; use `IMPLEMENTATION_STATUS.md` for current release decisions and next actions.
 
+## P21/P22 header discrepancy follow-up
+
+On 2026-11-13, the three existing source gzip headers were read directly without modifying the research workspace. The P21 primary, P21 replicate and P22 matrices have 2,373, 2,498 and 9,215 tab-separated header fields, respectively; the first data row in each has exactly one additional field, its gene name. Thus every header field is a barcode and there is no initial gene-name placeholder. Their first header barcodes (`ACAAGCTAAACGTGAT`, `ACAAGCTAAACGTGAT`, and `CTAAGGTCTTGCTGGA`, respectively) are present as the first observation in the matching current H5ADs. The frozen historical counts 2,372/2,497/9,214 are each exactly header length minus one. Existing `D:\Benchmarking\script\advance_spatial_atac_pilot_batch.py` independently records the no-placeholder interpretation and verifies the primary source axes. This strongly supports an off-by-one header-count explanation, but the specific program that generated the earlier audit has not been located; do not assert direct proof that it discarded those particular barcodes. Existing spot-as-cell analyses remain exploratory and do not satisfy the formal capacity contract.
+
 ## Current release decisions
 
 | Requirement | Current state and evidence | Next necessary action |
