@@ -2,6 +2,17 @@
 
 Updated 2026-11-13. The full first-release objective is **active and incomplete**. This file records working increments, not a reduced release scope. In this document, the active-work bullets are the current evidence summary; later dated sections preserve detailed implementation history and may be superseded by newer results.
 
+## Current release decisions
+
+| Requirement | Current state and evidence | Next necessary action |
+|---|---|---|
+| Unique cell and spot assignment contracts | Implemented and exercised on known-answer and real technical cases; `docs/REQUIREMENTS.md` and `docs/METHOD_DEVELOPER_GUIDE.md`. | Validate qualified methods and task-admissible biological cases; retain explicit capacity and feasibility failures. |
+| At least two complementary qualified routes per task | **Incomplete.** Pearson/Cosine are comparators; Tangram and scVI remain experimental. M068 shared-domain label comparison is auxiliary only; `docs/METHOD_SELECTION.md`. | Establish admissible comparisons, fixed environments and resources for two complementary routes per task. |
+| Independent spatial RNA, ATAC and protein evaluation | **Incomplete.** P21 ATAC was near chance, P22 timed out and the DBiT-Plus label truth is reference-dependent. | Admit task-compatible paired measurements and independent spatial truth; do not substitute exploratory spot-as-cell runs. |
+| Six versioned platform families | **Incomplete.** SPATCH 2 µm count metadata identifies Space Ranger 3.0.0; GSM8253800 native MERSCOPE cell-table counts and coordinates passed source audit, but its software version and geometry remain unknown. Other platform limitations are in `docs/PLATFORM_INGESTION.md`. | Verify full applicable source geometry and versions, particularly Stereo-seq GEF, then record exact supported layers. |
+| Real HD reconstruction and independent segmentation quality | **Incomplete.** SPATCH human Visium HD manual-nucleus tile comparison is complete, with F1 0.6034 at IoU 0.5; source H&E is still downloading. `docs/IMAGE_SEGMENTATION.md` and `docs/BIN2CELL_ADAPTATION.md`. | Verify bin/image registration, execute biological Bin2cell reconstruction and retain all selected-bin membership and unassigned counts. |
+| User/developer workflows and release | **Incomplete.** Core Linux and WSL2 isolated installations and synthetic examples are exercised; external score interchange is available. | Finish real user and external-method examples, optional environments, interfaces, reproducibility review and formal package acceptance. |
+
 ## Active work in progress
 
 - A source review narrowed the DBiT-Plus reference-count question. The publisher identifies the 73,260-cell object as already gene-filtered and uses X as the count-model input; all 73,260 stored `n_counts` values exceed the current X row sums by 2–2,030. Gene filtering is consistent with this difference, but the provenance of the stored totals and equality to pre-filter counts remain unverified. SIMO still requires a bounded resource plan and independent evaluation. The earlier count-provenance gate below is historical and superseded by this note; see `docs/METHOD_SELECTION.md`.
