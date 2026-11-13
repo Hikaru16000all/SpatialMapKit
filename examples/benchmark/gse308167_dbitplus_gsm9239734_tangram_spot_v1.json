@@ -1,0 +1,25 @@
+{
+  "schema_version": 2,
+  "task": "spot_capacity",
+  "method": "tangram",
+  "spatial": "../../../data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/spatial.h5ad",
+  "reference": "../../../data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
+  "capacity_file": "../../../data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/capacity.csv",
+  "capacity_dataset_id": "GSE308167_GSM9239734",
+  "capacity_slice_id": "GSM9239734",
+  "capacity_split_id": "codex_registered_spots_v1",
+  "method_parameters": {
+    "num_epochs": 20,
+    "seed": 0,
+    "learning_rate": 0.1,
+    "flat_tie_policy": "retain"
+  },
+  "output": "../../../outputs/gse308167_dbitplus_gsm9239734_tangram_spot_v1",
+  "budget": {
+    "memory_gib": 160,
+    "disk_gib": 20,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 15
+  }
+}
