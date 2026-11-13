@@ -199,7 +199,8 @@ def test_stereoseq_direct_cellbin_gef_import_preserves_axes_counts_and_boundarie
         ("geneCount", "u2"), ("expCount", "u2"), ("dnbCount", "u2"),
         ("area", "u2"), ("clusterID", "u2")])
     genes = np.array([(b"ENSMUSG1", b"Duplicate", 0, 1, 1),
-                      (b"ENSMUSG2", b"Duplicate", 1, 2, 5)], dtype=[
+                      (b"ENSMUSG2", b"Duplicate", 1, 2, 5),
+                      (b"ENSMUSG3", b"Empty", 0, 0, 0)], dtype=[
         ("geneID", "S16"), ("geneName", "S16"), ("offset", "u4"),
         ("cellCount", "u4"), ("expCount", "u4")])
     cell_exp = np.array([(0, 1), (1, 2), (1, 3)], dtype=[("geneID", "u4"), ("count", "u2")])
@@ -232,9 +233,9 @@ def test_stereoseq_direct_cellbin_gef_import_preserves_axes_counts_and_boundarie
     assert result["source_adapter"]["format_version"] == 4
     assert result["source_adapter"]["chip_id"] == "SAMPLE"
     assert imported.obs_names.tolist() == ["sample:0", "sample:1"]
-    assert imported.var_names.tolist() == ["ENSMUSG1", "ENSMUSG2"]
-    assert imported.var["gene_name"].tolist() == ["Duplicate", "Duplicate"]
-    assert imported.X.toarray().tolist() == [[1, 2], [0, 3]]
+    assert imported.var_names.tolist() == ["ENSMUSG1", "ENSMUSG2", "ENSMUSG3"]
+    assert imported.var["gene_name"].tolist() == ["Duplicate", "Duplicate", "Empty"]
+    assert imported.X.toarray().tolist() == [[1, 2, 0], [0, 3, 0]]
     assert imported.obsm["spatial"].tolist() == [[10, 20], [11, 21]]
     assert imported.obsm["cell_border_delta"].shape == (2, 32, 2)
     assert imported.obsm["cell_border_valid"].sum(axis=1).tolist() == [3, 3]
