@@ -72,7 +72,7 @@ def load_cohort_audit_config(path):
             raise ContractError(f"{key} must be a nonempty path")
         raw[key] = str((path.parent / raw[key]).resolve())
     Budget(**raw["budget"])
-    raw["audit_report"] = raw["output"]
+    raw["audit_report"] = str(Path(raw.get("audit_report", str(Path(raw["output"]) / "result.json"))).resolve())
     return raw
 
 

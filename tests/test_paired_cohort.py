@@ -69,6 +69,7 @@ def test_paired_cohort_namespaces_cells_and_roundtrips_selected_counts(tmp_path)
     normalized_audit_path = tmp_path / "normalized_audit.json"
     normalized_audit_path.write_text(json.dumps(audit_config))
     assert load_cohort_audit_config(normalized_audit_path)["reference"] == str(output)
+    assert load_cohort_audit_config(normalized_audit_path)["audit_report"].endswith("result.json")
     assert inspect_cohort_audit(audit_config)["cells"] == 3
     audit_config["audit_report"] = str(tmp_path / "audit.json")
     report = audit_paired_cohort(audit_config)
