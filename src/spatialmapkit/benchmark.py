@@ -443,7 +443,7 @@ def evaluate_campaign(manifest_path, output_path):
                     try:
                         if directory is None:
                             raise ContractError("modality evaluation requires a supervisor-verified run_directory")
-                        prediction = directory / ("selected_reference_rna.h5ad" if modality == "rna" else f"transferred_{modality}.h5ad")
+                        prediction = directory / f"transferred_{modality}.h5ad"
                         modalities[modality] = evaluate_modality(prediction, spec["observed"],
                             evidence=spec["evidence"], memory_mib=spec.get("memory_mib", 512),
                             block_features=spec.get("block_features", 64),

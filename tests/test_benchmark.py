@@ -233,6 +233,50 @@ def test_identity_comparison_uses_consistent_common_query_domain(tmp_path, monke
     assert [case["common_domain_accuracy"] for case in comparison["cases"]] == [1.0, 1.0]
 
 
+def test_benchmark_evaluator_reads_transferred_heldout_rna(tmp_path):
+    example = tmp_path / "example"
+    example.mkdir()
+    spatial = ad.AnnData(np.asarray([[1., 0.], [0., 1.]], dtype=np.float32),
+        obs=pd.DataFrame(index=["q1", "q2"]), var=pd.DataFrame(index=["g1", "g2"]))
+    reference = ad.AnnData(np.asarray([[1., 0.], [0., 1.], [1., 1.]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["g1", "g2"]))
+    paired_rna = ad.AnnData(np.asarray([[10.], [20.], [30.]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["heldout_gene"]))
+    observed_rna = ad.AnnData(np.asarray([[10.], [20.]], dtype=np.float32),
+        obs=pd.DataFrame(index=["q1", "q2"]), var=pd.DataFrame(index=["heldout_gene"]))
+    spatial.write_h5ad(example / "spatial.h5ad")
+    reference.write_h5ad(example / "reference.h5ad")
+    paired_rna.write_h5ad(example / "paired_rna.h5ad")
+    observed_rna.write_h5ad(example / "observed_rna.h5ad")
+
+    config = {"schema_version": 1, "task": "cell_unique", "method": "pearson",
+        "spatial": "spatial.h5ad", "reference": "reference.h5ad",
+        "paired_modalities": {"rna": "paired_rna.h5ad"}, "output": "unused_run",
+        "budget": {"memory_gib": 1, "disk_gib": 0.001, "threads": 1,
+                    "timeout_seconds": 60, "max_output_gib": 0.1}}
+    (example / "mapping.json").write_text(json.dumps(config))
+    run_manifest = tmp_path / "run_manifest.json"
+    run_manifest.write_text(json.dumps({"schema_version": 1, "cases": [
+        {"case_id": "rna_transfer", "dataset_id": "synthetic_rna", "config": "example/mapping.json"}]}))
+    run = tmp_path / "runs"
+    outcome = run_campaign(run_manifest, run)
+    assert outcome["completed"] == 1
+    assert (run / "rna_transfer" / "selected_reference_rna.h5ad").is_file()
+    assert (run / "rna_transfer" / "transferred_rna.h5ad").is_file()
+
+    evaluator = tmp_path / "evaluator.json"
+    evaluator.write_text(json.dumps({"schema_version": 1, "cases": [{
+        "case_id": "rna_transfer", "dataset_id": "synthetic_rna",
+        "run_directory": "runs/rna_transfer", "modality_truth": {"rna": {
+            "observed": "example/observed_rna.h5ad", "evidence": "heldout_features"}}}]}))
+    report = evaluate_campaign(evaluator, tmp_path / "evaluation.json")
+    case = report["cases"][0]
+    assert case["status"] == "evaluated"
+    assert case["modality_metrics"]["rna"]["predicted"].endswith("transferred_rna.h5ad")
+    assert case["modality_metrics"]["rna"]["mse"] == 0.0
+    assert case["evaluation_errors"] == {}
+
+
 def test_spot_label_comparison_keeps_all_assigned_references(tmp_path):
     truth = {"label_kind": "cell_type",
              "spatial_label_proportions": {"spot-a": {"A": 0.5, "B": 0.5}, "spot-b": {"A": 1.0}},
