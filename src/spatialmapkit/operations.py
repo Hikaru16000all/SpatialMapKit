@@ -4,12 +4,15 @@ from pathlib import Path
 from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
-              "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
+              "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
               "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "paired_reference_prepare", "paired_reference_audit",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
 def operation_api(kind):
+    if kind == "xenium_image_stage":
+        from .xenium_image_stage import load_image_stage_config, inspect_image_stage
+        return load_image_stage_config, inspect_image_stage, "spatialmapkit.xenium_image_stage_worker"
     if kind == "modality_comparison":
         from .modality_comparison_operation import load_comparison_config, inspect_comparison
         return load_comparison_config, inspect_comparison, "spatialmapkit.modality_comparison_worker"
@@ -80,6 +83,8 @@ def operation_api(kind):
 
 
 def declared_paths(kind, config):
+    if kind == "xenium_image_stage":
+        return [config["archive"], config["output"]]
     if kind == "modality_comparison":
         return [config["output"], *config["reports"].values()]
     if kind == "paired_reference_audit":
