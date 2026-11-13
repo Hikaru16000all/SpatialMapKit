@@ -19,7 +19,7 @@ Pearson and cosine are transparent reference comparators, **not certified best-p
 
 ## Run from source
 
-The proposed Linux Python 3.12 core set is pinned in `environments/core-linux-py312.lock`. An earlier revision was installed in a clean isolated venv on gs150; the current lock adds threadpoolctl and still needs a fresh isolated installation check. The lock targets x86_64 manylinux_2_28, including h5py 3.15.1. Platform and segmentation runtimes have separate requirements and are not covered by this core lock.
+The Linux Python 3.12 core set is pinned in `environments/core-linux-py312.lock` and was installed into a fresh isolated WSL2 environment on 2026-11-13; `uv pip check` passed. The environment was rechecked on 2026-11-14. The lock targets x86_64 manylinux_2_28, including h5py 3.15.1. Platform and segmentation runtimes have separate requirements and are not covered by this core lock.
 
 Install the locked core on Linux:
 
