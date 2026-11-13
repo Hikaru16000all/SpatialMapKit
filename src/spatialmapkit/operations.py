@@ -4,7 +4,7 @@ from pathlib import Path
 from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
-              "segmentation_spot_evaluation", "segmentation_instance_evaluation", "scaled_he_prepare", "gex_grid_prepare",
+              "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "scaled_he_prepare", "gex_grid_prepare",
               "benchmark_run", "benchmark_evaluation", "feature_link_prepare",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
@@ -55,6 +55,9 @@ def operation_api(kind):
     if kind == "segmentation_instance_evaluation":
         from .segmentation_evaluation import load_segmentation_evaluation_config, inspect_segmentation_evaluation
         return load_segmentation_evaluation_config, inspect_segmentation_evaluation, "spatialmapkit.segmentation_evaluation_worker"
+    if kind == "labelme_rasterization":
+        from .labelme_annotations import load_labelme_config, inspect_labelme
+        return load_labelme_config, inspect_labelme, "spatialmapkit.labelme_worker"
     raise ContractError("unknown registered operation")
 
 
@@ -101,6 +104,8 @@ def declared_paths(kind, config):
         paths.extend([config["labels"], config["positions"], config["scalefactors"]])
     elif kind == "segmentation_instance_evaluation":
         paths.extend(config[key] for key in ("prediction", "truth", "ambiguous_mask") if key in config)
+    elif kind == "labelme_rasterization":
+        paths.extend(config[key] for key in ("image", "annotation"))
     else:
         raise ContractError("unknown registered operation")
     return paths

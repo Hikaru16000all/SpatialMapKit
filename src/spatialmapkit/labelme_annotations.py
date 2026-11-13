@@ -7,7 +7,54 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from .errors import ContractError, ResourceLimit
+from .resources import Budget, preflight
 from .workflow import code_identity, write_json
+
+
+def load_labelme_config(config_path):
+    path = Path(config_path).resolve()
+    config = json.loads(path.read_text(encoding="utf-8"))
+    required = {"schema_version", "image", "annotation", "output", "label"}
+    if not isinstance(config, dict) or not required <= set(config) or set(config) - (required | {"memory_mib", "budget"}):
+        raise ContractError("LabelMe config has missing or unknown fields")
+    if config["schema_version"] != 1 or not isinstance(config["label"], str) or not config["label"].strip():
+        raise ContractError("LabelMe config requires schema version 1 and an explicit label")
+    for key in ("image", "annotation", "output"):
+        if not isinstance(config[key], str) or not config[key].strip():
+            raise ContractError(f"{key} must be a nonempty path")
+        config[key] = str((path.parent / config[key]).resolve())
+    config.setdefault("memory_mib", 512)
+    if not isinstance(config["memory_mib"], int) or isinstance(config["memory_mib"], bool) or config["memory_mib"] <= 0:
+        raise ContractError("memory_mib must be a positive integer")
+    config.setdefault("budget", {"memory_gib": config["memory_mib"] / 1024,
+                                 "disk_gib": 0.1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 1})
+    Budget(**config["budget"])
+    return config
+
+
+def inspect_labelme(config):
+    image, annotation, output = map(Path, (config["image"], config["annotation"], config["output"]))
+    if not image.is_file() or not annotation.is_file() or output.exists() or not output.parent.is_dir():
+        raise ContractError("LabelMe inputs must exist and output must be new with an existing parent")
+    with Image.open(image) as source:
+        width, height = source.size
+    estimate = width * height * 32 + annotation.stat().st_size * 8 + 128 * 1024**2
+    if estimate > config["memory_mib"] * 1024**2:
+        raise ResourceLimit("LabelMe rasterization estimate exceeds declared memory_mib")
+    return dict(preflight(estimate, Budget(**config["budget"]), output.parent),
+                image_shape_yx=[height, width], annotation_independence_verified=False)
+
+
+def execute_labelme(config):
+    inspection = inspect_labelme(config)
+    result = rasterize_labelme(config["image"], config["annotation"], config["output"],
+                               label=config["label"], memory_mib=config["memory_mib"])
+    result["operation"] = "labelme_rasterization"
+    output = Path(config["output"])
+    write_json(output / "run_config.json", dict(config, code_version=result["code_version"]))
+    write_json(output / "preflight.json", inspection)
+    write_json(output / "result.json", result)
+    return result
 
 
 def rasterize_labelme(image_path, annotation_path, output, *, label, memory_mib=512):

@@ -37,7 +37,7 @@ def tools():
         {"name": "get_job_status", "description": "Query detached job outcome and verify any live process by PID, creation time and command.",
          "inputSchema": {"type": "object", "properties": {"job_directory": {"type": "string"}},
              "required": ["job_directory"], "additionalProperties": False}},
-        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, explicit feature-link, paired 10x RNA+ATAC reference preparation, evaluator-only spatial ATAC truth preparation, existing DBiTplus RNA/CODEX spot-capacity preparation, paired-assay control, truth-free benchmark campaign or separate benchmark evaluator config without running it.",
+        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, LabelMe annotation preparation, explicit feature-link, paired 10x RNA+ATAC reference preparation, evaluator-only spatial ATAC truth preparation, existing DBiTplus RNA/CODEX spot-capacity preparation, paired-assay control, truth-free benchmark campaign or separate benchmark evaluator config without running it.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}},
              "required": ["config_path", "operation"], "additionalProperties": False}},
