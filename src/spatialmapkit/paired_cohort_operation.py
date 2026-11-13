@@ -32,8 +32,9 @@ def execute_cohort(config):
 def load_cohort_audit_config(path):
     path = Path(path).resolve()
     raw = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or set(raw) != {"schema_version", "samples", "rna_feature_ids",
-            "protein_feature_ids", "reference", "output", "budget"}:
+    expected = {"schema_version", "samples", "rna_feature_ids", "protein_feature_ids",
+                "reference", "output", "budget"}
+    if not isinstance(raw, dict) or set(raw) not in (expected, expected | {"protein_feature_sources"}):
         raise ContractError("paired cohort audit config requires schema 1, sources, reference, output and budget")
     if raw.get("schema_version") != 1 or not isinstance(raw["samples"], list) or not raw["samples"]:
         raise ContractError("paired cohort audit config requires schema 1 and source samples")
@@ -53,6 +54,16 @@ def load_cohort_audit_config(path):
                 or any(not isinstance(value, str) or not value for value in values)
                 or len(values) != len(set(values))):
             raise ContractError(f"{key} must be a nonempty ordered unique ID list")
+    if "protein_feature_sources" in raw:
+        links = raw["protein_feature_sources"]
+        if not isinstance(links, dict) or set(links) != set(sample_ids):
+            raise ContractError("protein feature source maps must match the audit sample list")
+        for sample_id in sample_ids:
+            mapping = links[sample_id]
+            if (not isinstance(mapping, dict) or set(mapping) != set(raw["protein_feature_ids"])
+                    or any(not isinstance(value, str) or not value for value in mapping.values())
+                    or len(set(mapping.values())) != len(mapping)):
+                raise ContractError(f"protein feature source map is invalid for {sample_id}")
     for key in ("reference", "output"):
         if not isinstance(raw[key], str) or not raw[key]:
             raise ContractError(f"{key} must be a nonempty path")

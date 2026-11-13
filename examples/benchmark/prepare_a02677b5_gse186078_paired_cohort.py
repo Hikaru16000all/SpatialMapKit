@@ -38,9 +38,15 @@ def build(audit_path, panel_path, matrix_root, metadata_root, output_path, code_
     for gsm, library in SAMPLES:
         source = Path(matrix_root) / f"{gsm}_{library}"
         sample_items.append({"sample_id": gsm, "source": str(source)})
+    protein_sources = {}
+    for sample_report in audit["samples"]:
+        protein_sources[sample_report["gsm"]] = {
+            target: sample_report["targets"][target]["feature_id"] for target in TARGETS
+        }
     config = {"schema_version": 1,
               "samples": sample_items, "rna_feature_ids": common_ids,
-              "protein_feature_ids": [panel_targets[target] for target in TARGETS],
+              "protein_feature_ids": list(TARGETS),
+              "protein_feature_sources": protein_sources,
               "cohort_metadata": {"source_audit": str(Path(audit_path).resolve()),
                   "source_audit_code_version": audit["code_version"], "code_version": code_version,
                   "protein_target_labels": list(TARGETS),

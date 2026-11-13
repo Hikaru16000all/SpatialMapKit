@@ -31,7 +31,11 @@ def test_paired_cohort_namespaces_cells_and_roundtrips_selected_counts(tmp_path)
                 ("p2", "Protein 2", "Antibody Capture")]
     _source(first, ["shared", "a"], features,
             [[1, 0], [5, 6], [2, 3], [7, 8]])
-    _source(second, ["shared"], list(reversed(features)),
+    second_features = [("g1", "Gene 1", "Gene Expression"),
+                       ("pX", "Protein 1", "Antibody Capture"),
+                       ("g2", "Gene 2", "Gene Expression"),
+                       ("pY", "Protein 2", "Antibody Capture")]
+    _source(second, ["shared"], list(reversed(second_features)),
             [[9], [4], [10], [11]])
     config_path = tmp_path / "cohort.json"
     output = tmp_path / "reference"
@@ -39,6 +43,7 @@ def test_paired_cohort_namespaces_cells_and_roundtrips_selected_counts(tmp_path)
         "samples": [{"sample_id": "GSM1", "source": "first"},
                     {"sample_id": "GSM2", "source": "second"}],
         "rna_feature_ids": ["g2", "g1"], "protein_feature_ids": ["p1"],
+        "protein_feature_sources": {"GSM1": {"p1": "p1"}, "GSM2": {"p1": "pX"}},
         "output": "reference", "budget": {"memory_gib": 2, "disk_gib": .01,
         "threads": 1, "timeout_seconds": 60, "max_output_gib": 1}}))
     config = load_cohort_config(config_path)
@@ -56,6 +61,7 @@ def test_paired_cohort_namespaces_cells_and_roundtrips_selected_counts(tmp_path)
         "samples": [{"sample_id": "GSM1", "source": "first"},
                     {"sample_id": "GSM2", "source": "second"}],
         "rna_feature_ids": ["g2", "g1"], "protein_feature_ids": ["p1"],
+        "protein_feature_sources": {"GSM1": {"p1": "p1"}, "GSM2": {"p1": "pX"}},
         "reference": "reference", "output": "audit_output",
         "budget": {"memory_gib": 2, "disk_gib": .01, "threads": 1,
                    "timeout_seconds": 60, "max_output_gib": 1}}))

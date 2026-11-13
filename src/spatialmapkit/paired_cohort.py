@@ -23,7 +23,9 @@ def load_cohort_config(path):
     expected_cohort = expected | {"cohort_metadata"}
     audit_expected = expected | {"reference", "audit_report"}
     if (not isinstance(config, dict) or config.get("schema_version") != 1
-            or set(config) not in (expected, expected_cohort, audit_expected)):
+            or set(config) not in (expected, expected_cohort, audit_expected,
+                                    expected | {"protein_feature_sources"},
+                                    expected_cohort | {"protein_feature_sources"})):
         raise ContractError("paired cohort config requires schema 1, source axes, output and budget")
     if not isinstance(config["samples"], list) or not config["samples"]:
         raise ContractError("samples must be a nonempty ordered list")
@@ -56,6 +58,18 @@ def load_cohort_config(path):
     metadata = config.get("cohort_metadata")
     if metadata is not None and not isinstance(metadata, dict):
         raise ContractError("cohort_metadata must be an object")
+    links = config.get("protein_feature_sources")
+    if links is not None and not isinstance(links, dict):
+        raise ContractError("protein_feature_sources must map each sample ID to source feature IDs")
+    if links is not None:
+        for sample in resolved:
+            mapping = links.get(sample["sample_id"])
+            if (not isinstance(mapping, dict) or set(mapping) != set(config["protein_feature_ids"])
+                    or any(not isinstance(value, str) or not value for value in mapping.values())
+                    or len(set(mapping.values())) != len(mapping)):
+                raise ContractError(f"protein feature source map is incomplete or ambiguous for {sample['sample_id']}")
+        if set(links) != set(sample_ids):
+            raise ContractError("protein feature source maps must match the declared sample list")
     Budget(**config["budget"])
     return config
 
@@ -95,7 +109,9 @@ def _inspect_sources(config):
         checked_ids(barcodes, f"{sample['sample_id']} barcodes")
         gene_ids = [ident for ident, kind in zip(ids, kinds) if kind == "Gene Expression"]
         protein_ids = [ident for ident, kind in zip(ids, kinds) if kind == "Antibody Capture"]
-        if not set(rna_axis) <= set(gene_ids) or not set(protein_axis) <= set(protein_ids):
+        source_protein_ids = config.get("protein_feature_sources", {}).get(sample["sample_id"],
+                                                                           {key: key for key in protein_axis})
+        if not set(rna_axis) <= set(gene_ids) or not set(source_protein_ids.values()) <= set(protein_ids):
             raise ContractError(f"declared feature axes are not measured in {sample['sample_id']}")
         name_by_id = dict(zip(ids, names))
         max_source_estimate = max(max_source_estimate,
@@ -104,11 +120,12 @@ def _inspect_sources(config):
         total_cells += cells
         for feature_id in rna_axis:
             rna_names_by_id[feature_id].add(name_by_id[feature_id])
-        for feature_id in protein_axis:
-            protein_names_by_id[feature_id].add(name_by_id[feature_id])
+        if "protein_feature_sources" not in config:
+            for feature_id in protein_axis:
+                protein_names_by_id[feature_id].add(name_by_id[feature_id])
         sources.append({"sample_id": sample["sample_id"], "source": str(source.resolve()),
                         "features": features, "cells": cells, "entries": entries})
-    for names in (*rna_names_by_id.values(), *protein_names_by_id.values()):
+    for names in rna_names_by_id.values():
         if len(names) != 1:
             raise ContractError("declared shared feature IDs have conflicting display names")
     budget = Budget(**config["budget"])
@@ -123,7 +140,9 @@ def _inspect_sources(config):
     return {"sources": sources, "cells": total_cells, "rna_features": len(rna_axis),
             "protein_features": len(protein_axis), "estimated_output_bytes": output_estimate,
             "rna_feature_names": {key: next(iter(names)) for key, names in rna_names_by_id.items()},
-            "protein_feature_names": {key: next(iter(names)) for key, names in protein_names_by_id.items()},
+            "protein_feature_names": ({key: next(iter(names)) for key, names in protein_names_by_id.items()}
+                                       if "protein_feature_sources" not in config else
+                                       {key: key for key in protein_axis}),
             "resource_preflight": resources}
 
 
@@ -146,10 +165,12 @@ def prepare_paired_cohort(config):
             barcode_ids = pd.read_csv(source / "barcodes.tsv.gz", sep="\t", header=None,
                                       dtype=str, keep_default_na=False)[0].tolist()
             ids, names, kinds = (feature_table[index].tolist() for index in range(3))
+            sample_protein_sources = config.get("protein_feature_sources", {}).get(sample["sample_id"],
+                                                                                    {key: key for key in protein_axis})
             positions = {feature_id: index for index, (feature_id, kind) in enumerate(zip(ids, kinds))
                          if (kind == "Gene Expression" and feature_id in rna_axis)
-                         or (kind == "Antibody Capture" and feature_id in protein_axis)}
-            selected = [positions[key] for key in rna_axis] + [positions[key] for key in protein_axis]
+                         or (kind == "Antibody Capture" and feature_id in sample_protein_sources.values())}
+            selected = [positions[key] for key in rna_axis] + [positions[sample_protein_sources[key]] for key in protein_axis]
             with gzip.open(source / "matrix.mtx.gz", "rb") as stream:
                 with threadpool_limits(limits=1):
                     matrix = sparse.csr_matrix(io.mmread(stream).T)
@@ -238,9 +259,12 @@ def audit_paired_cohort(config):
                                        dtype=str, keep_default_na=False)[0].tolist()
                 feature_ids, kinds = features[0].tolist(), features[2].tolist()
                 requested = config["rna_feature_ids"] if assay == "rna" else config["protein_feature_ids"]
+                sample_links = config.get("protein_feature_sources", {}).get(sample["sample_id"],
+                                                                             {key: key for key in config["protein_feature_ids"]})
+                source_axis = requested if assay == "rna" else [sample_links[key] for key in requested]
                 feature_positions = {ident: index for index, (ident, kind) in enumerate(zip(feature_ids, kinds))
-                                     if ident in requested and kind == ("Gene Expression" if assay == "rna" else "Antibody Capture")}
-                selected = [feature_positions[feature_id] for feature_id in requested]
+                                     if ident in source_axis and kind == ("Gene Expression" if assay == "rna" else "Antibody Capture")}
+                selected = [feature_positions[feature_id] for feature_id in source_axis]
                 with gzip.open(source / "matrix.mtx.gz", "rb") as stream:
                     with threadpool_limits(limits=1):
                         original = sparse.csr_matrix(io.mmread(stream).T)[:, selected].tocsr()
