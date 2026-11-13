@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "prediction": "../../../outputs/spatch_visium_hd_coad_tile1_stardist_v1/labels.npz",
+  "truth": "../../../data/spatch_visium_hd_coad_v1/tile1_annotation_v1/reference_labels.tif",
+  "ambiguous_mask": "../../../data/spatch_visium_hd_coad_v1/tile1_annotation_v1/ambiguous.png",
+  "output": "../../../outputs/spatch_visium_hd_coad_tile1_evaluation_v1",
+  "truth_provenance": "SPATCH Visium HD colon adenocarcinoma tile1 manually annotated nuclear polygons; rasterized by SpatialMapKit with overlapping pixels excluded; https://doi.org/10.1038/s41467-025-64292-3",
+  "coordinate_system": "source_image_pixels",
+  "iou_threshold": 0.5,
+  "memory_mib": 1024,
+  "budget": {"memory_gib": 2, "disk_gib": 0.1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 1}
+}
