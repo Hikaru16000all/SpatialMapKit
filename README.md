@@ -17,7 +17,7 @@ Pearson and cosine are transparent reference comparators, **not certified best-p
 
 ## Run from source
 
-The Linux Python 3.12 core set is frozen in `environments/core-linux-py312.lock` and was installed in a clean isolated venv on gs150. The lock targets x86_64 manylinux_2_28, including h5py 3.15.1. The separate platform and segmentation runtimes have their own requirements and are not covered by this core lock.
+The proposed Linux Python 3.12 core set is pinned in `environments/core-linux-py312.lock`. An earlier revision was installed in a clean isolated venv on gs150; the current lock adds threadpoolctl and still needs a fresh isolated installation check. The lock targets x86_64 manylinux_2_28, including h5py 3.15.1. Platform and segmentation runtimes have separate requirements and are not covered by this core lock.
 
 Install the locked core on Linux:
 
@@ -41,7 +41,7 @@ spatialmapkit audit-dataset-paths her2st_A1_spot_capacity --data-root /data/linz
 
 The h5py 3.15.1 pin has a CPython 3.12 Linux wheel on [PyPI](https://pypi.org/project/h5py/3.15.1/). `--only-binary=:all:` makes installation fail clearly if a compatible wheel is unavailable instead of compiling native dependencies implicitly. The editable install uses the setuptools version pinned in the lock.
 
-The same locked core was installed and exercised in WSL2 with CPython 3.12.14. If the distribution does not provide Python 3.12, `uv` can install it without changing the system Python:
+An earlier core lock was installed and exercised in WSL2 with CPython 3.12.14; the current lock still needs a fresh WSL2 check. If the distribution does not provide Python 3.12, `uv` can install it without changing the system Python:
 
 ```bash
 uv python install 3.12
@@ -52,7 +52,7 @@ uv pip check --python runtime/core-wsl-py312/bin/python
 runtime/core-wsl-py312/bin/spatialmapkit methods
 ```
 
-This WSL2 check covers the Linux core lock and CLI. Optional method, MCP, platform and segmentation environments remain separate qualifications. Exercise the bundled paired demo and its separate identity evaluator with:
+The earlier WSL2 check covered the then-current Linux core lock and CLI. Optional method, MCP, platform and segmentation environments remain separate qualifications. Exercise the bundled paired demo and its separate identity evaluator with:
 
 ```bash
 runtime/core-wsl-py312/bin/spatialmapkit example NEW_DIRECTORY
