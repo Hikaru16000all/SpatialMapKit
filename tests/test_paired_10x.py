@@ -8,6 +8,27 @@ from spatialmapkit.paired_10x import read_paired_10x, prepare_assay_control
 from spatialmapkit.data import import_10x_reference
 
 
+def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
+    import gzip
+    from scipy import io
+
+    source = tmp_path / "matrix"
+    source.mkdir()
+    with gzip.open(source / "barcodes.tsv.gz", "wt") as stream:
+        stream.write("c2\nc1\n")
+    with gzip.open(source / "features.tsv.gz", "wt") as stream:
+        stream.write("g1\tG1\tGene Expression\np1\tCD1\tAntibody Capture\ng2\tG2\tGene Expression\n")
+    with gzip.open(source / "matrix.mtx.gz", "wb") as stream:
+        io.mmwrite(stream, sparse.coo_matrix([[1, 2], [9, 8], [3, 4]], dtype=np.int32))
+    assays, info = read_paired_10x(source)
+    assert assays["rna"].obs_names.tolist() == assays["protein"].obs_names.tolist() == ["c2", "c1"]
+    np.testing.assert_array_equal(assays["rna"].X.toarray(), [[1, 3], [2, 4]])
+    np.testing.assert_array_equal(assays["protein"].X.toarray(), [[9], [8]])
+    assert info["rna_features"] == 2 and info["protein_features"] == 1
+    with pytest.raises(ResourceLimit):
+        read_paired_10x(source, memory_gib=.01)
+
+
 def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
     path = tmp_path / "source.h5"
     values = sparse.csc_matrix([[1, 2], [9, 8], [3, 4]], dtype=np.int32)

@@ -1,11 +1,12 @@
 """Read original 10x paired RNA/antibody counts without replacing measured values."""
 from pathlib import Path
+import gzip
 
 import anndata as ad
 import h5py
 import numpy as np
 import pandas as pd
-from scipy import sparse
+from scipy import io, sparse
 
 from .errors import ContractError, ResourceLimit
 from .matching import checked_ids
@@ -16,23 +17,59 @@ def read_paired_10x(path, *, memory_gib=2):
     """Return full RNA and antibody matrices sharing their original barcode order."""
     if not isinstance(memory_gib, (int, float)) or isinstance(memory_gib, bool) or not np.isfinite(memory_gib) or memory_gib <= 0:
         raise ContractError("memory_gib must be finite and positive")
-    with h5py.File(Path(path), "r") as handle:
-        matrix = handle["matrix"]
-        shape = tuple(int(x) for x in matrix["shape"][:])
-        estimate = int(matrix["data"].size) * 64 + sum(shape) * 256 + 256 * 1024**2
+    path = Path(path)
+    if path.is_dir():
+        paths = [path / name for name in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")]
+        if any(not p.is_file() for p in paths):
+            raise ContractError("10x directory must contain matrix.mtx.gz, features.tsv.gz and barcodes.tsv.gz")
+        with gzip.open(paths[0], "rt", encoding="utf-8") as stream:
+            header = stream.readline().strip().lower()
+            if header != "%%matrixmarket matrix coordinate integer general":
+                raise ContractError("10x matrix must use integer coordinate Matrix Market format")
+            size_line = next((line for line in stream if not line.startswith("%")), "")
+            try:
+                n_features, n_cells, n_entries = map(int, size_line.split())
+            except ValueError as exc:
+                raise ContractError("invalid Matrix Market dimensions") from exc
+        if min(n_features, n_cells) <= 0 or n_entries < 0:
+            raise ContractError("invalid Matrix Market dimensions")
+        estimate = n_entries * 64 + (n_features + n_cells) * 256 + 256 * 1024**2
         if estimate > memory_gib * 1024**3:
             raise ResourceLimit("paired 10x input exceeds declared memory estimate")
-        cells = checked_ids(matrix["barcodes"].asstr()[:].tolist(), "original barcodes")
-        features = matrix["features"]
-        ids = features["id"].asstr()[:].tolist()
-        names = features["name"].asstr()[:].tolist()
-        kinds = features["feature_type"].asstr()[:].tolist()
-        if shape != (len(ids), len(cells)) or len(ids) != len(names) or len(ids) != len(kinds):
-            raise ContractError("10x source matrix and axes disagree")
-        data = matrix["data"][:]
-        if not np.isfinite(data).all() or (data < 0).any():
-            raise ContractError("10x source measurements must be finite and nonnegative")
-        values = sparse.csc_matrix((data, matrix["indices"][:], matrix["indptr"][:]), shape=shape).T.tocsr()
+        with gzip.open(paths[2], "rt", encoding="utf-8") as stream:
+            cells = checked_ids([line.rstrip("\r\n") for line in stream], "original barcodes")
+        with gzip.open(paths[1], "rt", encoding="utf-8") as stream:
+            rows = [line.rstrip("\r\n").split("\t") for line in stream]
+        if any(len(row) != 3 for row in rows) or len(rows) != n_features or len(cells) != n_cells:
+            raise ContractError("10x feature/barcode files do not match matrix dimensions")
+        ids, names, kinds = map(list, zip(*rows))
+        with gzip.open(paths[0], "rb") as stream:
+            values = sparse.coo_matrix(io.mmread(stream))
+        if values.shape != (n_features, n_cells) or values.nnz != n_entries:
+            raise ContractError("Matrix Market content disagrees with declared dimensions")
+        if not np.isfinite(values.data).all() or (values.data < 0).any() or not np.equal(values.data, np.floor(values.data)).all():
+            raise ContractError("10x source measurements must be finite nonnegative integers")
+        values = values.T.tocsr()
+        if values.nnz != n_entries:
+            raise ContractError("duplicate matrix entries are not supported")
+    else:
+        with h5py.File(path, "r") as handle:
+            matrix = handle["matrix"]
+            shape = tuple(int(x) for x in matrix["shape"][:])
+            estimate = int(matrix["data"].size) * 64 + sum(shape) * 256 + 256 * 1024**2
+            if estimate > memory_gib * 1024**3:
+                raise ResourceLimit("paired 10x input exceeds declared memory estimate")
+            cells = checked_ids(matrix["barcodes"].asstr()[:].tolist(), "original barcodes")
+            features = matrix["features"]
+            ids = features["id"].asstr()[:].tolist()
+            names = features["name"].asstr()[:].tolist()
+            kinds = features["feature_type"].asstr()[:].tolist()
+            if shape != (len(ids), len(cells)) or len(ids) != len(names) or len(ids) != len(kinds):
+                raise ContractError("10x source matrix and axes disagree")
+            data = matrix["data"][:]
+            if not np.isfinite(data).all() or (data < 0).any():
+                raise ContractError("10x source measurements must be finite and nonnegative")
+            values = sparse.csc_matrix((data, matrix["indices"][:], matrix["indptr"][:]), shape=shape).T.tocsr()
     assays = {}
     for output, feature_type in (("rna", "Gene Expression"), ("protein", "Antibody Capture")):
         positions = [i for i, value in enumerate(kinds) if value == feature_type]
