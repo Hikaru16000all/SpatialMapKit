@@ -638,7 +638,7 @@ def evaluate_campaign(manifest_path, output_path):
             "reference_label_disagreement_or_missing_excluded": len(consistent_ids) - len(shared_ids),
             "cases": per_case,
             "claim": "categorical label agreement on the common query cells scored by every method; auxiliary evidence, not cell identity accuracy"})
-    report = {"cases": results, "total": len(results), "scored": sum(r["status"] == "evaluated" for r in results),
+    report = {"code_version": code_identity(), "cases": results, "total": len(results), "scored": sum(r["status"] == "evaluated" for r in results),
               "common_domain_identity_comparisons": common_domain,
               "common_domain_modality_comparisons": common_modality,
               "common_domain_label_comparisons": common_labels,

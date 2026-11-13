@@ -5,7 +5,7 @@ from pathlib import Path
 from .benchmark import evaluate_campaign, read_manifest, run_campaign, validate_split_run_inputs
 from .errors import ContractError, ResourceLimit
 from .resources import Budget, preflight
-from .workflow import inspect_run, load_config, write_json
+from .workflow import code_identity, inspect_run, load_config, write_json
 
 
 def _load(path):
@@ -161,6 +161,7 @@ def run_benchmark_operation(config, operation):
     output.mkdir(parents=True, exist_ok=False)
     report_path = output / "evaluation.json"
     report = evaluate_campaign(config["manifest"], report_path)
+    write_json(output / "run_config.json", dict(config, code_version=code_identity()))
     compact = {"status": "evaluation_finished", "total": len(report["cases"]),
         "evaluated": sum(case.get("status") == "evaluated" for case in report["cases"]),
         "unscored": sum(case.get("status") != "evaluated" for case in report["cases"]),

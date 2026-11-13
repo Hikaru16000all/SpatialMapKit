@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from spatialmapkit.benchmark import evaluate_campaign, frozen_group_split, prepare_split_dataset, read_manifest, run_campaign
+from spatialmapkit.benchmark_ops import run_benchmark_operation
 from spatialmapkit.errors import ContractError, ResourceLimit
 from spatialmapkit.evaluation import label_transfer_metrics
 from spatialmapkit.examples import create_example
@@ -269,12 +270,18 @@ def test_benchmark_evaluator_reads_transferred_heldout_rna(tmp_path):
         "case_id": "rna_transfer", "dataset_id": "synthetic_rna",
         "run_directory": "runs/rna_transfer", "modality_truth": {"rna": {
             "observed": "example/observed_rna.h5ad", "evidence": "heldout_features"}}}]}))
-    report = evaluate_campaign(evaluator, tmp_path / "evaluation.json")
+    evaluation_output = tmp_path / "evaluation_operation"
+    run_benchmark_operation({"manifest": str(evaluator), "output": str(evaluation_output)},
+                            "benchmark_evaluation")
+    report = json.loads((evaluation_output / "evaluation.json").read_text())
     case = report["cases"][0]
     assert case["status"] == "evaluated"
     assert case["modality_metrics"]["rna"]["predicted"].endswith("transferred_rna.h5ad")
     assert case["modality_metrics"]["rna"]["mse"] == 0.0
     assert case["evaluation_errors"] == {}
+    assert report["code_version"]["git_commit"]
+    run_config = json.loads((evaluation_output / "run_config.json").read_text())
+    assert run_config["code_version"]["git_commit"] == report["code_version"]["git_commit"]
 
 
 def test_spot_label_comparison_keeps_all_assigned_references(tmp_path):
