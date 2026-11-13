@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "source": "../../../data/spatial_citeseq_gse213264_v1/selected/GSM6578062_humantonsil_RNA.tsv.gz",
+  "output": "../../../outputs/spatial_citeseq_tonsil_rna_stage_v1",
+  "dataset_id": "GSE213264_GSM6578062_human_tonsil",
+  "max_spots": 2500,
+  "budget": {"memory_gib": 8, "disk_gib": 1, "threads": 1, "timeout_seconds": 1800, "max_output_gib": 2}
+}
