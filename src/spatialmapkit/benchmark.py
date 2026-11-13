@@ -587,6 +587,8 @@ def evaluate_campaign(manifest_path, output_path):
                     "spatial_label_proportions": {spot: item["truth"]["spatial_label_proportions"][spot]
                                                    for spot in shared_ids},
                     "reference_labels": item["truth"]["reference_labels"]}
+                if "label_provenance" in item["truth"]:
+                    subset_truth["label_provenance"] = item["truth"]["label_provenance"]
                 per_case.append({"case_id": item["case_id"], "method": item["method"],
                     "metrics": label_transfer_metrics(subset, subset_truth) if subset else None})
             common_labels.append({"dataset_id": dataset_id, "task": task, "label_kind": label_kind,
@@ -626,6 +628,8 @@ def evaluate_campaign(manifest_path, output_path):
                 "spatial_labels": {spatial_id: item["truth"]["spatial_labels"][spatial_id]
                                    for spatial_id in selected_ids},
                 "reference_labels": item["truth"]["reference_labels"]}
+            if "label_provenance" in item["truth"]:
+                subset_truth["label_provenance"] = item["truth"]["label_provenance"]
             per_case.append({"case_id": item["case_id"], "method": item["method"],
                 "metrics": label_transfer_metrics(subset, subset_truth)})
         common_labels.append({"dataset_id": dataset_id, "task": task, "label_kind": label_kind,

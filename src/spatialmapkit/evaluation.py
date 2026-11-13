@@ -23,9 +23,17 @@ def label_transfer_metrics(result, truth):
     """Compare mapped reference labels with evaluator-only spatial labels."""
     if not isinstance(truth, dict) or truth.get("label_kind") not in {"anatomical_region", "cell_type"}:
         raise ContractError("label truth requires label_kind anatomical_region or cell_type")
+    provenance = truth.get("label_provenance")
+    if provenance is None:
+        provenance = {"independence": "unknown", "description": "not declared"}
+    elif (not isinstance(provenance, dict) or set(provenance) != {"independence", "description"}
+          or not isinstance(provenance["independence"], str)
+          or provenance["independence"] not in {"independent", "reference_dependent", "unknown"}
+          or not isinstance(provenance["description"], str) or not provenance["description"].strip()):
+        raise ContractError("label_provenance requires independence and a nonempty description")
     reference_labels = truth.get("reference_labels")
     if result.task == "spot_capacity":
-        if set(truth) != {"label_kind", "spatial_label_proportions", "reference_labels"}:
+        if set(truth) - {"label_provenance"} != {"label_kind", "spatial_label_proportions", "reference_labels"}:
             raise ContractError("spot label truth requires label_kind, spatial_label_proportions and reference_labels")
         proportions = truth["spatial_label_proportions"]
         if not isinstance(proportions, dict) or not proportions:
@@ -69,6 +77,7 @@ def label_transfer_metrics(result, truth):
             kl_q = np.sum(q[positive_q] * np.log2(q[positive_q] / midpoint[positive_q]))
             distances.append(float((kl_p + kl_q) / 2))
         return {"metric": "mean_jensen_shannon_divergence", "label_kind": truth["label_kind"],
+            "label_provenance": provenance,
             "evidence": "evaluator_only_spot_label_proportions", "value": float(np.mean(distances)) if distances else None,
             "valid": len(distances), "total_spots": len(set(result.spatial_ids)),
             "truth_spots": len(proportions), "mapped_truth_spots": len(shared_spots),
@@ -78,7 +87,7 @@ def label_transfer_metrics(result, truth):
             "claim": "spot-level categorical composition agreement; auxiliary evidence, not cell identity accuracy"}
     if result.task != "cell_unique":
         raise ContractError("unsupported mapping task for categorical label evaluation")
-    if set(truth) != {"label_kind", "spatial_labels", "reference_labels"}:
+    if set(truth) - {"label_provenance"} != {"label_kind", "spatial_labels", "reference_labels"}:
         raise ContractError("cell label truth requires label_kind, spatial_labels and reference_labels")
     spatial_labels = truth["spatial_labels"]
     for name, labels in (("spatial_labels", spatial_labels), ("reference_labels", reference_labels)):
@@ -123,6 +132,7 @@ def label_transfer_metrics(result, truth):
     labeled_spatial = sum(spatial_id in spatial_labels for spatial_id in predicted_by_spatial)
     available_reference = len(pairs)
     return {"metric": "adjusted_rand_index", "label_kind": truth["label_kind"],
+            "label_provenance": provenance,
             "evidence": "evaluator_only_categorical_labels", "value": value,
             "valid": len(pairs), "total_mapping": len(result.spatial_ids),
             "annotated_query": len(spatial_labels), "mapped_annotated_query": labeled_spatial,

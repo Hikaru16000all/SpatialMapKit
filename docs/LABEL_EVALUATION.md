@@ -20,7 +20,9 @@ Keep all labels out of method configs and run manifests. Put them in a separate 
 
 Add `"label_truth": "labels.json"` to the evaluator case. `label_truth_memory_mib` optionally sets its declared memory estimate and defaults to 512 MiB. The truth file may annotate a subset of query IDs; unknown spatial IDs fail, selected references without labels are excluded and coverage is reported. ARI is undefined when fewer than two mapped labeled cells or fewer than two categories are available on either side.
 
-For spot-capacity mappings, use `spatial_label_proportions` instead of `spatial_labels`. Each annotated spot maps to categorical proportions summing to one. The proportions must come from independent, evaluator-only truth. Do not substitute the mapping capacity source itself (including an estimated cell count) as label-composition truth. The evaluator reports mean JSD over annotated mapped spots, the number of scored spots and reference-label coverage.
+To preserve the source and independence of labels in each metric, add the optional field `"label_provenance": {"independence": "reference_dependent", "description": "labels transferred using the mapping reference"}`. `independence` accepts `independent`, `reference_dependent` or `unknown`; the description must be nonempty. The evaluator reports the declaration for both individual and common-domain results but does not verify it. Existing files without the field remain valid and report independence as `unknown`. Evaluator-only access alone does not establish independence from a mapping reference.
+
+For spot-capacity mappings, use `spatial_label_proportions` instead of `spatial_labels`. Each annotated spot maps to categorical proportions summing to one. Independent biological accuracy claims require independent, evaluator-only labels; reference-dependent labels may only support explicitly qualified agreement. Do not substitute the mapping capacity source itself (including an estimated cell count) as label-composition truth. The evaluator reports mean JSD over annotated mapped spots, the number of scored spots and reference-label coverage.
 
 ```json
 {

@@ -11,7 +11,9 @@ import pytest
 
 from spatialmapkit.benchmark import evaluate_campaign, frozen_group_split, prepare_split_dataset, read_manifest, run_campaign
 from spatialmapkit.errors import ContractError, ResourceLimit
+from spatialmapkit.evaluation import label_transfer_metrics
 from spatialmapkit.examples import create_example
+from spatialmapkit.matching import MappingResult
 
 
 def test_frozen_splits_keep_donor_groups_together():
@@ -235,7 +237,8 @@ def test_spot_label_comparison_keeps_all_assigned_references(tmp_path):
     truth = {"label_kind": "cell_type",
              "spatial_label_proportions": {"spot-a": {"A": 0.5, "B": 0.5}, "spot-b": {"A": 1.0}},
              "reference_labels": {"r1": "A", "r2": "B", "r3": "A", "r4": "A",
-                                  "r5": "A", "r6": "B", "r7": "A"}}
+                                  "r5": "A", "r6": "B", "r7": "A"},
+             "label_provenance": {"independence": "reference_dependent", "description": "derived from reference"}}
     (tmp_path / "truth.json").write_text(json.dumps(truth))
     cases = []
     for name, refs in (("first", ["r1", "r2", "r3", "r4"]),
@@ -254,6 +257,18 @@ def test_spot_label_comparison_keeps_all_assigned_references(tmp_path):
     assert comparison["reference_label_disagreement_or_missing_excluded"] == 1
     assert [case["metrics"]["covered_mapped_cells"] for case in comparison["cases"]] == [2, 2]
     assert [case["metrics"]["value"] for case in comparison["cases"]] == [0.0, 0.0]
+    assert all(case["metrics"]["label_provenance"] == truth["label_provenance"] for case in comparison["cases"])
+    assert all(case["label_metrics"]["label_provenance"] == truth["label_provenance"] for case in report["cases"])
+
+
+def test_legacy_label_truth_defaults_to_unknown_and_bad_provenance_is_rejected():
+    mapping = MappingResult(("q1", "q2"), ("r1", "r2"), (1.0, 1.0), "cell_unique", {})
+    truth = {"label_kind": "cell_type", "spatial_labels": {"q1": "A", "q2": "B"},
+             "reference_labels": {"r1": "A", "r2": "B"}}
+    assert label_transfer_metrics(mapping, truth)["label_provenance"]["independence"] == "unknown"
+    truth["label_provenance"] = {"independence": "independent", "description": ""}
+    with pytest.raises(ContractError, match="label_provenance"):
+        label_transfer_metrics(mapping, truth)
 
 
 def test_external_method_example_runs_in_campaign_and_is_evaluated_separately(tmp_path, monkeypatch):
