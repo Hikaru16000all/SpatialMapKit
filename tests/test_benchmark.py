@@ -232,6 +232,8 @@ def test_identity_comparison_uses_consistent_common_query_domain(tmp_path, monke
     assert comparison["truth_disagreement_excluded"] == 1
     assert [case["common_domain_total"] for case in comparison["cases"]] == [1, 1]
     assert [case["common_domain_accuracy"] for case in comparison["cases"]] == [1.0, 1.0]
+    assert comparison["cases"][0]["method"] == "pearson"
+    assert comparison["cases"][0]["method_provenance"]["project_route"] == "pearson"
 
 
 def test_benchmark_evaluator_reads_transferred_heldout_rna(tmp_path):
@@ -367,3 +369,12 @@ def test_external_method_example_runs_in_campaign_and_is_evaluated_separately(tm
     scored = evaluate_campaign(evaluator, tmp_path / "evaluation.json")
     assert scored["scored"] == 1
     assert scored["cases"][0]["metric"]["value"] == 1
+    assert scored["cases"][0]["method"] == "developer_embedding_demo"
+    assert scored["cases"][0]["method_provenance"] == {
+        "project_route": "native_score_graph",
+        "native_method_id": "developer_embedding_demo",
+        "source_version": "example-1.0.0",
+        "adaptation": "toy negative squared Euclidean distance",
+        "decoder": "scipy_exact_sparse_bipartite_assignment",
+        "adapted_unique_decoder": True,
+    }

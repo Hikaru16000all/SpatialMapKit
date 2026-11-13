@@ -410,6 +410,21 @@ def evaluate_campaign(manifest_path, output_path):
             assignments = payload["assignments"]
             mapping = MappingResult(tuple(x["spatial_id"] for x in assignments), tuple(x["reference_id"] for x in assignments),
                 tuple(x["score"] for x in assignments), payload["task"], payload["provenance"])
+            provenance = payload.get("provenance", {}) or {}
+            native_manifest = provenance.get("native_score_manifest", {}) or {}
+            if not isinstance(native_manifest, dict):
+                native_manifest = {}
+            method_provenance = {key: value for key, value in {
+                "project_route": provenance.get("method"),
+                "native_method_id": native_manifest.get("method_id"),
+                "source_version": native_manifest.get("source_version"),
+                "adaptation": native_manifest.get("adaptation"),
+                "decoder": provenance.get("decoder"),
+                "adapted_unique_decoder": provenance.get("adapted_unique_decoder"),
+            }.items() if value is not None}
+            method_id = method_provenance.get("native_method_id", method_provenance.get("project_route"))
+            record["method"] = method_id
+            record["method_provenance"] = method_provenance
             errors = {}
             scored = False
             if "identity_truth" in case:
@@ -417,7 +432,8 @@ def evaluate_campaign(manifest_path, output_path):
                     truth = json.loads(Path(case["identity_truth"]).read_text(encoding="utf-8"))
                     record["metric"] = identity_metrics(mapping, truth)
                     identity_cases.append({"case_id": case["case_id"], "dataset_id": case["dataset_id"],
-                        "mapping": mapping, "truth": truth, "method": payload.get("provenance", {}).get("method")})
+                        "mapping": mapping, "truth": truth, "method": method_id,
+                        "method_provenance": method_provenance})
                     scored = True
                 except Exception as exc:
                     errors["identity"] = {"reason": str(exc), "error_type": type(exc).__name__}
@@ -431,8 +447,8 @@ def evaluate_campaign(manifest_path, output_path):
                     truth = json.loads(truth_path.read_text(encoding="utf-8"))
                     record["label_metrics"] = label_transfer_metrics(mapping, truth)
                     label_cases.append({"case_id": case["case_id"], "dataset_id": case["dataset_id"],
-                        "mapping": mapping, "truth": truth,
-                        "method": payload.get("provenance", {}).get("method")})
+                        "mapping": mapping, "truth": truth, "method": method_id,
+                        "method_provenance": method_provenance})
                     scored = True
                 except Exception as exc:
                     errors["labels"] = {"reason": str(exc), "error_type": type(exc).__name__}
@@ -451,7 +467,7 @@ def evaluate_campaign(manifest_path, output_path):
                         modality_cases.append({"case_id": case["case_id"],
                             "dataset_id": case["dataset_id"], "modality": modality,
                             "evidence": spec["evidence"], "observed": str(Path(spec["observed"]).resolve()),
-                            "method": payload.get("provenance", {}).get("method"),
+                            "method": method_id, "method_provenance": method_provenance,
                             "metrics": modalities[modality]})
                         scored = True
                     except Exception as exc:
@@ -480,6 +496,7 @@ def evaluate_campaign(manifest_path, output_path):
             assignments = dict(zip(item["mapping"].spatial_ids, item["mapping"].reference_ids))
             correct = sum(item["truth"][spatial_id] == assignments[spatial_id] for spatial_id in shared_ids)
             per_case.append({"case_id": item["case_id"], "method": item["method"],
+                "method_provenance": item["method_provenance"],
                 "common_domain_correct": correct, "common_domain_total": len(shared_ids),
                 "common_domain_accuracy": correct / len(shared_ids) if shared_ids else None,
                 "case_truth_annotated": len(item["truth"]),
@@ -526,6 +543,7 @@ def evaluate_campaign(manifest_path, output_path):
             common_auroc = [auroc_values[feature] for feature in common_auroc_features]
             per_case.append({"case_id": item["case_id"],
                 "method": item["method"],
+                "method_provenance": item["method_provenance"],
                 "common_valid_correlation_features": len(common_corr_features),
                 "common_valid_mean_pearson": float(np.mean(common_pearson)) if common_pearson else None,
                 "common_feature_mse_features": len(common_features),
@@ -590,6 +608,7 @@ def evaluate_campaign(manifest_path, output_path):
                 if "label_provenance" in item["truth"]:
                     subset_truth["label_provenance"] = item["truth"]["label_provenance"]
                 per_case.append({"case_id": item["case_id"], "method": item["method"],
+                    "method_provenance": item["method_provenance"],
                     "metrics": label_transfer_metrics(subset, subset_truth) if subset else None})
             common_labels.append({"dataset_id": dataset_id, "task": task, "label_kind": label_kind,
                 "common_spatial_ids": shared_ids,
@@ -631,6 +650,7 @@ def evaluate_campaign(manifest_path, output_path):
             if "label_provenance" in item["truth"]:
                 subset_truth["label_provenance"] = item["truth"]["label_provenance"]
             per_case.append({"case_id": item["case_id"], "method": item["method"],
+                "method_provenance": item["method_provenance"],
                 "metrics": label_transfer_metrics(subset, subset_truth)})
         common_labels.append({"dataset_id": dataset_id, "task": task, "label_kind": label_kind,
             "common_spatial_ids": shared_ids,
