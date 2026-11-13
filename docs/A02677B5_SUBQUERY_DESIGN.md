@@ -6,18 +6,20 @@ This is a prospective, bounded `cell_unique` transfer case using the A02677B5 St
 
 The full spatial query contains 208,334 RNA cells, while the seven reference barcode tables contain 34,581 rows. Full-chip `cell_unique` is infeasible. A subquery is admitted only if the count-matrix audit confirms at least 10,000 distinct paired RNA/protein reference cells with all required features. IDs must be namespaced as `(GSM accession, barcode)`; barcode strings alone are not globally unique.
 
+The seven source matrices have now passed the count-matrix audit and are **admitted for subquery preparation**: all 34,581 barcode rows have nonzero RNA and Antibody Capture totals; the 37 candidate target features each have one matching row and positive counts in every library; the seven matrices share 28,692 RNA feature IDs with no shared-ID display-name conflicts. The source feature tables report Cell Ranger 3.0.2 for the first three libraries and 3.1.0 for the latter four. The machine-readable report is `/data/linzishu/spatialmapkit/outputs/gse186078_b6_wt_reference_audit_v1/audit_retry1.json` (audit code version `ef745130bbc96027c635de2e28fc09271f40647d`). This is still target-label-level cross-assay evidence, not clone/catalog/oligo equivalence.
+
 ## Frozen query selection
 
 1. Form the eligible spatial universe from the coordinate-linked intersection of the RNA and protein CellBin GEF axes. The source audits found 208,332 eligible cells; the two RNA-only cells and three protein-only cells are outside this evaluation universe.
 2. Sort the canonical coordinate-derived observation IDs lexicographically. Using NumPy `Generator(PCG64(20261114))`, select exactly 10,000 IDs uniformly without replacement. Selection may read IDs and coordinates only; it must not read protein values, RNA values, mapping scores, method assignments, or labels.
-3. Record the selected IDs as a fixed split manifest before mapping. The expected query coverage is 10,000/208,332 (4.80%). The selection is a dispersed sample across the tissue, not a contiguous ROI or whole-chip run.
+3. The fixed manifest has been generated and independently checked for 10,000 unique IDs. It is `/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/query_manifest.json` (split-generator code version `afd09f05bc4c51243a413e3c7bc583e79c6ce72c`). Query coverage is 10,000/208,332 (4.80%). The selection is a dispersed sample across the tissue, not a contiguous ROI or whole-chip run.
 4. For reporting coverage, define a 10×10 grid using decile edges of x and y coordinates from the full eligible universe. A pre-run simulation with the frozen seed placed at least 20 sampled query cells in 82 of 100 bins; the remaining bins are reported as unsupported, never silently filled or omitted from the coverage denominator.
 
 This design fixes the subquery independently of measured protein and method outputs. Any change to the seed, eligible ID universe, or sample size creates a new split and requires a new evaluation record.
 
 ## Reference and feature admission
 
-- Download only the seven GEO count matrices after this design is committed. The GEO directory listings indicate about 213 MB total compressed matrix data. Keep the raw Matrix Market values and ordered axes; do not use the tutorial's normalized H5AD as the count source.
+- The seven GEO count matrices were downloaded after this design was committed (about 212 MiB on disk). Keep their raw Matrix Market values and ordered axes; do not use the tutorial's normalized H5AD as the count source.
 - Audit for each GSM: matrix dimensions against barcode and feature files, unique cell IDs within that GSM, integer nonnegative counts, Gene Expression and Antibody Capture feature types, and a row for each barcode in both measured assays. Record per-library paired-cell counts and zero-total ADT rows; do not equate zero observed ADT counts with a missing assay or silently remove those cells. Apply only a separately declared source/QC exclusion rule.
 - Use the 37 target labels common to all seven feature tables and the official SAW mouse panel as the candidate target set: `CD24`, `CD25`, `CD62L`, `CD54`, `CD83`, `CD68`, `CX3CR1`, `CD4`, `CD5`, `CD8a`, `CD23`, `CD29`, `CD38`, `CD45`, `CD49d`, `CD69`, `CD86`, `CD106`, `CD19`, `CD11c`, `CD73`, `FceRIa`, `IgD`, `CD36`, `XCR1`, `CD48`, `CD102`, `CD137`, `CD43`, `CD49f`, `CD63`, `CD11a`, `IgM`, `CD103`, `CD20`, `CD71` and `CD41`.
 - For the candidate crosswalk, normalize only declared display-name syntax: case-fold; remove an `ADT_` prefix, `_TotalA`/`_TotalSeqC` suffix, and trailing `_A` plus digits. Compare the result to official panel `PIDName`. Retain original feature IDs and names. Do not infer clone identity from a normalized name. Exclude isotype controls from the 37-target evaluation.
@@ -35,7 +37,7 @@ This design fixes the subquery independently of measured protein and method outp
 
 ## Stop conditions and next action
 
-Do not run methods if the matrix audit finds fewer than 10,000 paired reference cells, any required target lacks unambiguous measured features, raw matrix axes fail source comparison, or the exact fixed split cannot be reconstructed. In that case retain the data-screen evidence and mark A02677B5 as not admitted for this subquery. If preflight passes, run the bounded acquisition and audit first, then freeze the manifest/configuration and resource budget before method execution. A successful subquery remains limited to its 10,000 dispersed cells and 37 target labels; it does not resolve the full-chip reference deficit or the project's two-independent-source requirement.
+The source matrix and target-feature preflight passed, and the exact query manifest is frozen. Before method execution, materialize a paired reference from the seven raw matrices using the common stable RNA ID intersection and the audited 37 target features; audit the resulting rows and values against the source matrices. Then freeze the run configurations, method-specific resource budget, and evaluator input separation. A successful subquery remains limited to its 10,000 dispersed cells and 37 target labels; it does not resolve the full-chip reference deficit or the project's two-independent-source requirement.
 
 ## Sources
 
