@@ -216,7 +216,7 @@ DATASETS = [
                 "pearson_config": "examples/benchmark/gse308167_dbitplus_gsm9239734_pearson_v1.json",
                 "cosine_config": "examples/benchmark/gse308167_dbitplus_gsm9239734_cosine_v1.json",
                 "evaluator_manifest": "examples/benchmark/gse308167_dbitplus_gsm9239734_label_evaluator_v1.json",
-                "evaluator_report": "outputs/gse308167_dbitplus_gsm9239734_label_eval_v1/evaluation.json"},
+                "evaluator_report": "outputs/gse308167_dbitplus_label_eval_fixed_v2.json"},
      "use": ["spot_capacity_mapping", "comparator_resource_evaluation", "auxiliary_label_composition"],
      "evidence": "clean_preparation_and_truth_free_Pearson_Cosine_runs_completed; evaluator_only_label_JSD_completed_on_common_domain",
      "identity_truth": False, "capacity_truth": True,
