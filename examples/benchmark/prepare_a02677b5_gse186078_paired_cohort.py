@@ -1,0 +1,58 @@
+"""Build the frozen A02677B5/GSE186078 paired count reference."""
+
+import argparse
+import json
+from pathlib import Path
+
+from audit_gse186078_b6_wt_reference import SAMPLES, TARGETS, _normalize_target
+
+
+def build(audit_path, panel_path, matrix_root, output_path, code_version):
+    audit = json.loads(Path(audit_path).read_text(encoding="utf-8"))
+    if audit.get("status") != "admitted_for_preparation" or not audit.get("all_candidate_targets_measured_in_every_library"):
+        raise ValueError("source count audit has not admitted the seven-library cohort")
+    common_ids = audit["common_gene_feature_ids"]
+    if len(common_ids) != audit["common_gene_id_count"] or not common_ids:
+        raise ValueError("count audit does not provide its exact common RNA feature-ID list")
+    with Path(panel_path).open("r", encoding="utf-8", newline="") as stream:
+        import csv
+        panel = list(csv.DictReader(stream, delimiter="\t"))
+    panel_by_normalized_name = {_normalize_target(row["PIDName"]): row["PIDName"] for row in panel}
+    panel_targets = {target: panel_by_normalized_name[_normalize_target(target)] for target in TARGETS}
+    if len(set(panel_targets.values())) != len(TARGETS):
+        raise ValueError("official panel does not provide a unique row for every frozen target")
+    sample_items = []
+    for gsm, library in SAMPLES:
+        source = Path(matrix_root) / f"{gsm}_{library}"
+        sample_items.append({"sample_id": gsm, "source": str(source)})
+    config = {"schema_version": 1, "source_audit": str(Path(audit_path).resolve()),
+              "source_audit_code_version": audit["code_version"], "code_version": code_version,
+              "samples": sample_items, "rna_feature_ids": common_ids,
+              "protein_feature_ids": [panel_targets[target] for target in TARGETS],
+              "protein_target_labels": list(TARGETS),
+              "protein_feature_names_by_target": panel_targets,
+              "output": str(Path(output_path).resolve()),
+              "budget": {"memory_gib": 16, "disk_gib": 2, "threads": 1,
+                         "timeout_seconds": 7200, "max_output_gib": 8}}
+    return config
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("audit")
+    parser.add_argument("panel")
+    parser.add_argument("matrix_root")
+    parser.add_argument("output")
+    parser.add_argument("--code-version", required=True)
+    parser.add_argument("--write", required=True)
+    args = parser.parse_args()
+    config = build(args.audit, args.panel, args.matrix_root, args.output, args.code_version)
+    Path(args.write).write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"sample_count": len(config["samples"]),
+                      "rna_feature_count": len(config["rna_feature_ids"]),
+                      "protein_feature_count": len(config["protein_feature_ids"]),
+                      "output": config["output"]}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

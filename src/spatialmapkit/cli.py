@@ -107,6 +107,14 @@ def main(argv=None):
     paired_audit.add_argument("output", type=Path)
     paired_audit.add_argument("report", type=Path)
     paired_audit.add_argument("--memory-mib", type=int, default=512)
+    for command_name in ("inspect-paired-cohort", "prepare-paired-cohort"):
+        cohort = commands.add_parser(command_name,
+            help="inspect or prepare a sample-namespaced paired RNA/protein cohort from explicit Matrix Market sources")
+        cohort.add_argument("config", type=Path)
+    for command_name in ("inspect-paired-cohort-audit", "audit-paired-cohort"):
+        cohort_audit = commands.add_parser(command_name,
+            help="inspect or independently audit a paired cohort against its ordered original sources")
+        cohort_audit.add_argument("config", type=Path)
     for name in ("inspect-feature-link", "prepare-feature-link"):
         feature_link = commands.add_parser(name,
             help="inspect or prepare an explicit source-feature link config under resource supervision")
@@ -432,6 +440,22 @@ def main(argv=None):
         elif args.command == "audit-paired-reference":
             from .paired_reference_audit import audit_paired_reference
             result = audit_paired_reference(args.source, args.output, args.report, memory_mib=args.memory_mib)
+        elif args.command in {"inspect-paired-cohort", "prepare-paired-cohort"}:
+            from .paired_cohort_operation import load_cohort_config, inspect_cohort_config
+            from .runner import run_bounded
+            config = load_cohort_config(args.config)
+            inspection = inspect_cohort_config(config)
+            result = (inspection if args.command == "inspect-paired-cohort" else
+                run_bounded(args.config, config, worker_module="spatialmapkit.paired_cohort_worker",
+                            inspection=inspection))
+        elif args.command in {"inspect-paired-cohort-audit", "audit-paired-cohort"}:
+            from .paired_cohort_operation import load_cohort_audit_config, inspect_cohort_audit
+            from .runner import run_bounded
+            config = load_cohort_audit_config(args.config)
+            inspection = inspect_cohort_audit(config)
+            result = (inspection if args.command == "inspect-paired-cohort-audit" else
+                run_bounded(args.config, config, worker_module="spatialmapkit.paired_cohort_audit_worker",
+                            inspection=inspection))
         elif args.command in {"inspect-feature-link", "prepare-feature-link"}:
             from .feature_link import load_feature_link_config, inspect_feature_link
             from .runner import run_bounded

@@ -5,7 +5,7 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "xenium_image_audit", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit",
+              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
@@ -31,6 +31,12 @@ def operation_api(kind):
     if kind == "paired_reference_prepare":
         from .paired_reference import load_paired_reference_config, inspect_paired_reference
         return load_paired_reference_config, inspect_paired_reference, "spatialmapkit.paired_reference_worker"
+    if kind == "paired_cohort_prepare":
+        from .paired_cohort_operation import load_cohort_config, inspect_cohort_config
+        return load_cohort_config, inspect_cohort_config, "spatialmapkit.paired_cohort_worker"
+    if kind == "paired_cohort_audit":
+        from .paired_cohort_operation import load_cohort_audit_config, inspect_cohort_audit
+        return load_cohort_audit_config, inspect_cohort_audit, "spatialmapkit.paired_cohort_audit_worker"
     if kind == "slidetags_split_prepare":
         from .slidetags_split import load_split_config, inspect_split
         return load_split_config, inspect_split, "spatialmapkit.slidetags_split_worker"
@@ -111,6 +117,22 @@ def declared_paths(kind, config):
         source = Path(config["source"])
         children = [str(source / x) for x in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")] if source.is_dir() else []
         return [str(source), config["output"], *children]
+    if kind == "paired_cohort_prepare":
+        paths = [config["output"]]
+        for sample in config["samples"]:
+            source = Path(sample["source"])
+            paths.extend([str(source), *(str(source / name) for name in
+                          ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz"))])
+        return paths
+    if kind == "paired_cohort_audit":
+        paths = [config["reference"], config["output"]]
+        for sample in config["samples"]:
+            source = Path(sample["source"])
+            paths.extend([str(source), *(str(source / name) for name in
+                          ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz"))])
+        paths.extend(str(Path(config["reference"]) / f"reference_{assay}.h5ad")
+                     for assay in ("rna", "protein"))
+        return paths
     if kind == "slidetags_split_prepare":
         from .slidetags_split import source_files
         return [config["source"], config["output"], *(str(x) for x in source_files(Path(config["source"]))) ]

@@ -17,6 +17,8 @@ def tools():
     path_schema = {"type": "object", "properties": {"config_path": {"type": "string"}},
                    "required": ["config_path"], "additionalProperties": False}
     tools_list = [
+        {"name": "python_interface", "description": "Use spatialmapkit.api.inspect_operation, run_operation and submit_operation for the same registered operations available through CLI and MCP.",
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "list_datasets", "description": "List existing data assets, known uses and evidence limitations; performs no download or file scan.",
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "list_tasks", "description": "List supported mapping task contracts, prediction truth boundaries and evaluation evidence requirements.",
@@ -37,11 +39,11 @@ def tools():
         {"name": "get_job_status", "description": "Query detached job outcome and verify any live process by PID, creation time and command.",
          "inputSchema": {"type": "object", "properties": {"job_directory": {"type": "string"}},
              "required": ["job_directory"], "additionalProperties": False}},
-        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, LabelMe annotation preparation, explicit feature-link, paired 10x RNA+ATAC reference preparation, evaluator-only spatial ATAC truth preparation, existing DBiTplus RNA/CODEX spot-capacity preparation, paired-assay control, truth-free benchmark campaign or separate benchmark evaluator config without running it.",
+        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, LabelMe annotation preparation, explicit feature-link, paired-reference cohort, paired 10x RNA+ATAC reference, evaluator-only spatial ATAC truth, DBiTplus RNA/CODEX spot-capacity preparation, paired-assay control, truth-free benchmark campaign or separate evaluator config without running it.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}},
              "required": ["config_path", "operation"], "additionalProperties": False}},
-        {"name": "submit_operation", "description": "Submit an explicitly authorized registered operation under declared budgets. dbitplus_prepare reuses existing raw RNA, same-section CODEX cell counts and a paired reference; it writes RNA plus count-only capacity as mapping inputs and keeps cell-type proportions evaluator-only. multiome_reference_prepare preserves paired 10x RNA+Peaks counts and axes. spatial_atac_truth_prepare reads evaluator-only fragments and writes a truth-marked H5AD that must never be passed to mapping. feature_link_prepare uses exact declared links, rejects duplicates by default and can explicitly exclude and record all ambiguous links. benchmark_run never reads truth; benchmark_evaluation is separate. No arbitrary shell access.",
+        {"name": "submit_operation", "description": "Submit an explicitly authorized registered operation under declared budgets. paired_cohort_prepare combines ordered source libraries on declared feature IDs and sample-namespaces every barcode; paired_cohort_audit compares saved values and axes back to every source. These IDs represent algorithmic choices, not true cross-sample identities. dbitplus_prepare keeps cell-type proportions evaluator-only. multiome_reference_prepare preserves paired 10x RNA+Peaks. spatial_atac_truth_prepare keeps fragments evaluator-only. feature_link_prepare uses exact declared links. benchmark_run never reads truth; benchmark_evaluation is separate. No arbitrary shell access.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}, "job_directory": {"type": "string"},
              "execute": {"type": "boolean", "const": True}},
