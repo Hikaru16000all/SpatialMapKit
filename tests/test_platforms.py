@@ -229,6 +229,9 @@ def test_stereoseq_direct_cellbin_gef_import_preserves_axes_counts_and_boundarie
     assert inspection["stereoseq_assets"]["cell_count"] == 2
     result = execute_import(config)
     imported = ad.read_h5ad(output_parent / "import" / "spatial.h5ad")
+    assert result["source_audit"]["status"] == "passed"
+    assert result["source_audit"]["nonzero_entries"] == 3
+    assert (output_parent / "import" / "source_audit.json").is_file()
     assert result["source_adapter"]["cell_gene_reverse_index_exact"] is True
     assert result["source_adapter"]["format_version"] == 4
     assert result["source_adapter"]["chip_id"] == "SAMPLE"

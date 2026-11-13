@@ -509,6 +509,11 @@ def execute_import(config):
                 table = sdata.tables[name]
         canonical = canonical_table(table, config)
         canonical.write_h5ad(output / "spatial.h5ad")
+        source_audit = None
+        if config["platform"] == "stereoseq" and Path(config["source"]).is_file():
+            from .stereoseq_gef_audit import audit_cellbin_import
+            source_audit = audit_cellbin_import(config["source"], output / "spatial.h5ad",
+                dataset_id=config["dataset_id"], output=output / "source_audit.json")
         elements = {}
         if sdata is not None:
             elements = {name: list(getattr(sdata, name)) for name in ("images", "labels", "shapes", "points", "tables")}
@@ -519,6 +524,7 @@ def execute_import(config):
             "observations": canonical.n_obs, "features": canonical.n_vars, "spatialdata_elements": elements,
             "spatialdata_saved": sdata is not None and config.get("save_spatialdata", True),
             "annotation_adapter": annotation_adapter, "source_adapter": source_adapter,
+            "source_audit": source_audit,
             "elapsed_seconds": time.monotonic() - started, "coordinate_calibration_verified": False,
             "claim": "validated matrix/ID/coordinate structure; platform/export metadata remains declared provenance"}
         write_json(output / "result.json", report)
