@@ -5,11 +5,14 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "xenium_image_audit", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "paired_reference_prepare", "paired_reference_audit",
+              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
 def operation_api(kind):
+    if kind == "grid_tsv_audit":
+        from .grid_tsv_audit import load_grid_audit_config, inspect_grid_audit
+        return load_grid_audit_config, inspect_grid_audit, "spatialmapkit.grid_tsv_audit_worker"
     if kind == "grid_tsv_stage":
         from .grid_tsv_stage import load_grid_tsv_config, inspect_grid_tsv
         return load_grid_tsv_config, inspect_grid_tsv, "spatialmapkit.grid_tsv_stage_worker"
@@ -89,6 +92,8 @@ def operation_api(kind):
 
 
 def declared_paths(kind, config):
+    if kind == "grid_tsv_audit":
+        return [config["source"], config["imported"], config["output"]]
     if kind == "grid_tsv_stage":
         return [config["source"], config["output"]]
     if kind == "xenium_image_audit":
