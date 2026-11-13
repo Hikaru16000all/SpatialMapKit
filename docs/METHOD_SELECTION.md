@@ -27,6 +27,12 @@ Updated 2026-11-13. This document separates methods that the package can execute
 
 The candidate ordering is a review order, not a recommendation ranking. Scientific fit, source license, exact output semantics and measured resource cost decide whether a candidate proceeds.
 
+## Paired-data admission decision for current spot case
+
+The existing DBiT-Plus case has the strongest currently staged spot evidence: measured CODEX capacities and held-out spatial label proportions, with all mapping and evaluation records separated. It cannot validate the required paired-protein transfer because the corresponding 73,260-cell reference protein matrix is unavailable, and the broad label crosswalk covers 8,326/9,814 measured CODEX cells. It remains a capacity plus auxiliary label-composition case.
+
+The existing GSE205055 P21/P22 candidate has measured spatial ATAC, but no defensible per-spot cell capacity, the historical versus current query-axis counts remain unreconciled, and the reference-to-query source relationship supports only an inferred section/stage transfer. It cannot be repurposed into spot-capacity acceptance by estimating capacities from RNA counts. The P21/P22 work is exploratory modality-transfer evidence; the P22 evaluation was still running at the latest process check. Current inventories therefore do not yet supply a single case that combines a qualifying paired multi-omic reference, explicit spatial capacities, an admissible held-out spatial modality, and reviewed biological pairing. The next data action is a source-level admission search for that conjunction, not repeated runs on the current cases.
+
 ## SpaTrio official-source task-fit gate
 
 The [official v1.0.0 release](https://github.com/ZJUFanLab/SpaTrio/tree/v1.0.0) pins a source version and declares GPL-3.0. Its Python package metadata reports version 1.0.0 but leaves `install_requires` empty; the README instead recommends Python 3.8 and lists an older numerical stack (POT 0.8.2, NumPy 1.22.4, SciPy 1.8.1, Scanpy 1.9.1 and AnnData 0.7.5), alongside a separate R workflow. A complete isolated lock and runtime qualification remain necessary.
