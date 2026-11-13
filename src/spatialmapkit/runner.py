@@ -58,9 +58,14 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
         if hasattr(root, "cpu_affinity"):
             try:
                 available_cpus = root.cpu_affinity()
-                root.cpu_affinity(available_cpus[:budget.threads])
-                affinity = root.cpu_affinity()
-                affinity_status = "enforced"
+                if available_cpus:
+                    # Spread concurrent workers instead of pinning each to the first CPU.
+                    start = process.pid % len(available_cpus)
+                    selected = [available_cpus[(start + offset) % len(available_cpus)]
+                                for offset in range(min(budget.threads, len(available_cpus)))]
+                    root.cpu_affinity(selected)
+                    affinity = root.cpu_affinity()
+                    affinity_status = "enforced"
             except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
                 affinity_status = "unavailable_or_worker_exited"
         while process.poll() is None:
