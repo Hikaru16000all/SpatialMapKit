@@ -4,7 +4,7 @@ from pathlib import Path
 from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
-              "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "scaled_he_prepare", "gex_grid_prepare",
+              "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
               "benchmark_run", "benchmark_evaluation", "feature_link_prepare",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
@@ -61,6 +61,9 @@ def operation_api(kind):
     if kind == "image_crop_registration":
         from .image_crop_registration import load_registration_config, inspect_registration
         return load_registration_config, inspect_registration, "spatialmapkit.image_crop_registration_worker"
+    if kind == "visium_hd_region_prepare":
+        from .visium_hd_region import load_region_config, inspect_region
+        return load_region_config, inspect_region, "spatialmapkit.visium_hd_region_worker"
     raise ContractError("unknown registered operation")
 
 
@@ -111,6 +114,10 @@ def declared_paths(kind, config):
         paths.extend(config[key] for key in ("image", "annotation"))
     elif kind == "image_crop_registration":
         paths.extend(config[key] for key in ("source_image", "template_image"))
+    elif kind == "visium_hd_region_prepare":
+        paths.append(config["source"])
+        paths.extend(str(Path(config["source"]) / name) for name in
+                     ("filtered_feature_bc_matrix.h5", "tissue_positions.parquet", "scalefactors_json.json"))
     else:
         raise ContractError("unknown registered operation")
     return paths
