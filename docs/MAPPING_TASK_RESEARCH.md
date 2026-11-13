@@ -41,7 +41,7 @@ Reuse policy for the first release: inventory registered existing assets first; 
 - The existing Visium HD segmentation chain has a retained negative completeness finding; Bin2cell must remain experimental here until source-bin membership and segmentation quality are qualified.
 - Native Stereo-seq GEF/cell-bin and native MERSCOPE exports remain absent from the existing data inventory. A processed generic H5AD or MERFISH-derived CSV does not substitute for those formats.
 
-The F2_1 raw-source and adapter evidence is in `PLATFORM_INGESTION.md`; the real-data mapping boundaries and acceptance state are in `IMPLEMENTATION_STATUS.md` and `REQUIREMENTS.md`.
+The F2_1 raw-source and adapter evidence is in `PLATFORM_INGESTION.md`; the real-data mapping boundaries and acceptance state are in `IMPLEMENTATION_HISTORY.md`, with current decisions in `IMPLEMENTATION_STATUS.md` and requirements in `REQUIREMENTS.md`.
 
 ## Proposed decision
 

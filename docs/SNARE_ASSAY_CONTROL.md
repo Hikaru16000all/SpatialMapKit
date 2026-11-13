@@ -18,7 +18,7 @@ spatialmapkit benchmark-evaluate /data/linzishu/spatialmapkit/data/snare_assay_c
 
 Run later stages only after checking the preceding supervised terminal outcome. The evaluator's explicitly declared 1,024 MiB budget covers a 32-query, very wide native ATAC axis; no ATAC peaks are downsampled. Per-feature correlations remain undefined when constant, even in an exact-copy control. MSE and identity coverage have separate meanings.
 
-The preparation/operation tests exercise deliberately reversed paired barcode order, full-pool preservation, evaluator/method input separation, no invented coordinates, rejection of a partially paired source, and MCP source-path escape rejection. They are synthetic fixtures for an actual-data preparation operation, not biological evidence. Real execution evidence is recorded separately in `IMPLEMENTATION_STATUS.md` once verified.
+The preparation/operation tests exercise deliberately reversed paired barcode order, full-pool preservation, evaluator/method input separation, no invented coordinates, rejection of a partially paired source, and MCP source-path escape rejection. They are synthetic fixtures for an actual-data preparation operation, not biological evidence. Real execution evidence is recorded separately in `IMPLEMENTATION_HISTORY.md` once verified.
 
 ## Verified Linux execution
 

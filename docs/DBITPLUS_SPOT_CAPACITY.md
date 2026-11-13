@@ -20,7 +20,7 @@ spatialmapkit submit examples/benchmark/gse308167_dbitplus_gsm9239734_prepare_v6
   --job-directory /data/linzishu/spatialmapkit/jobs/gse308167-dbitplus-prepare-v6
 ```
 
-The operation enforces declared memory, disk, thread, output and wall-time budgets, checks exact source axes and count values after writing, and emits `source_audit.json`, `resource_usage.json`, mapping inputs and evaluator-only truth. A successful preparation is not itself a mapping or a scientific accuracy result. See `docs/IMPLEMENTATION_STATUS.md` for the accepted run evidence and remaining biological limitations.
+The operation enforces declared memory, disk, thread, output and wall-time budgets, checks exact source axes and count values after writing, and emits `source_audit.json`, `resource_usage.json`, mapping inputs and evaluator-only truth. A successful preparation is not itself a mapping or a scientific accuracy result. See `docs/IMPLEMENTATION_HISTORY.md` for the accepted run evidence and remaining biological limitations.
 
 The paired truth-free run configs `gse308167_dbitplus_gsm9239734_pearson_v1.json` and `gse308167_dbitplus_gsm9239734_cosine_v1.json` use the full reference pool and the measured CODEX capacities. They do not name or load the evaluator truth. Once both mapping runs finish, `gse308167_dbitplus_gsm9239734_label_evaluation_operation_v1.json` submits the separate evaluator, which reads `label_truth.json` and reports spot-level Jensen-Shannon divergence. This score describes broad label-composition agreement only; it does not select a method winner or measure cell identity accuracy.
 
