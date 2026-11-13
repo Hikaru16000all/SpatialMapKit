@@ -51,6 +51,9 @@ def load_import_config(path):
     options = config.get("reader_options", {})
     if not isinstance(options, dict) or set(options) - READER_OPTIONS[config["platform"]]:
         raise ContractError("unsupported reader options")
+    if config["platform"] == "stereoseq" and "read_square_bin" in options:
+        if not isinstance(options["read_square_bin"], bool):
+            raise ContractError("Stereo-seq read_square_bin must be boolean")
     table_only = options.get("cell_table_only", False)
     if not isinstance(table_only, bool) or (table_only and config["platform"] != "cosmx"):
         raise ContractError("cell_table_only is a boolean option available only for CosMx")
@@ -123,13 +126,48 @@ def inspect_import(config):
         raise ContractError("source must exist and output must be new with an existing parent")
     if "coordinate_file" in config and not Path(config["coordinate_file"]).is_file():
         raise ContractError("declared coordinate sidecar must exist")
+    stereoseq_assets = None
+    if config["platform"] == "stereoseq":
+        stereoseq_assets = inspect_stereoseq_layout(source, config)
     table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
     if (config["platform"] not in {"generic_h5ad", "spatialdata"} and not table_only
             and version("spatialdata-io") != READER_VERSION):
         raise ContractError(f"native platform readers require spatialdata-io=={READER_VERSION}")
     report = preflight(int(config["estimated_memory_gib"] * 1024**3), Budget(**config.get("budget", {})), output.parent)
-    return dict(report, platform=config["platform"], export_version=config["export_version"],
-                coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False)
+    result = dict(report, platform=config["platform"], export_version=config["export_version"],
+                  coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False)
+    if stereoseq_assets is not None:
+        result["stereoseq_assets"] = stereoseq_assets
+    return result
+
+
+def inspect_stereoseq_layout(source, config):
+    """Validate the file layout consumed by pinned spatialdata-io 0.7.1."""
+    root = Path(source)
+    cellcut = root / "041.cellcut"
+    cellcluster = root / "051.cellcluster"
+    tissuecut = root / "04.tissuecut"
+    if not cellcut.is_dir() or not cellcluster.is_dir():
+        raise ContractError("Stereo-seq cell import requires 041.cellcut and 051.cellcluster directories")
+    cellbin = sorted(path.name for path in cellcut.iterdir()
+                     if path.is_file() and path.name.endswith(".cellbin.gef"))
+    cell_tables = sorted(path.name for path in cellcluster.iterdir()
+                         if path.is_file() and path.name.endswith("cell.cluster.h5ad"))
+    if len(cellbin) != 1 or len(cell_tables) != 1:
+        raise ContractError("Stereo-seq cell import requires exactly one *.cellbin.gef and one *cell.cluster.h5ad")
+    read_square_bin = config["reader_options"].get("read_square_bin", True)
+    square_bins = []
+    if read_square_bin:
+        if not tissuecut.is_dir():
+            raise ContractError("Stereo-seq square-bin import requires the 04.tissuecut directory")
+        square_bins = sorted(path.name for path in tissuecut.iterdir()
+                             if path.is_file() and path.suffix == ".gef"
+                             and not path.name.endswith((".raw.gef", ".cellbin.gef", ".tissuecut.gef")))
+        if len(square_bins) != 1:
+            raise ContractError("Stereo-seq read_square_bin requires exactly one square-bin *.gef file")
+    return {"reader": "spatialdata-io==0.7.1.stereoseq", "cellbin_gef": cellbin[0],
+            "cell_cluster_h5ad": cell_tables[0], "square_bin_gef": square_bins[0] if square_bins else None,
+            "read_square_bin": read_square_bin, "source_layout_validated": True}
 
 
 def canonical_table(table, config):

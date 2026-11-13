@@ -6,7 +6,8 @@ import pandas as pd
 import pytest
 
 from spatialmapkit.errors import ContractError
-from spatialmapkit.platforms import canonical_table, execute_import, load_import_config, link_xenium_boundaries
+from spatialmapkit.platforms import (canonical_table, execute_import, load_import_config,
+    link_xenium_boundaries, inspect_import, inspect_stereoseq_layout)
 from spatialmapkit.source_audit import audit_h5ad_import
 
 
@@ -96,6 +97,67 @@ def test_native_spatial_unit_cannot_be_mislabeled(tmp_path):
         load_import_config(config_for(tmp_path, platform="visium", spatial_unit="cell"))
     with pytest.raises(ContractError, match="HD spatial_unit"):
         load_import_config(config_for(tmp_path, platform="visium_hd", spatial_unit="cell"))
+
+
+def test_stereoseq_reader_preflight_requires_unambiguous_cell_assets_and_optional_square_bin(tmp_path):
+    root = tmp_path / "stereo"
+    (root / "041.cellcut").mkdir(parents=True)
+    (root / "051.cellcluster").mkdir()
+    (root / "04.tissuecut").mkdir()
+    (root / "041.cellcut" / "sample.cellbin.gef").touch()
+    (root / "051.cellcluster" / "sample.cell.cluster.h5ad").touch()
+    config = {"reader_options": {"read_square_bin": True}}
+    with pytest.raises(ContractError, match="square-bin"):
+        inspect_stereoseq_layout(root, config)
+
+    (root / "04.tissuecut" / "sample.gef").touch()
+    result = inspect_stereoseq_layout(root, config)
+    assert result["cellbin_gef"] == "sample.cellbin.gef"
+    assert result["cell_cluster_h5ad"] == "sample.cell.cluster.h5ad"
+    assert result["square_bin_gef"] == "sample.gef"
+    assert result["source_layout_validated"] is True
+
+    (root / "041.cellcut" / "ambiguous.cellbin.gef").touch()
+    with pytest.raises(ContractError, match="exactly one"):
+        inspect_stereoseq_layout(root, config)
+
+
+def test_stereoseq_preflight_allows_cellbin_only_when_square_bins_disabled(tmp_path):
+    root = tmp_path / "stereo"
+    (root / "041.cellcut").mkdir(parents=True)
+    (root / "051.cellcluster").mkdir()
+    (root / "041.cellcut" / "sample.cellbin.gef").touch()
+    (root / "051.cellcluster" / "sample.cell.cluster.h5ad").touch()
+    result = inspect_stereoseq_layout(root, {"reader_options": {"read_square_bin": False}})
+    assert result["square_bin_gef"] is None
+    assert result["read_square_bin"] is False
+
+
+def test_stereoseq_inspect_reports_selected_native_assets(tmp_path, monkeypatch):
+    root = tmp_path / "stereo"
+    (root / "041.cellcut").mkdir(parents=True)
+    (root / "051.cellcluster").mkdir()
+    (root / "04.tissuecut").mkdir()
+    (root / "041.cellcut" / "sample.cellbin.gef").touch()
+    (root / "051.cellcluster" / "sample.cell.cluster.h5ad").touch()
+    (root / "04.tissuecut" / "sample.gef").touch()
+    output_parent = tmp_path / "outputs"
+    output_parent.mkdir()
+    config = {"platform": "stereoseq", "source": str(root), "output": str(output_parent / "out"),
+        "export_version": "test-fixture", "coordinate_unit": "source_unit", "estimated_memory_gib": 1,
+        "reader_options": {"read_square_bin": True}}
+    monkeypatch.setattr("spatialmapkit.platforms.version", lambda _: "0.7.1")
+    monkeypatch.setattr("spatialmapkit.platforms.preflight", lambda *args: {"fits": True})
+    report = inspect_import(config)
+    assert report["stereoseq_assets"]["cellbin_gef"] == "sample.cellbin.gef"
+    assert report["stereoseq_assets"]["square_bin_gef"] == "sample.gef"
+    assert report["coordinate_calibration_verified"] is False
+
+
+def test_stereoseq_read_square_bin_option_must_be_boolean(tmp_path):
+    with pytest.raises(ContractError, match="must be boolean"):
+        load_import_config(config_for(tmp_path, platform="stereoseq", spatial_unit="cell",
+            reader_options={"read_square_bin": "false"}))
 
 
 def test_xenium_polygon_annotation_requires_complete_id_agreement():
