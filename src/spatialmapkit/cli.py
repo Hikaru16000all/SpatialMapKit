@@ -117,6 +117,10 @@ def main(argv=None):
     submit.add_argument("config", type=Path)
     submit.add_argument("--job-directory", type=Path, required=True)
     submit.add_argument("--operation", choices=OPERATIONS, default="mapping")
+    for name in ("inspect-operation", "run-operation"):
+        command = commands.add_parser(name, help="inspect or run any registered bounded operation")
+        command.add_argument("config", type=Path)
+        command.add_argument("--operation", choices=OPERATIONS, required=True)
     for name in ("job-status", "job-cancel"):
         command = commands.add_parser(name)
         command.add_argument("job_directory", type=Path)
@@ -496,6 +500,11 @@ def main(argv=None):
         elif args.command == "example":
             from .examples import create_example
             result = create_example(args.directory)
+        elif args.command in {"inspect-operation", "run-operation"}:
+            from .api import inspect_operation, run_operation
+            result = (inspect_operation(args.config, operation=args.operation)
+                      if args.command == "inspect-operation" else
+                      run_operation(args.config, operation=args.operation))
         elif args.command in {"inspect", "run"}:
             from .workflow import inspect_run, load_config
             config = load_config(args.config)
