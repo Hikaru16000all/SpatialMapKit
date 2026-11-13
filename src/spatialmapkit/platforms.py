@@ -33,7 +33,8 @@ def load_import_config(path):
     required = {"schema_version", "platform", "source", "output", "dataset_id", "export_version",
                 "spatial_unit", "coordinate_unit", "coordinate_system", "estimated_memory_gib"}
     allowed = required | {"reader_options", "coordinate_key", "coordinate_file", "coordinate_id_column",
-        "coordinate_columns", "table_key", "feature_id_column", "save_spatialdata", "budget"}
+        "coordinate_columns", "table_key", "feature_id_column", "save_spatialdata", "budget",
+        "segmentation_metadata"}
     if not isinstance(config, dict) or not required <= set(config) or set(config) - allowed:
         raise ContractError("platform import config has missing or unknown fields")
     if config["schema_version"] != 1 or config["platform"] not in READER_OPTIONS:
@@ -41,6 +42,14 @@ def load_import_config(path):
     for key in ("dataset_id", "export_version", "coordinate_system"):
         if not isinstance(config[key], str) or not config[key].strip():
             raise ContractError(f"explicit {key} required")
+    segmentation_metadata = config.get("segmentation_metadata")
+    if segmentation_metadata is not None:
+        metadata_fields = {"method", "software", "software_version", "geometry_asset", "quality_evidence"}
+        if (not isinstance(segmentation_metadata, dict) or not segmentation_metadata
+                or set(segmentation_metadata) - metadata_fields
+                or any(not isinstance(value, str) or not value.strip()
+                       for value in segmentation_metadata.values())):
+            raise ContractError("segmentation_metadata must contain recognized fields with nonempty string values")
     if config["spatial_unit"] not in {"cell", "spot", "bin"}:
         raise ContractError("spatial_unit must explicitly be cell, spot or bin")
     if config["coordinate_unit"] not in {"micrometer", "pixel", "source_unit"}:
@@ -404,6 +413,9 @@ def canonical_table(table, config):
         "coordinate_calibration_status": "declared_not_independently_verified",
         "feature_id_source": feature_column or "reader_index", "source": config["source"],
         "segmentation_provenance": "source_provided" if config["spatial_unit"] == "cell" else "not_cell_segmented",
+        "segmentation_metadata": config.get("segmentation_metadata"),
+        "segmentation_metadata_status": ("provided_not_independently_validated"
+            if config.get("segmentation_metadata") is not None else "not_provided"),
         "reader_version": ("spatialmapkit_cosmx_cell_csv_v1" if table_only else
             "spatialmapkit.stereoseq_cellbin_gef_v1" if config["platform"] == "stereoseq"
                 and Path(config["source"]).is_file() else
@@ -522,6 +534,9 @@ def execute_import(config):
         report = {"status": "completed", "operation": "platform_import", "platform": config["platform"],
             "export_version": config["export_version"], "spatial_unit": config["spatial_unit"],
             "observations": canonical.n_obs, "features": canonical.n_vars, "spatialdata_elements": elements,
+            "segmentation_metadata": config.get("segmentation_metadata"),
+            "segmentation_metadata_status": ("provided_not_independently_validated"
+                if config.get("segmentation_metadata") is not None else "not_provided"),
             "spatialdata_saved": sdata is not None and config.get("save_spatialdata", True),
             "annotation_adapter": annotation_adapter, "source_adapter": source_adapter,
             "source_audit": source_audit,

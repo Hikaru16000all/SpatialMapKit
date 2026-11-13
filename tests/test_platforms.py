@@ -41,6 +41,29 @@ def test_generic_import_preserves_values_stable_ids_and_units(tmp_path):
     assert report["coordinate_calibration_verified"] is False
 
 
+def test_import_records_declared_segmentation_metadata_without_claiming_validation(tmp_path):
+    source = table()
+    source.write_h5ad(tmp_path / "input.h5ad")
+    metadata = {"method": "source cell-bin output; boundary method not reported",
+        "software": "SAW", "software_version": "8.1", "geometry_asset": "sample.cellbin.gef",
+        "quality_evidence": "not independently assessed"}
+    report = execute_import(load_import_config(config_for(tmp_path, segmentation_metadata=metadata)))
+    result = ad.read_h5ad(tmp_path / "imported/spatial.h5ad")
+    provenance = result.uns["spatialmapkit_input"]
+    assert provenance["segmentation_metadata"] == metadata
+    assert provenance["segmentation_metadata_status"] == "provided_not_independently_validated"
+    assert report["segmentation_metadata"] == metadata
+    assert report["segmentation_metadata_status"] == "provided_not_independently_validated"
+
+
+@pytest.mark.parametrize("metadata", [
+    {}, {"method": " "}, {"method": "source", "unknown": "value"}, {"software_version": 8.1},
+])
+def test_import_rejects_malformed_segmentation_metadata(tmp_path, metadata):
+    with pytest.raises(ContractError, match="segmentation_metadata"):
+        load_import_config(config_for(tmp_path, segmentation_metadata=metadata))
+
+
 def test_generic_h5ad_import_source_audit_checks_full_axes_values_and_coordinates(tmp_path):
     source = table()
     source.write_h5ad(tmp_path / "input.h5ad")
