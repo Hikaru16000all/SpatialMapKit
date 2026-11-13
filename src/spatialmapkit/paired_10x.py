@@ -1,6 +1,7 @@
 """Read original 10x paired RNA/antibody counts without replacing measured values."""
 from pathlib import Path
 import gzip
+import re
 
 import anndata as ad
 import h5py
@@ -256,7 +257,7 @@ def prepare_assay_control(source, output, *, query_cells, memory_gib=4):
         raise
 
 
-def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, memory_gib=4):
+def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, memory_gib=4, dataset_id=None):
     """Prepare an RNA-to-protein cell holdout with test cells absent from reference."""
     from .workflow import write_json
     if (not isinstance(test_fraction, (int, float)) or isinstance(test_fraction, bool)
@@ -264,6 +265,10 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
         raise ContractError("test_fraction must be finite and strictly between zero and one")
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
         raise ContractError("seed must be a nonnegative integer")
+    if dataset_id is not None and (not isinstance(dataset_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", dataset_id)):
+        raise ContractError("dataset_id must contain only letters, numbers, underscores or hyphens")
+    if Path(source).is_dir() and dataset_id is None:
+        raise ContractError("matrix-directory holdout requires an explicit dataset_id")
     root = Path(output).resolve()
     if root.exists() or not root.parent.is_dir():
         raise ContractError("holdout output must be new and have an existing parent")
@@ -307,9 +312,13 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
             raise ContractError("written evaluator protein differs from original held-out assay")
         check.file.close()
         split_version = root.name.removeprefix("pbmc_protein_holdout_")
-        dataset_id = f"pbmc_10k_protein_random_cell_holdout_{split_version}"
-        campaign_name = f"pbmc_protein_holdout_campaign_{split_version}"
-        evaluation_name = f"pbmc_protein_holdout_evaluation_{split_version}"
+        if dataset_id is None:
+            dataset_id = f"pbmc_10k_protein_random_cell_holdout_{split_version}"
+            campaign_name = f"pbmc_protein_holdout_campaign_{split_version}"
+            evaluation_name = f"pbmc_protein_holdout_evaluation_{split_version}"
+        else:
+            campaign_name = f"{dataset_id}_campaign"
+            evaluation_name = f"{dataset_id}_evaluation"
         for method in ("cosine", "pearson"):
             config = {"schema_version": 1, "task": "cell_unique", "method": method,
                 "spatial": "query_rna.h5ad", "reference": "train_rna.h5ad",

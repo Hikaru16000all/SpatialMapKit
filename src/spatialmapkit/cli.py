@@ -95,6 +95,7 @@ def main(argv=None):
     paired_holdout.add_argument("--test-fraction", type=float, default=0.1)
     paired_holdout.add_argument("--seed", type=int, default=20261113)
     paired_holdout.add_argument("--memory-gib", type=float, default=4)
+    paired_holdout.add_argument("--dataset-id", help="explicit source identifier; required for 10x matrix directories")
     for name in ("inspect-feature-link", "prepare-feature-link"):
         feature_link = commands.add_parser(name,
             help="inspect or prepare an explicit source-feature link config under resource supervision")
@@ -406,7 +407,7 @@ def main(argv=None):
         elif args.command == "prepare-paired-assay-holdout":
             from .paired_10x import prepare_assay_holdout
             result = prepare_assay_holdout(args.source, args.output,
-                test_fraction=args.test_fraction, seed=args.seed, memory_gib=args.memory_gib)
+                test_fraction=args.test_fraction, seed=args.seed, memory_gib=args.memory_gib, dataset_id=args.dataset_id)
         elif args.command in {"inspect-feature-link", "prepare-feature-link"}:
             from .feature_link import load_feature_link_config, inspect_feature_link
             from .runner import run_bounded

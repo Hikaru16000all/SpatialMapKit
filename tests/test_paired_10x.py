@@ -4,7 +4,7 @@ import pytest
 from scipy import sparse
 
 from spatialmapkit.errors import ContractError, ResourceLimit
-from spatialmapkit.paired_10x import read_paired_10x, prepare_assay_control
+from spatialmapkit.paired_10x import read_paired_10x, prepare_assay_control, prepare_assay_holdout
 from spatialmapkit.data import import_10x_reference
 
 
@@ -25,6 +25,8 @@ def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
     np.testing.assert_array_equal(assays["rna"].X.toarray(), [[1, 3], [2, 4]])
     np.testing.assert_array_equal(assays["protein"].X.toarray(), [[9], [8]])
     assert info["rna_features"] == 2 and info["protein_features"] == 1
+    with pytest.raises(ContractError, match="explicit dataset_id"):
+        prepare_assay_holdout(source, tmp_path / "holdout")
     with pytest.raises(ResourceLimit):
         read_paired_10x(source, memory_gib=.01)
 
