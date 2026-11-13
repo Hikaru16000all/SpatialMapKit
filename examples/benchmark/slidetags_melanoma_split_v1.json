@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "source": "../../../data/slidetags_melanoma_espatial_export_v1",
+  "output": "../../../outputs/slidetags_melanoma_split_v1",
+  "dataset_id": "slidetags_melanoma_espatial_v1",
+  "query_cells": 664,
+  "cell_seed": 20261113,
+  "feature_seed": 20261114,
+  "holdout_fraction": 0.2,
+  "budget": {"memory_gib": 4, "disk_gib": 1, "threads": 1, "timeout_seconds": 1200, "max_output_gib": 2}
+}

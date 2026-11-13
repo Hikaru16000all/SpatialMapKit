@@ -5,11 +5,14 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "feature_link_prepare",
+              "benchmark_run", "benchmark_evaluation", "feature_link_prepare", "slidetags_split_prepare",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
 def operation_api(kind):
+    if kind == "slidetags_split_prepare":
+        from .slidetags_split import load_split_config, inspect_split
+        return load_split_config, inspect_split, "spatialmapkit.slidetags_split_worker"
     if kind == "snare_control":
         from .snare_control import load_control_config, inspect_control
         return load_control_config, inspect_control, "spatialmapkit.snare_control_worker"
@@ -68,6 +71,9 @@ def operation_api(kind):
 
 
 def declared_paths(kind, config):
+    if kind == "slidetags_split_prepare":
+        from .slidetags_split import source_files
+        return [config["source"], config["output"], *(str(x) for x in source_files(Path(config["source"]))) ]
     if kind in {"benchmark_run", "benchmark_evaluation"}:
         from .benchmark_ops import declared_benchmark_paths
         return declared_benchmark_paths(kind, config)
