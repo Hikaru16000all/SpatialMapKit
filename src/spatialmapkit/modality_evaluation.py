@@ -11,22 +11,42 @@ from .evaluation import feature_metrics
 from .matching import checked_ids
 
 
-def _selected_row_storage_bytes(path, rows, n_features):
-    """Estimate materialized selected rows from H5AD storage metadata only."""
-    rows = np.asarray(rows, dtype=np.int64)
+def _read_h5ad_feature_block(path, rows, columns):
+    """Read selected rows and a bounded feature block, preserving sparsity."""
     with h5py.File(path, "r") as handle:
         matrix = handle["X"]
         encoding = matrix.attrs.get("encoding-type", "array")
         if isinstance(encoding, bytes):
             encoding = encoding.decode("utf-8")
-        if encoding == "csr_matrix":
+        rows = np.asarray(rows, dtype=np.int64)
+        columns = np.asarray(columns, dtype=np.int64)
+        if encoding in {"csr_matrix", "csc_matrix"}:
+            shape = tuple(matrix.attrs["shape"])
             indptr = matrix["indptr"]
-            entries = int(np.sum(indptr[rows + 1] - indptr[rows], dtype=np.int64))
-            return entries * (matrix["data"].dtype.itemsize + matrix["indices"].dtype.itemsize) + (len(rows) + 1) * indptr.dtype.itemsize
-        if encoding == "csc_matrix":
-            # Row selection from backed CSC may materialize the full sparse payload.
-            return matrix["data"].size * (matrix["data"].dtype.itemsize + matrix["indices"].dtype.itemsize) + matrix["indptr"].size * matrix["indptr"].dtype.itemsize
-        return len(rows) * n_features * matrix.dtype.itemsize
+            indices = matrix["indices"]
+            data = matrix["data"]
+            major_ids = rows if encoding == "csr_matrix" else columns
+            minor_ids = columns if encoding == "csr_matrix" else rows
+            minor_lut = {int(value): index for index, value in enumerate(minor_ids)}
+            out_rows, out_columns, out_data = [], [], []
+            for out_major, major in enumerate(major_ids):
+                start, stop = int(indptr[major]), int(indptr[major + 1])
+                source_minor = np.asarray(indices[start:stop], dtype=np.int64)
+                mapped_minor = np.asarray([minor_lut.get(int(value), -1) for value in source_minor], dtype=np.int64)
+                keep = mapped_minor >= 0
+                if not np.any(keep):
+                    continue
+                values = np.asarray(data[start:stop])[keep]
+                if encoding == "csr_matrix":
+                    out_rows.extend([out_major] * len(values))
+                    out_columns.extend(mapped_minor[keep].tolist())
+                else:
+                    out_rows.extend(mapped_minor[keep].tolist())
+                    out_columns.extend([out_major] * len(values))
+                out_data.extend(values.tolist())
+            return sparse.csr_matrix((np.asarray(out_data, dtype=data.dtype),
+                (out_rows, out_columns)), shape=(len(rows), len(columns)))
+        return np.asarray(matrix[np.ix_(rows, columns)])
 
 
 def _detection_metrics(observed, predicted):
@@ -55,6 +75,60 @@ def _detection_metrics(observed, predicted):
         group_positives = np.add.reduceat(ranked_labels.astype(np.int64), starts)
         positive_rank_sum = float(np.sum((len(labels) + 1 - average_ranks) * group_positives))
         auroc.append((positive_rank_sum - positives * (positives + 1) / 2) / (positives * negatives))
+    return average_precision, auroc
+
+
+def _sparse_detection_metrics(observed, predicted):
+    """Exact per-feature AP/AUROC for sparse nonnegative score matrices."""
+    observed = sparse.csc_matrix(observed)
+    predicted = sparse.csc_matrix(predicted)
+    average_precision, auroc = [], []
+    n_rows, n_features = observed.shape
+    for column in range(n_features):
+        y = observed.getcol(column)
+        x = predicted.getcol(column)
+        y_rows, y_values = y.indices, y.data
+        positives = int(np.count_nonzero(y_values > 0))
+        negatives = n_rows - positives
+        if positives == 0 or negatives == 0:
+            average_precision.append(None)
+            auroc.append(None)
+            continue
+
+        # Implicit zeros share one score group. Only nonzero predicted values
+        # need sorting; this is equivalent to ranking the full dense vector.
+        x_rows, x_values = x.indices, x.data
+        nonzero = x_values != 0
+        x_rows, x_values = x_rows[nonzero], x_values[nonzero]
+        positive_rows = y_rows[y_values > 0]
+        groups = []
+        if len(x_rows):
+            order = np.argsort(-x_values, kind="mergesort")
+            x_rows, x_values = x_rows[order], x_values[order]
+            ends = np.r_[np.flatnonzero(x_values[1:] != x_values[:-1]) + 1, len(x_values)]
+            starts = np.r_[0, ends[:-1]]
+            for start, end in zip(starts, ends):
+                group_rows = x_rows[start:end]
+                group_positive = np.intersect1d(group_rows, positive_rows, assume_unique=True).size
+                groups.append((float(x_values[start]), len(group_rows), int(group_positive)))
+        zero_count = n_rows - len(x_rows)
+        zero_positive = positives - sum(item[2] for item in groups)
+        if zero_count:
+            groups.append((0.0, zero_count, zero_positive))
+        groups.sort(key=lambda item: -item[0])
+        seen = true = 0
+        ap = 0.0
+        positive_rank_sum = 0.0
+        for _, group_size, group_positive in groups:
+            average_rank = (seen + 1 + seen + group_size) / 2.0
+            positive_rank_sum += (n_rows + 1 - average_rank) * group_positive
+            seen += group_size
+            true += group_positive
+            if group_positive:
+                ap += (true / seen) * (group_positive / positives)
+        auc = (positive_rank_sum - positives * (positives + 1) / 2) / (positives * negatives)
+        average_precision.append(ap)
+        auroc.append(float(auc))
     return average_precision, auroc
 
 
@@ -128,32 +202,39 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 block_rows += len(pred_ids)
             sorted_positions = np.argsort(row_order)
             sorted_truth_rows = np.asarray(row_order, dtype=np.int64)[sorted_positions]
-            selected_prediction_bytes = _selected_row_storage_bytes(
-                predicted_path, sorted_prediction_rows, len(features))
-            selected_observation_bytes = _selected_row_storage_bytes(
-                observed_path, sorted_truth_rows, len(features))
-            block_bytes = block_rows * min(block_features, len(features)) * 64
-            estimated = selected_prediction_bytes + selected_observation_bytes + block_bytes + 64 * 1024**2
+            feature_block = min(block_features, len(features))
+            # Sparse inputs are read by feature block and only this bounded
+            # block is densified for correlation/MSE. Worst-case density is
+            # used so the preflight does not depend on sparsity assumptions.
+            dense_block_bytes = block_rows * feature_block * 8 * 2
+            sparse_index_bytes = (prediction_rows + len(eval_ids)) * feature_block * 16
+            metric_workspace_bytes = (prediction_rows + len(eval_ids)) * feature_block * 16
+            estimated = dense_block_bytes + sparse_index_bytes + metric_workspace_bytes + 64 * 1024**2
             if estimated > memory_mib * 1024**2:
                 raise ResourceLimit("modality evaluator estimate exceeds declared memory_mib; explicitly revise budget")
-            sorted_rows = observed.X[sorted_truth_rows, :]
-            observed_rows = sorted_rows[np.argsort(sorted_positions), :]
-            selected_predictions = predicted[sorted_prediction_rows, :].X
-            selected_predictions = selected_predictions[prediction_restore_order]
             if evidence == "paired_measured_modality" and (not transfer or bool(transfer.get("generated_values", True))
                     or transfer.get("value_semantics") != "selected_original_measurements"):
                 raise ContractError("paired measured evaluation requires disclosed original-value transfer provenance")
             pearson, spearman, mse, average_precision, auroc = [], [], [], [], []
             for start in range(0, len(features), block_features):
                 stop = min(start + block_features, len(features))
-                x = selected_predictions[:, start:stop]
-                y = observed_rows[:, col_order[start:stop]]
-                x = np.asarray(x.toarray() if sparse.issparse(x) else x, dtype=float)
-                y = np.asarray(y.toarray() if sparse.issparse(y) else y, dtype=float)
-                if np.any(x < 0) or np.any(y < 0):
+                prediction_columns = np.arange(start, stop, dtype=np.int64)
+                truth_columns = np.asarray(col_order[start:stop], dtype=np.int64)
+                sparse_x = _read_h5ad_feature_block(predicted_path, sorted_prediction_rows, prediction_columns)
+                sparse_x = sparse_x[prediction_restore_order]
+                sparse_y = _read_h5ad_feature_block(observed_path, sorted_truth_rows, truth_columns)
+                sparse_y = sparse_y[np.argsort(sorted_positions)]
+                if (sparse.issparse(sparse_x) and np.any(sparse_x.data < 0)) or (
+                        sparse.issparse(sparse_y) and np.any(sparse_y.data < 0)):
                     raise ContractError("measured-modality evaluation requires nonnegative input values")
+                metric_x = sparse_x
                 if spot_task:
-                    x = np.vstack([x[rows, :].sum(axis=0) for rows in groups])
+                    metric_x = sparse.vstack([
+                        metric_x[rows, :].sum(axis=0) if rows else sparse.csr_matrix((1, metric_x.shape[1]))
+                        for rows in groups
+                    ], format="csr")
+                x = np.asarray(metric_x.toarray() if sparse.issparse(metric_x) else metric_x, dtype=float)
+                y = np.asarray(sparse_y.toarray() if sparse.issparse(sparse_y) else sparse_y, dtype=float)
                 metrics = feature_metrics(x, y)
                 pearson.extend(metrics["pearson"])
                 spearman.extend(metrics["spearman"])
@@ -161,7 +242,7 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 if not np.isfinite(errors).all():
                     raise ContractError("modality error overflow; no clipping or replacement")
                 mse.extend(errors.tolist())
-                block_ap, block_auroc = _detection_metrics(y, x)
+                block_ap, block_auroc = _sparse_detection_metrics(sparse_y, metric_x)
                 average_precision.extend(block_ap)
                 auroc.extend(block_auroc)
             valid = [value for value in pearson if value is not None]
