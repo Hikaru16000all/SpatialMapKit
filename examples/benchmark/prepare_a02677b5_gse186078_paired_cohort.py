@@ -29,7 +29,6 @@ def build(audit_path, panel_path, matrix_root, metadata_root, output_path, code_
     if any(len({sample[feature_id] for sample in names_by_sample}) != 1 for feature_id in common_ids):
         raise ValueError("common RNA feature IDs have conflicting display names")
     with Path(panel_path).open("r", encoding="utf-8", newline="") as stream:
-        import csv
         panel = list(csv.DictReader(stream, delimiter="\t"))
     panel_by_normalized_name = {_normalize_target(row["PIDName"]): row["PIDName"] for row in panel}
     panel_targets = {target: panel_by_normalized_name[_normalize_target(target)] for target in TARGETS}
