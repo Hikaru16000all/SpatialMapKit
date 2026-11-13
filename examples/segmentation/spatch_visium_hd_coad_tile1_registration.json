@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "source_image": "../../../data/spatch_visium_hd_coad_v1/HE.tif",
+  "template_image": "../../../data/spatch_visium_hd_coad_v1/manual_segmentation/tile1.png",
+  "output": "../../../outputs/spatch_visium_hd_coad_tile1_registration_v1",
+  "downsample": 16,
+  "memory_mib": 12288,
+  "budget": {"memory_gib": 12, "disk_gib": 1, "threads": 1, "timeout_seconds": 1200, "max_output_gib": 1}
+}
