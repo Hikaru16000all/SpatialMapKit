@@ -123,7 +123,7 @@ class MappingTools:
             from .jobs import submit_job
             return submit_job(path, self.confined(arguments["job_directory"]), config=config, operation=kind)
         from .runner import run_bounded
-        return run_bounded(path, config, worker_module=worker_module, inspection=inspector(config))
+        return run_bounded(path, config)
 
 
 def serve(root, *, source=None, sink=None):

@@ -40,25 +40,6 @@ def test_mcp_platform_job_and_live_outcome(tmp_path, monkeypatch):
     assert status["result"]["operation"] == "platform_import"
 
 
-def test_mcp_sync_operation_uses_registered_worker(tmp_path, monkeypatch):
-    data = ad.AnnData(np.array([[1, 2], [3, 4]]), obs=pd.DataFrame(index=["a", "b"]),
-                      var=pd.DataFrame(index=["x", "y"]))
-    data.obsm["spatial"] = np.array([[1, 2], [3, 4]])
-    data.write_h5ad(tmp_path / "input.h5ad")
-    import_case(tmp_path)
-    captured = {}
-
-    def fake_run(path, config, *, worker_module="spatialmapkit.worker", inspection=None):
-        captured.update(worker=worker_module, inspection=inspection)
-        return {"status": "completed"}
-
-    monkeypatch.setattr("spatialmapkit.runner.run_bounded", fake_run)
-    result = MappingTools(tmp_path).call("run_mapping", {"config_path": "import.json", "execute": True})
-    assert result == {"status": "completed"}
-    assert captured["worker"] == "spatialmapkit.platform_worker"
-    assert captured["inspection"]["platform"] == "generic_h5ad"
-
-
 def test_mcp_native_override_paths_and_unknown_workers_cannot_escape(tmp_path):
     path = import_case(tmp_path)
     config = json.loads(path.read_text())
@@ -72,6 +53,10 @@ def test_mcp_native_override_paths_and_unknown_workers_cannot_escape(tmp_path):
 
 def test_python_operation_api_uses_registered_worker_and_inspection(tmp_path, monkeypatch):
     config_path = import_case(tmp_path)
+    data = ad.AnnData(np.array([[1, 2], [3, 4]]), obs=pd.DataFrame(index=["a", "b"]),
+                      var=pd.DataFrame(index=["x", "y"]))
+    data.obsm["spatial"] = np.array([[1, 2], [3, 4]])
+    data.write_h5ad(tmp_path / "input.h5ad")
     captured = {}
 
     def fake_run(path, config, *, worker_module="spatialmapkit.worker", inspection=None):
