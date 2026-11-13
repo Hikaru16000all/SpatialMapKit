@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "prediction": "../../../outputs/nuinsseg_human_bladder_01_stardist_v1/labels.npz",
+  "prediction": "../../../outputs/nuinsseg_human_bladder_01_stardist_v2/labels.npz",
   "truth": "../../../data/nuinsseg_v1/case_human_bladder_01/reference_labels.tif",
   "ambiguous_mask": "../../../data/nuinsseg_v1/case_human_bladder_01/ambiguous.png",
   "output": "../../../outputs/nuinsseg_human_bladder_01_evaluation_v1",

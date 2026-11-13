@@ -207,6 +207,8 @@ def inspect_segmentation(config):
     expected_channels = 3 if config["model"] == "2D_versatile_he" else 1
     if channels != expected_channels:
         raise ContractError("provide a single 2-D RGB H&E or single-channel fluorescence image matching the model")
+    if config["block_size"] > min(width, height):
+        raise ContractError("segmentation block_size must not exceed either image dimension")
     estimate = width * height * 32 + config["block_size"] ** 2 * 64 + 1024**3
     budget = Budget(**config.get("budget", {}))
     result = preflight(estimate, budget, output.parent)
