@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "cosine",
+      "dataset_id": "gse205055_p22_whole_hemisphere_spatial_atac_candidate",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/gse205055_p22_whole_hemisphere_cosine_v1",
+      "modality_truth": {
+        "atac": {
+          "observed": "/data/linzishu/spatialmapkit/data/gse205055_additional_sections_v1/P22_whole_hemisphere/evaluator/atac_truth_v1/observed_atac.h5ad",
+          "evidence": "paired_measured_modality",
+          "memory_mib": 8192,
+          "block_features": 256
+        }
+      }
+    },
+    {
+      "case_id": "pearson",
+      "dataset_id": "gse205055_p22_whole_hemisphere_spatial_atac_candidate",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/gse205055_p22_whole_hemisphere_pearson_v1",
+      "modality_truth": {
+        "atac": {
+          "observed": "/data/linzishu/spatialmapkit/data/gse205055_additional_sections_v1/P22_whole_hemisphere/evaluator/atac_truth_v1/observed_atac.h5ad",
+          "evidence": "paired_measured_modality",
+          "memory_mib": 8192,
+          "block_features": 256
+        }
+      }
+    }
+  ]
+}
