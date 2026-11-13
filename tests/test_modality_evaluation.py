@@ -35,7 +35,23 @@ def test_both_axes_align_by_ids_and_constants_remain_undefined(tmp_path):
     assert report["average_precision"] == [pytest.approx(1), None, pytest.approx(1)]
     assert report["auroc"] == [pytest.approx(1), None, pytest.approx(1)]
     assert report["detection_valid"] == 2 and report["detection_undefined"] == 1
+    assert report["truth_read_strategy"] == "selected_csr_rows_cached_as_csc"
     assert report["provenance_verified_against_reference"] is False
+
+
+def test_csr_truth_cache_matches_bounded_reads_with_reordered_axes(tmp_path, monkeypatch):
+    import spatialmapkit.modality_evaluation as evaluator
+
+    make_pair(tmp_path)
+    cached = evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad",
+                               evidence="paired_measured_modality", block_features=1)
+    monkeypatch.setattr(evaluator, "_csr_cache_estimate", lambda path: None)
+    fallback = evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad",
+                                 evidence="paired_measured_modality", block_features=1)
+    assert cached["truth_read_strategy"] == "selected_csr_rows_cached_as_csc"
+    assert fallback["truth_read_strategy"] == "bounded_feature_blocks"
+    for key in ("pearson", "spearman", "feature_mse", "average_precision", "auroc"):
+        assert cached[key] == fallback[key]
 
 
 def test_detection_metrics_handle_ranking_ties_and_undefined_classes():
@@ -57,7 +73,7 @@ def test_sparse_detection_metrics_match_dense_with_implicit_zeros_and_ties():
         assert actual_values == pytest.approx(expected_values, nan_ok=True)
 
 
-@pytest.mark.parametrize("matrix_format", [sparse.csr_matrix, sparse.csc_matrix])
+@pytest.mark.parametrize("matrix_format", [sparse.csr_matrix, sparse.csc_matrix, np.asarray])
 def test_h5ad_feature_block_reads_requested_axes_in_order(tmp_path, matrix_format):
     source = np.asarray([[1., 0., 3., 0.], [0., 2., 0., 4.], [5., 0., 6., 0.]])
     adata = ad.AnnData(matrix_format(source),
@@ -66,7 +82,8 @@ def test_h5ad_feature_block_reads_requested_axes_in_order(tmp_path, matrix_forma
     path = tmp_path / "block.h5ad"
     adata.write_h5ad(path)
     rows, columns = np.asarray([2, 0]), np.asarray([3, 0, 2])
-    actual = _read_h5ad_feature_block(path, rows, columns).toarray()
+    actual = _read_h5ad_feature_block(path, rows, columns)
+    actual = actual.toarray() if sparse.issparse(actual) else actual
     assert np.array_equal(actual, source[np.ix_(rows, columns)])
 
 
@@ -99,7 +116,7 @@ def test_spot_capacity_transfer_is_summed_by_spot_for_auxiliary_evaluation(tmp_p
 def test_modality_evaluation_rejects_missing_axes_generated_claims_and_budget(tmp_path):
     predicted, measured = make_pair(tmp_path)
     measured[:, :2].write_h5ad(tmp_path / "partial.h5ad")
-    with pytest.raises(ContractError, match="no silent intersection"):
+    with pytest.raises(ContractError, match="identical feature IDs"):
         evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "partial.h5ad", evidence="paired_measured_modality")
     with pytest.raises(ResourceLimit, match="memory_mib"):
         evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad", evidence="paired_measured_modality", memory_mib=1)

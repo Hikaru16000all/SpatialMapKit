@@ -46,7 +46,31 @@ def _read_h5ad_feature_block(path, rows, columns):
                 out_data.extend(values.tolist())
             return sparse.csr_matrix((np.asarray(out_data, dtype=data.dtype),
                 (out_rows, out_columns)), shape=(len(rows), len(columns)))
-        return np.asarray(matrix[np.ix_(rows, columns)])
+        # h5py permits only one fancy-indexed axis, and requires that axis
+        # to be increasing. Read bounded columns per selected row, then
+        # restore the caller's requested feature order in memory.
+        order = np.argsort(columns)
+        sorted_columns = columns[order]
+        restore = np.argsort(order)
+        result = np.empty((len(rows), len(columns)), dtype=matrix.dtype)
+        for index, row in enumerate(rows):
+            result[index] = np.asarray(matrix[int(row), sorted_columns])[restore]
+        return result
+
+
+def _csr_cache_estimate(path):
+    """Conservative upper bound for caching selected CSR rows as CSC."""
+    with h5py.File(path, "r") as handle:
+        matrix = handle["X"]
+        encoding = matrix.attrs.get("encoding-type", "array")
+        if isinstance(encoding, bytes):
+            encoding = encoding.decode("utf-8")
+        if encoding != "csr_matrix":
+            return None
+        stored_bytes = sum(matrix[key].size * matrix[key].dtype.itemsize
+                           for key in ("data", "indices", "indptr"))
+        n_features = int(matrix.attrs["shape"][1])
+        return int(stored_bytes * 4 + (n_features + 1) * 16)
 
 
 def _detection_metrics(observed, predicted):
@@ -215,6 +239,19 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             if evidence == "paired_measured_modality" and (not transfer or bool(transfer.get("generated_values", True))
                     or transfer.get("value_semantics") != "selected_original_measurements"):
                 raise ContractError("paired measured evaluation requires disclosed original-value transfer provenance")
+            truth_cache_estimate = _csr_cache_estimate(observed_path)
+            use_truth_cache = (truth_cache_estimate is not None and len(features) > feature_block
+                               and estimated + truth_cache_estimate <= memory_mib * 1024**2)
+            if use_truth_cache:
+                # The truth is CSR: scanning every selected row for every
+                # feature block repeats the entire sparse matrix thousands of
+                # times on peak-scale ATAC. Read those rows once, then slice
+                # the same values by column from CSC. No features are dropped.
+                truth_cache = observed.X[sorted_truth_rows, :].tocsc()
+                truth_cache.sum_duplicates()
+                estimated += truth_cache_estimate
+            else:
+                truth_cache = None
             pearson, spearman, mse, average_precision, auroc = [], [], [], [], []
             for start in range(0, len(features), block_features):
                 stop = min(start + block_features, len(features))
@@ -222,7 +259,8 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 truth_columns = np.asarray(col_order[start:stop], dtype=np.int64)
                 sparse_x = _read_h5ad_feature_block(predicted_path, sorted_prediction_rows, prediction_columns)
                 sparse_x = sparse_x[prediction_restore_order]
-                sparse_y = _read_h5ad_feature_block(observed_path, sorted_truth_rows, truth_columns)
+                sparse_y = (truth_cache[:, truth_columns] if truth_cache is not None else
+                            _read_h5ad_feature_block(observed_path, sorted_truth_rows, truth_columns))
                 sparse_y = sparse_y[np.argsort(sorted_positions)]
                 if (sparse.issparse(sparse_x) and np.any(sparse_x.data < 0)) or (
                         sparse.issparse(sparse_y) and np.any(sparse_y.data < 0)):
@@ -279,6 +317,7 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                     (bool(transfer["generated_values"]) if "generated_values" in transfer else None),
                 "provenance_verified_against_reference": False,
                 "memory_mib": memory_mib, "estimated_working_bytes": estimated, "block_features": block_features,
+                "truth_read_strategy": "selected_csr_rows_cached_as_csc" if use_truth_cache else "bounded_feature_blocks",
                 "claim": "feature recovery on declared evidence; not reference identity accuracy or independent biological replication"}
         finally:
             observed.file.close()
