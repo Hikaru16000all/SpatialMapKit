@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "source": "../../../outputs/spatch_visium_hd_coad_tile1_region_v2/spatial.h5ad",
+  "output": "../../../outputs/spatch_visium_hd_coad_tile1_bin2cell_v1",
+  "dataset_id": "spatch_visium_hd_coad_tile1",
+  "source_platform": "visium_hd",
+  "bin_size_um": 2,
+  "pixel_size_um": 0.2621818665437246,
+  "labels_source": "StarDist 2D_versatile_he on SPATCH manual tile; nuclear labels without expansion; source-declared image-to-bin transform",
+  "labels_npz": "../../../outputs/spatch_visium_hd_coad_tile1_stardist_v1/labels.npz",
+  "labels_spatial_key": "region_pixels",
+  "expand_distance_bins": 0,
+  "budget": {"memory_gib": 8, "disk_gib": 1, "threads": 1, "timeout_seconds": 1200, "max_output_gib": 2}
+}
