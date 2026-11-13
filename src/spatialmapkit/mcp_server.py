@@ -37,11 +37,11 @@ def tools():
         {"name": "get_job_status", "description": "Query detached job outcome and verify any live process by PID, creation time and command.",
          "inputSchema": {"type": "object", "properties": {"job_directory": {"type": "string"}},
              "required": ["job_directory"], "additionalProperties": False}},
-        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, explicit feature-link, paired 10x RNA+ATAC reference preparation, evaluator-only spatial ATAC truth preparation, paired-assay control, truth-free benchmark campaign or separate benchmark evaluator config without running it.",
+        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, explicit feature-link, paired 10x RNA+ATAC reference preparation, evaluator-only spatial ATAC truth preparation, existing DBiTplus RNA/CODEX spot-capacity preparation, paired-assay control, truth-free benchmark campaign or separate benchmark evaluator config without running it.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}},
              "required": ["config_path", "operation"], "additionalProperties": False}},
-        {"name": "submit_operation", "description": "Submit an explicitly authorized registered operation under declared budgets. multiome_reference_prepare preserves paired 10x RNA+Peaks counts and axes. spatial_atac_truth_prepare reads evaluator-only fragments and writes a truth-marked H5AD that must never be used as mapping input. feature_link_prepare uses exact declared source feature links and rejects duplicate links. benchmark_run never reads truth; benchmark_evaluation is separate. No arbitrary shell access.",
+        {"name": "submit_operation", "description": "Submit an explicitly authorized registered operation under declared budgets. dbitplus_prepare reuses existing raw RNA, same-section CODEX cell counts and a paired reference; it writes RNA plus count-only capacity as mapping inputs and keeps cell-type proportions evaluator-only. multiome_reference_prepare preserves paired 10x RNA+Peaks counts and axes. spatial_atac_truth_prepare reads evaluator-only fragments and writes a truth-marked H5AD that must never be passed to mapping. feature_link_prepare uses exact declared source feature links and rejects duplicate links. benchmark_run never reads truth; benchmark_evaluation is separate. No arbitrary shell access.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}, "job_directory": {"type": "string"},
              "execute": {"type": "boolean", "const": True}},
@@ -148,7 +148,7 @@ def serve(root, *, source=None, sink=None):
                 initialized = True
                 result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {"listChanged": False}},
                           "serverInfo": {"name": "spatialmapkit", "version": __version__},
-                          "instructions": "All operation configs and declared paths must remain inside the configured root. Benchmark runs and evaluator campaigns are separate registered jobs; spatial_atac_truth_prepare is evaluator-only and its output must never be passed to mapping. benchmark_evaluation reads evaluator truth. Query detached job status to verify completion. Native training may require long tool-call timeouts."}
+                          "instructions": "All operation configs and declared paths must remain inside the configured root. Benchmark runs and evaluator campaigns are separate registered jobs; spatial_atac_truth_prepare is evaluator-only and its output must never be passed to mapping. dbitplus_prepare places CODEX cell-type labels in evaluator_only/ while exposing only count-derived capacities to mapping. benchmark_evaluation reads evaluator truth. Query detached job status to verify completion. Native training may require long tool-call timeouts."}
             elif not initialized:
                 raise ContractError("initialize must precede tool use")
             elif method == "ping":
