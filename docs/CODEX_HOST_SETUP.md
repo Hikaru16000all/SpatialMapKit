@@ -22,8 +22,12 @@ Copy-Item -Recurse skills\spatialmapkit .agents\skills\spatialmapkit
 在 Codex 的 `config.toml` 中加入以下示例，并将两处 `/mnt/d/SpatialMapKit` 替换为实际的 WSL 项目路径，将数据根目录替换为专用目录：
 
 ```toml
+# Root-level setting. This grace period applies to optional MCP servers.
+mcp_optional_startup_grace_ms = 5000
+
 [mcp_servers.spatialmapkit]
 command = "wsl.exe"
+startup_timeout_sec = 30
 args = [
   "--",
   "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v1/bin/python",
@@ -45,6 +49,8 @@ args = [
 
 ### 本机 Codex CLI 探测记录
 
-2026-11-14 使用 Codex CLI `0.167.0-alpha.4.1` 和上述全局 MCP 配置进行了三次临时只读探测。一次探测成功调用 `spatialmapkit.list_methods`，返回 `scvi_latent` 与 `tangram` 为 `experimental`、`pearson` 与 `cosine` 为 `comparator_only`、`native_score_graph` 为 `interchange_only`，且没有正式推荐。该探测未运行 shell 或 mapping。
+2026-11-14 使用 Codex CLI `0.167.0-alpha.4.1` 和上述全局 MCP 配置进行了三次临时只读探测。最初一次探测成功调用 `spatialmapkit.list_methods`，但随后两次未发现该工具。检查 Codex 配置文档后，发现可选 MCP 工具目录默认只等待 1 秒；Windows 启动 WSL 时，服务可能来不及进入首轮工具目录。将全局 `mcp_optional_startup_grace_ms` 设为 5 秒，并将 SpatialMapKit 服务的 `startup_timeout_sec` 设为 30 秒后，连续两次显式引用 `$spatialmapkit` Skill 的只读调用均成功。
 
-另一次显式引用 `$spatialmapkit` Skill 的探测和一次普通 MCP 探测都报告工具未出现在当前会话可用工具中。Codex 进程同时报告无法以 UTF-8 解码 `wsl.exe` 的 stderr。由于同一配置下工具可用性不稳定，当前记录仅证明 MCP 至少成功调用一次，不能作为稳定的 Codex CLI 或桌面端验收。下一步应在目标桌面新会话复核工具发现和只读调用，并查明会话间工具列表不一致的原因。
+成功调用返回 `scvi_latent` 与 `tangram` 为 `experimental`、`pearson` 与 `cosine` 为 `comparator_only`、`native_score_graph` 为 `interchange_only`，且没有正式推荐。调用未运行 shell 或 mapping。WSL stderr 的 UTF-8 解码警告仍出现，但本次没有阻止工具调用。`mcp_optional_startup_grace_ms` 是全局设置，会让 Codex 在构建初始工具目录时多等待最多 4 秒，以便其他可选 MCP 服务也完成初始化。
+
+Codex 桌面应用仍未重启验证。桌面验收需在重启后的对话中确认 Skill 和 MCP 工具发现，并完成一个只读检查及一个小型用户示例。
