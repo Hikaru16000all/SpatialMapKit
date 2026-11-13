@@ -14,13 +14,13 @@ An independent research-quality toolkit for mapping users and mapping-method dev
 - Preserve native scores/support and disclose independent unique decoding or other adaptations. Native hard assignments must be validated rather than replaced silently.
 - Subcellular data uses an appropriate reconstruction workflow (Bin2cell for qualified Visium HD inputs); reconstructed cells retain source-bin and segmentation provenance.
 - Read platform segmentations and support resegmentation. Validate representative Visium, Visium HD, Stereo-seq, Xenium, CosMx and MERFISH/MERSCOPE export versions; offer documented generic inputs.
-- Recommend approximately 2–3 validated complementary routes per task, using task-specific evidence and resources rather than a universal ranking. Experimental and restricted-license plugins are separate.
+- Deliver at least two validated, mechanism-complementary eligible routes for each task, using task-specific evidence and resources rather than a universal ranking. Pearson and Cosine are transparent comparators, not two complementary qualified routes. Experimental and restricted-license plugins are separate; a method that merely runs does not meet this requirement.
 
 ## Evaluation and reproducibility
 
 Evaluator-only `label_truth` supports auxiliary anatomical-region/cell-type agreement for `cell_unique` mappings and spot label-composition divergence for `spot_capacity` mappings; both remain separate from direct identity accuracy. Existing `mapping_file` outputs can be evaluated without rerunning the method, but do not carry an independent supervisor-completion claim.
 
-Built-in standard tasks plus user datasets/method plugins; fixed splits, method/evaluator separation, exact ID alignment or explicitly declared observed-subset modality coverage, uncertainty/undefined coverage reporting, resource statistics and reports. Direct identity/location/modality metrics require appropriate truth. Held-out features, regional agreement, stability and QC remain auxiliary. No false accuracy or universal composite score. Freeze source release/commit, dependency environment, model assets, feature links, parameters and implementation/adaptation identity.
+Built-in standard tasks plus user datasets/method plugins; fixed splits, method/evaluator separation, exact ID alignment or explicitly declared observed-subset modality coverage, uncertainty/undefined coverage reporting, resource statistics and reports. Biological validation covers at least two independent dataset sources; multiple slices do not automatically constitute independent donors or animals. RNA, ATAC and protein each require at least one spatially measured case consistent with its task assumptions; nonspatial paired assays are supplementary. Direct identity/location/modality metrics require appropriate truth. Held-out measured features can evaluate transfer but do not establish cell identity; regional agreement, stability and QC are auxiliary. No false accuracy or universal composite score. Freeze source release/commit, dependency environment, model assets, feature links, parameters and implementation/adaptation identity.
 
 ## Execution
 
