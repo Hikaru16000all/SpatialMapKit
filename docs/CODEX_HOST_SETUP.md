@@ -42,3 +42,9 @@ args = [
 ## 3. 当前验收边界
 
 仓库已用官方 MCP Python SDK 验证安装包的 stdio 启动、结构化工具响应、分离提交和任务状态查询。该验证没有连接 Codex 桌面端，因此不能证明 Codex 配置加载、Skill 自动发现或桌面端完整操作已经通过验收。Codex 主机验收需在目标主机完成 Skill 发现、MCP 工具列表、只读检查及一个小型用户示例后，记录客户端版本、安装环境和结果。
+
+### 本机 Codex CLI 探测记录
+
+2026-11-14 使用 Codex CLI `0.167.0-alpha.4.1` 和上述全局 MCP 配置进行了三次临时只读探测。一次探测成功调用 `spatialmapkit.list_methods`，返回 `scvi_latent` 与 `tangram` 为 `experimental`、`pearson` 与 `cosine` 为 `comparator_only`、`native_score_graph` 为 `interchange_only`，且没有正式推荐。该探测未运行 shell 或 mapping。
+
+另一次显式引用 `$spatialmapkit` Skill 的探测和一次普通 MCP 探测都报告工具未出现在当前会话可用工具中。Codex 进程同时报告无法以 UTF-8 解码 `wsl.exe` 的 stderr。由于同一配置下工具可用性不稳定，当前记录仅证明 MCP 至少成功调用一次，不能作为稳定的 Codex CLI 或桌面端验收。下一步应在目标桌面新会话复核工具发现和只读调用，并查明会话间工具列表不一致的原因。
