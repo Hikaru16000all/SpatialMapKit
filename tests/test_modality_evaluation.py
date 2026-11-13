@@ -9,6 +9,7 @@ from scipy import sparse
 
 from spatialmapkit.errors import ContractError, ResourceLimit
 from spatialmapkit.modality_evaluation import evaluate_modality, _detection_metrics
+from spatialmapkit.modality_evaluation import _read_h5ad_feature_block, _sparse_detection_metrics
 
 
 def make_pair(tmp_path):
@@ -45,6 +46,28 @@ def test_detection_metrics_handle_ranking_ties_and_undefined_classes():
     assert auroc[0] == pytest.approx(0.75)
     assert ap[1] == pytest.approx(0.5) and auroc[1] == pytest.approx(0.5)
     assert ap[2] is None and auroc[2] is None
+
+
+def test_sparse_detection_metrics_match_dense_with_implicit_zeros_and_ties():
+    observed = np.asarray([[1., 0., 1.], [0., 1., 1.], [1., 0., 1.], [0., 1., 1.]])
+    predicted = np.asarray([[0.9, 0., 1.], [0.8, 0., 1.], [0., 0., 1.], [0., 0., 1.]])
+    expected = _detection_metrics(observed, predicted)
+    actual = _sparse_detection_metrics(sparse.csr_matrix(observed), sparse.csr_matrix(predicted))
+    for actual_values, expected_values in zip(actual, expected):
+        assert actual_values == pytest.approx(expected_values, nan_ok=True)
+
+
+@pytest.mark.parametrize("matrix_format", [sparse.csr_matrix, sparse.csc_matrix])
+def test_h5ad_feature_block_reads_requested_axes_in_order(tmp_path, matrix_format):
+    source = np.asarray([[1., 0., 3., 0.], [0., 2., 0., 4.], [5., 0., 6., 0.]])
+    adata = ad.AnnData(matrix_format(source),
+        obs=pd.DataFrame(index=["r0", "r1", "r2"]),
+        var=pd.DataFrame(index=["f0", "f1", "f2", "f3"]))
+    path = tmp_path / "block.h5ad"
+    adata.write_h5ad(path)
+    rows, columns = np.asarray([2, 0]), np.asarray([3, 0, 2])
+    actual = _read_h5ad_feature_block(path, rows, columns).toarray()
+    assert np.array_equal(actual, source[np.ix_(rows, columns)])
 
 
 def test_spot_capacity_transfer_is_summed_by_spot_for_auxiliary_evaluation(tmp_path):
