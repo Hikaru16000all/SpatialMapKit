@@ -6,7 +6,7 @@ from .errors import ContractError
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "scaled_he_prepare", "gex_grid_prepare",
               "benchmark_run", "benchmark_evaluation", "feature_link_prepare",
-              "multiome_reference_prepare", "spatial_atac_truth_prepare")
+              "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
 def operation_api(kind):
@@ -28,6 +28,9 @@ def operation_api(kind):
     if kind == "spatial_atac_truth_prepare":
         from .spatial_atac_truth import load_spatial_atac_truth_config, inspect_spatial_atac_truth
         return load_spatial_atac_truth_config, inspect_spatial_atac_truth, "spatialmapkit.spatial_atac_truth_worker"
+    if kind == "dbitplus_prepare":
+        from .dbitplus import load_dbitplus_config, inspect_dbitplus
+        return load_dbitplus_config, inspect_dbitplus, "spatialmapkit.dbitplus_worker"
     if kind == "mapping":
         from .workflow import load_config, inspect_run
         return load_config, inspect_run, "spatialmapkit.worker"
@@ -62,6 +65,8 @@ def declared_paths(kind, config):
         return [config[key] for key in ("source", "output")]
     if kind == "spatial_atac_truth_prepare":
         return [config[key] for key in ("source_fragments", "spatial_query", "peak_registry", "output")]
+    if kind == "dbitplus_prepare":
+        return [config[key] for key in ("source_matrix", "spot_catalogue", "reference", "codex_cells", "output")]
     paths = [config["output"]]
     if kind == "snare_control":
         from .snare_control import source_paths
