@@ -24,7 +24,7 @@ def label_transfer_metrics(result, truth):
     if not isinstance(truth, dict) or truth.get("label_kind") not in {"anatomical_region", "cell_type"}:
         raise ContractError("label truth requires label_kind anatomical_region or cell_type")
     provenance = truth.get("label_provenance")
-    if provenance is None:
+    if "label_provenance" not in truth:
         provenance = {"independence": "unknown", "description": "not declared"}
     elif (not isinstance(provenance, dict) or set(provenance) != {"independence", "description"}
           or not isinstance(provenance["independence"], str)

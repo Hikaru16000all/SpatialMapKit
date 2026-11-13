@@ -269,6 +269,9 @@ def test_legacy_label_truth_defaults_to_unknown_and_bad_provenance_is_rejected()
     truth["label_provenance"] = {"independence": "independent", "description": ""}
     with pytest.raises(ContractError, match="label_provenance"):
         label_transfer_metrics(mapping, truth)
+    truth["label_provenance"] = None
+    with pytest.raises(ContractError, match="label_provenance"):
+        label_transfer_metrics(mapping, truth)
 
 
 def test_external_method_example_runs_in_campaign_and_is_evaluated_separately(tmp_path, monkeypatch):
