@@ -30,7 +30,7 @@ def stop_tree(process):
 
 
 def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", inspection=None):
-    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker", "spatialmapkit.morphology_worker", "spatialmapkit.gex_grid_worker", "spatialmapkit.segmentation_worker", "spatialmapkit.segmentation_spot_worker", "spatialmapkit.segmentation_evaluation_worker", "spatialmapkit.labelme_worker", "spatialmapkit.snare_control_worker", "spatialmapkit.benchmark_run_worker", "spatialmapkit.benchmark_evaluation_worker", "spatialmapkit.feature_link_worker", "spatialmapkit.multiome_reference_worker", "spatialmapkit.spatial_atac_truth_worker", "spatialmapkit.dbitplus_worker"}:
+    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker", "spatialmapkit.morphology_worker", "spatialmapkit.gex_grid_worker", "spatialmapkit.segmentation_worker", "spatialmapkit.segmentation_spot_worker", "spatialmapkit.segmentation_evaluation_worker", "spatialmapkit.labelme_worker", "spatialmapkit.image_crop_registration_worker", "spatialmapkit.snare_control_worker", "spatialmapkit.benchmark_run_worker", "spatialmapkit.benchmark_evaluation_worker", "spatialmapkit.feature_link_worker", "spatialmapkit.multiome_reference_worker", "spatialmapkit.spatial_atac_truth_worker", "spatialmapkit.dbitplus_worker"}:
         raise ValueError("unregistered bounded operation worker")
     if inspection is None:
         inspect_run(config)
