@@ -34,7 +34,10 @@ def load_cohort_audit_config(path):
     raw = json.loads(path.read_text(encoding="utf-8"))
     expected = {"schema_version", "samples", "rna_feature_ids", "protein_feature_ids",
                 "reference", "output", "budget"}
-    if not isinstance(raw, dict) or set(raw) not in (expected, expected | {"protein_feature_sources"}):
+    allowed = (expected, expected | {"protein_feature_sources"},
+               expected | {"audit_report"},
+               expected | {"protein_feature_sources", "audit_report"})
+    if not isinstance(raw, dict) or set(raw) not in allowed:
         raise ContractError("paired cohort audit config requires schema 1, sources, reference, output and budget")
     if raw.get("schema_version") != 1 or not isinstance(raw["samples"], list) or not raw["samples"]:
         raise ContractError("paired cohort audit config requires schema 1 and source samples")
