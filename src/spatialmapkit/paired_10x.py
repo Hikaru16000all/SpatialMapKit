@@ -8,6 +8,7 @@ import h5py
 import numpy as np
 import pandas as pd
 from scipy import io, sparse
+from threadpoolctl import threadpool_limits
 
 from .errors import ContractError, ResourceLimit
 from .matching import checked_ids
@@ -45,7 +46,8 @@ def read_paired_10x(path, *, memory_gib=2):
             raise ContractError("10x feature/barcode files do not match matrix dimensions")
         ids, names, kinds = map(list, zip(*rows))
         with gzip.open(paths[0], "rb") as stream:
-            values = sparse.coo_matrix(io.mmread(stream))
+            with threadpool_limits(limits=1):
+                values = sparse.coo_matrix(io.mmread(stream))
         if values.shape != (n_features, n_cells) or values.nnz != n_entries:
             raise ContractError("Matrix Market content disagrees with declared dimensions")
         if not np.isfinite(values.data).all() or (values.data < 0).any() or not np.equal(values.data, np.floor(values.data)).all():

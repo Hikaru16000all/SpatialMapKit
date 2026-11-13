@@ -6,6 +6,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import io, sparse
+from threadpoolctl import threadpool_limits
 
 from .errors import ContractError, ResourceLimit
 from .workflow import code_identity, write_json
@@ -32,7 +33,8 @@ def audit_paired_reference(source, output, report, *, memory_mib=512):
     if feature_table.shape != (features, 3) or len(barcodes) != cells or len(set(barcodes)) != cells:
         raise ContractError("source feature or barcode axes are invalid")
     with gzip.open(matrix_path, "rb") as stream:
-        matrix = sparse.csr_matrix(io.mmread(stream).T)
+        with threadpool_limits(limits=1):
+            matrix = sparse.csr_matrix(io.mmread(stream).T)
     if matrix.shape != (cells, features) or matrix.nnz != entries:
         raise ContractError("source matrix dimensions or entry count disagree")
     summary = {}

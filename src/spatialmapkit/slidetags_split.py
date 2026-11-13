@@ -6,6 +6,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import io, sparse
+from threadpoolctl import threadpool_limits
 
 from .errors import ContractError
 from .resources import Budget, preflight
@@ -59,8 +60,9 @@ def execute_split(config):
     q = config["query_cells"]
     if q < 1 or q > len(cell_ids) - q:
         raise ContractError("query must be nonempty and reference must be at least as large")
-    rna = sparse.csr_matrix(io.mmread(source / "rna.mtx").T)
-    atac = sparse.csr_matrix(io.mmread(source / "atac.mtx").T)
+    with threadpool_limits(limits=1):
+        rna = sparse.csr_matrix(io.mmread(source / "rna.mtx").T)
+        atac = sparse.csr_matrix(io.mmread(source / "atac.mtx").T)
     if rna.shape != (len(cell_ids), len(genes)) or atac.shape != (len(cell_ids), len(peaks)):
         raise ContractError("source matrix dimensions do not match declared axes")
     for matrix in (rna, atac):
