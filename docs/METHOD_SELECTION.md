@@ -12,7 +12,7 @@ Updated 2026-11-13. This document separates methods that the package can execute
 
 | Route | Native mechanism and current status | Eligible interpretation |
 |---|---|---|
-| Pearson / Cosine | Reference comparators. Real-data runs establish technical execution and value-transfer fidelity. Existing label-composition and held-out-feature results do not provide direct cell-identity truth. | Keep as transparent baselines; do not count as complementary recommendations or declare a winner from the available evidence. |
+| Pearson / Cosine | Reference comparators. Real-data runs establish technical execution and value-transfer fidelity. An evaluator-only M068 animal-12 run scored both on the same 5,787-cell domain: label ARI 0.1627 and 0.1566, respectively, with full label coverage. These are categorical label-agreement results, not direct cell-identity truth; the small difference does not establish a winner. | Keep as transparent baselines; do not count as complementary recommendations or declare a winner from the available evidence. |
 | Tangram | Experimental adapter. It learns a probabilistic cell-to-spot mapping by matching reconstructed gene expression. The project applies a separately disclosed unique decoder. The full-default Xenium/Flex run timed out; a shorter run and other technical checks are not biological qualification. | Candidate for cell-level and spot-level experiments only. Any hard assignment remains a project adaptation and must be reported separately from Tangram's native mapping. |
 | scVI latent | Experimental adapter. It learns a shared latent representation, then the project converts latent distances to scores and applies its decoder. A normalized-expression M068 case stopped before training because raw counts were absent; the default PBMC campaign timed out. | Candidate for count-compatible cell-level experiments only. The project score and decoder are adaptations; no recommendation is supported yet. |
 
@@ -40,6 +40,12 @@ Each route must have all of the following before the method catalog calls it qua
 7. A comparison on the same spatial axis, reference, eligible features, capacity source and evaluation domain. Undefined metrics, coverage, failures and resource costs remain visible.
 
 No route is recommended solely because its adapter returns successfully. If the candidate set cannot pass these gates, the route remains explicitly incomplete and the report records the missing evidence.
+
+## M068 animal-12 comparator label evaluation
+
+The existing Pearson and Cosine mappings from `m068_animal12_sparse_comparator_campaign_v1` were scored without rerunning either method. The campaign report verifies that mapping completed truth-free on the same frozen held-out animal-12 split, with 5,787 unique reference assignments per method. A separate evaluator job completed 2/2 cases with `truth_read=evaluator_only`; both used the full 5,787 annotated query cells, 100% reference-label coverage, 15 observed categories and 14 predicted categories. Adjusted Rand index was 0.162738 for Pearson and 0.156631 for Cosine. The common-domain comparison includes all 5,787 query cells and excludes no cases for missing or discordant labels.
+
+This comparison establishes only consistency with the available categorical cell-type annotation under this reference and split. It does not measure cell identity, modality transfer, donor generalization or statistical uncertainty. The small ARI difference is not a basis for choosing Pearson over Cosine. Machine-readable report and job records are under `/data/linzishu/spatialmapkit/outputs/m068_animal12_pearson_cosine_label_eval_v1` and `/data/linzishu/spatialmapkit/source/jobs/m068_animal12_pearson_cosine_label_eval_v1`; the committed evaluator configuration is `examples/benchmark/m068_animal12_pearson_cosine_label_evaluator_v1.json`.
 
 ## Primary sources reviewed
 
