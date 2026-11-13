@@ -52,6 +52,46 @@ def create_example(directory):
     return {"example": str(root), "config": str(root / "mapping.json"), "status": "created"}
 
 
+def create_spot_example(directory):
+    """Create a tiny synthetic spot-capacity fixture, not a biological example."""
+    from scipy import sparse
+
+    root = Path(directory).resolve()
+    if root.exists():
+        raise ContractError("example destination already exists")
+    root.mkdir(parents=True)
+    rng = np.random.default_rng(72)
+    reference_counts = rng.poisson(5, size=(8, 12)).astype(np.float32)
+    reference_ids = [f"ref:{i}" for i in range(8)]
+    gene_ids = [f"gene:{i}" for i in range(12)]
+    reference = ad.AnnData(sparse.csr_matrix(reference_counts),
+        obs=pd.DataFrame(index=reference_ids), var=pd.DataFrame(index=gene_ids))
+    spatial_counts = np.vstack((reference_counts[[1, 4]].sum(axis=0),
+                                np.zeros(12), reference_counts[[6]].sum(axis=0)))
+    spatial = ad.AnnData(sparse.csr_matrix(spatial_counts),
+        obs=pd.DataFrame(index=["spot:0", "spot:1", "spot:2"]),
+        var=pd.DataFrame(index=gene_ids))
+    spatial.obsm["spatial"] = np.array([[0, 0], [1, 0], [2, 0]], dtype=float)
+    atac = ad.AnnData(sparse.csr_matrix(rng.poisson(3, size=(8, 7)).astype(np.float32)),
+        obs=pd.DataFrame(index=reference_ids),
+        var=pd.DataFrame(index=[f"peak:{i}" for i in range(7)]))
+    reference.write_h5ad(root / "reference_rna.h5ad")
+    spatial.write_h5ad(root / "spatial.h5ad")
+    atac.write_h5ad(root / "reference_atac.h5ad")
+    config = {"schema_version": 1, "task": "spot_capacity", "method": "cosine",
+        "spatial": "spatial.h5ad", "reference": "reference_rna.h5ad",
+        "paired_modalities": {"atac": "reference_atac.h5ad"},
+        "capacities": [2, 0, 1], "capacity_source": "user", "output": "run_cosine",
+        "budget": {"memory_gib": 2, "disk_gib": 0.01, "threads": 1, "timeout_seconds": 120}}
+    write_json(root / "mapping.json", config)
+    write_json(root / "dataset.json", {"dataset_id": "synthetic_spot_capacity_demo_v1",
+        "seed": 72, "biological_data": False,
+        "purpose": "spot-capacity contract and paired-measurement transfer demonstration",
+        "capacity_source": "constructed fixture values; not an observed biological estimate",
+        "not_evidence_of_biological_accuracy": True})
+    return {"example": str(root), "config": str(root / "mapping.json"), "status": "created"}
+
+
 def create_reconstruction_example(directory):
     """Constructed 2 µm grid and known mask for executable native aggregation QA."""
     from scipy import sparse

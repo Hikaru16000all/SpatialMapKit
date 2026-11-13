@@ -133,6 +133,22 @@ def test_external_score_graph_spot_capacity_transfers_original_paired_values(tmp
         [expected_protein[item["reference_id"]] for item in mapping["assignments"]])
 
 
+def test_synthetic_spot_example_runs_and_fills_only_declared_capacities(tmp_path):
+    from spatialmapkit.examples import create_spot_example
+
+    created = create_spot_example(tmp_path / "spot_example")
+    config = load_config(Path(created["config"]))
+    result = execute(config)
+    mapping = json.loads((tmp_path / "spot_example/run_cosine/mapping.json").read_text())
+    assigned = {spot: sum(row["spatial_id"] == spot for row in mapping["assignments"])
+                for spot in ("spot:0", "spot:1", "spot:2")}
+    assert result["status"] == "completed" and result["assignments"] == 3
+    assert assigned == {"spot:0": 2, "spot:1": 0, "spot:2": 1}
+    assert len({row["reference_id"] for row in mapping["assignments"]}) == 3
+    assert mapping["provenance"]["capacity_source"] == "user"
+    assert not (tmp_path / "spot_example/identity_truth.json").exists()
+
+
 def test_spot_capacity_csv_requires_exact_spot_coverage(tmp_path):
     path = make_case(tmp_path)
     capacity_file = tmp_path / "spot_capacity.csv"

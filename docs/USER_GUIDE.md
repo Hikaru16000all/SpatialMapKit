@@ -1,0 +1,114 @@
+# SpatialMapKit user guide
+
+This guide covers the supported internal workflow for mapping users. It does not establish that a method is biologically accurate. Check [`REQUIREMENTS.md`](REQUIREMENTS.md) and [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) for current release qualification and limitations; only methods marked as eligible for the chosen task may be treated as recommendations.
+
+## 1. Install and inspect
+
+Install the core environment using the supported lock and steps in the [README](../README.md#run-from-source). The documented WSL2 acceptance covers the core lock only; optional method, platform and segmentation runtimes have separate environments.
+
+Before selecting a method, inspect the capabilities and current local data catalogue:
+
+```bash
+spatialmapkit methods
+spatialmapkit tasks
+spatialmapkit datasets
+spatialmapkit audit-dataset-paths DATASET_ID --data-root DATA_ROOT
+```
+
+The path audit checks only registered paths. It does not read data, check matrix contents or admit a dataset scientifically. Follow the dataset's source audit and task limitations before using it.
+
+## 2. Choose the task
+
+- Use `cell_unique` when each measured or reconstructed spatial cell should select one distinct observed reference cell. Unused reference cells are allowed.
+- Use `spot_capacity` when each spot has a reviewed nonnegative integer capacity. The assignment fills those slots with globally distinct observed reference cells. Capacity values need an explicit source; evaluation truth cannot be used as production input.
+
+Both tasks fail when reference supply or supported candidate edges are insufficient. The system will not duplicate cells, silently reduce the reference pool or invent supported pairs. A cross-sample reference ID is the algorithm's selection; it is not proof of the spatial cell's biological identity.
+
+## 3. Try the bundled examples
+
+These examples generate only small synthetic data. They show mechanics and are not biological evidence. Each command requires a new destination directory.
+
+### Cell-level mapping and separate identity evaluation
+
+```bash
+spatialmapkit example NEW_CELL_EXAMPLE
+spatialmapkit inspect NEW_CELL_EXAMPLE/mapping.json
+spatialmapkit run NEW_CELL_EXAMPLE/mapping.json
+spatialmapkit evaluate NEW_CELL_EXAMPLE/run_pearson/mapping.json \
+  --identity-truth NEW_CELL_EXAMPLE/identity_truth.json \
+  --output NEW_CELL_EXAMPLE/identity-evaluation.json
+```
+
+This demonstration contains six synthetic spatial cells, twelve references and paired RNA/ATAC/protein measurements. Its planted identity truth is valid only for the generated fixture.
+
+### Spot-capacity mapping and exact capacity check
+
+```bash
+spatialmapkit example-spot NEW_SPOT_EXAMPLE
+spatialmapkit inspect NEW_SPOT_EXAMPLE/mapping.json
+spatialmapkit run NEW_SPOT_EXAMPLE/mapping.json
+```
+
+The fixture has three spots with capacities 2, 0 and 1. Inspect `NEW_SPOT_EXAMPLE/run_cosine/mapping.json`: it should contain exactly three assignments, no assignment to the zero-capacity spot, and no repeated reference ID. `transferred_atac.h5ad` contains original measured rows selected by those IDs. The generated capacity values are a contract fixture, not an observed biological estimate; the example intentionally has no identity-truth file.
+
+## 4. Configure your own data
+
+Mapping inputs are H5AD files with finite, nonnegative measured values and unique stable observation and feature IDs. Paired RNA, ATAC or protein matrices must carry the same reference-cell IDs; row order may differ because transfer aligns by ID. Features are aligned by exact stable IDs unless a separately reviewed feature-link operation is supplied. The core workflow does not silently normalize, fill missing measurements or invent feature correspondences.
+
+Start from the schema shown in the [README configuration example](../README.md#run-from-source). Paths resolve relative to the config file. Keep outputs new and inside the project data/output root when using MCP. For `spot_capacity`, either declare integer `capacities` in spatial row order with `capacity_source`, or use a capacity CSV and all four selector fields: `capacity_file`, `capacity_dataset_id`, `capacity_slice_id` and `capacity_split_id`. CSV rows are joined by `spot_id`, and the selected partition must cover every spatial ID exactly once. `benchmark_truth` is forbidden as a production capacity source.
+
+Run an inspection before execution:
+
+```bash
+spatialmapkit inspect CONFIG.json
+spatialmapkit run CONFIG.json
+```
+
+For long or resource-intensive operations, submit a detached supervised job instead of keeping a terminal session open:
+
+```bash
+spatialmapkit submit CONFIG.json --job-directory NEW_JOB_DIRECTORY
+spatialmapkit job-status NEW_JOB_DIRECTORY
+```
+
+Use the same declared CPU, memory, disk and time budget in the configuration. A failed preflight is a stop condition: address the specific input or budget constraint before submitting again. Do not retry by silently sampling or trimming the reference pool. `job-cancel` checks the recorded process identity before terminating it.
+
+## 5. Read and evaluate results
+
+Keep the mapping output, `run_config.json`, `resource_usage.json`, logs, source audits and code version together. Mapping does not read evaluator truth. Evaluate identity only when suitable identity truth exists:
+
+```bash
+spatialmapkit evaluate MAPPING.json --identity-truth TRUTH.json --output EVALUATION.json
+```
+
+Use `evaluate-modality` or the registered modality-evaluation operation for independently measured held-out features or paired spatial assays. Results report defined metrics and coverage; undefined features and failed cases must remain visible. Label agreement, held-out measurement recovery and resource usage answer different questions. None should be substituted for direct identity accuracy.
+
+## 6. Existing real-data spot example and its limits
+
+The prepared DBiT-Plus example is [`examples/benchmark/gse308167_dbitplus_gsm9239734_cosine_v1.json`](../examples/benchmark/gse308167_dbitplus_gsm9239734_cosine_v1.json); its complete source and capacity rationale, budgets and evaluation caveats are in [`DBITPLUS_SPOT_CAPACITY.md`](DBITPLUS_SPOT_CAPACITY.md). The case uses 1,991 spots with capacities measured from registered CODEX cells, totaling 9,814 slots. Its current setting reserves 48 GiB and permits two hours, so first verify that this resource is available. Use a fresh config/output directory for any new run and keep the evaluator-only label truth outside the mapping config.
+
+This case is useful for real spot-capacity mechanics and measured-resource evidence. Its broad cell-type labels depend on the same single-cell reference and are not independent spatial truth; reported Jensen-Shannon divergence is auxiliary composition agreement, not cell identity accuracy or a method recommendation. Protein transfer is not qualified by this example because a reviewed paired protein reference and cross-assay feature interpretation remain unavailable.
+
+## 7. Common failure messages
+
+- **Not enough reference cells or infeasible support:** verify the task units, full reference axis and native method support. Correct the inputs or method; do not duplicate references or silently reduce the query.
+- **Capacity missing, invalid or from `benchmark_truth`:** supply one nonnegative integer capacity per spot from an allowed, documented source and rerun inspection.
+- **Missing paired IDs or feature mismatch:** repair the input pairing or create a reviewed explicit feature link. Do not align by row order or guess aliases.
+- **Transfer audit fails:** stop evaluation; the transferred matrix does not match the selected reference values by stable ID.
+- **Metric is undefined or coverage is partial:** preserve the undefined status and denominator. Do not coerce undefined values to zero or report only the scored subset without its coverage.
+- **Budget preflight or supervisor stops a job:** inspect the report and measured limit, then choose an explicit resource adjustment or narrower scientifically valid task. Do not launch repeated attempts without a diagnosed change.
+
+## 8. Python, MCP and method developers
+
+Python callers use the same registered operations as the CLI:
+
+```python
+from spatialmapkit import inspect_operation, run_operation
+
+inspection = inspect_operation("mapping.json", operation="mapping")
+result = run_operation("mapping.json", operation="mapping")
+```
+
+Use `submit_operation`, `operation_status` and `cancel_operation` for durable jobs. MCP exposes the same fixed operations under a configured data root; see the project [Skill](../skills/spatialmapkit/SKILL.md) for client tools, path confinement and long-job behavior. MCP does not add a separate mapping algorithm.
+
+Method developers should follow the [developer guide](METHOD_DEVELOPER_GUIDE.md): export native scores and support, preserve frozen axes, disclose project-side adaptations, pin the producer environment, keep truth evaluator-only and use the separate evaluator. Producer declarations are provenance supplied by the developer, not independent verification of the method's upstream behavior.

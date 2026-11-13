@@ -43,6 +43,8 @@ def main(argv=None):
     region.add_argument("--reason", required=True)
     example = commands.add_parser("example", help="create tiny synthetic paired-modality example")
     example.add_argument("directory", type=Path)
+    spot_example = commands.add_parser("example-spot", help="create tiny synthetic spot-capacity example")
+    spot_example.add_argument("directory", type=Path)
     reconstruction_example = commands.add_parser("example-reconstruction", help="construct tiny Bin2cell mask/grid example")
     reconstruction_example.add_argument("directory", type=Path)
     mcp = commands.add_parser("serve-mcp", help="stdio MCP tools confined to an explicit data root")
@@ -500,6 +502,9 @@ def main(argv=None):
         elif args.command == "example":
             from .examples import create_example
             result = create_example(args.directory)
+        elif args.command == "example-spot":
+            from .examples import create_spot_example
+            result = create_spot_example(args.directory)
         elif args.command in {"inspect-operation", "run-operation"}:
             from .api import inspect_operation, run_operation
             result = (inspect_operation(args.config, operation=args.operation)
