@@ -4,6 +4,8 @@ Development-stage toolkit for unique reference-cell mapping and auditable paired
 
 ## Working core
 
+Method candidates and the evidence required before recommendation are tracked in [docs/METHOD_SELECTION.md](docs/METHOD_SELECTION.md).
+
 - Cell mapping: one distinct observed reference cell per spatial cell; unused references allowed.
 - Spot mapping: separately declared integer capacities, with no reference reuse.
 - Explicit candidate support, exact maximum-score assignment and honest infeasibility.
