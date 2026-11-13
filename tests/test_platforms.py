@@ -7,7 +7,7 @@ import pytest
 
 from spatialmapkit.errors import ContractError
 from spatialmapkit.platforms import (canonical_table, execute_import, load_import_config,
-    link_xenium_boundaries, inspect_import, inspect_stereoseq_layout)
+    link_xenium_boundaries, inspect_import, inspect_stereoseq_layout, validate_stereoseq_axes)
 from spatialmapkit.source_audit import audit_h5ad_import
 
 
@@ -133,6 +133,30 @@ def test_stereoseq_preflight_allows_cellbin_only_when_square_bins_disabled(tmp_p
     assert result["read_square_bin"] is False
 
 
+def test_stereoseq_rejects_positional_cell_or_gene_mismatch(tmp_path):
+    import h5py
+
+    root = tmp_path / "stereo"
+    (root / "041.cellcut").mkdir(parents=True)
+    (root / "051.cellcluster").mkdir()
+    with h5py.File(root / "041.cellcut" / "sample.cellbin.gef", "w") as f:
+        group = f.create_group("cellBin")
+        group.create_dataset("cell", data=np.array([(1,), (2,)], dtype=[("id", "i8")]))
+        group.create_dataset("gene", data=np.array([(b"g1",), (b"g2",)], dtype=[("gene", "S8")]))
+    path = root / "051.cellcluster" / "sample.cell.cluster.h5ad"
+    data = ad.AnnData(np.ones((2, 2)), obs=pd.DataFrame(index=["1", "2"]),
+                      var=pd.DataFrame(index=["g1", "g2"]))
+    data.write_h5ad(path)
+    assets = inspect_stereoseq_layout(root, {"reader_options": {"read_square_bin": False}})
+    assert validate_stereoseq_axes(root, assets)["exact_order_match"] is True
+    data[[1, 0], :].copy().write_h5ad(path)
+    with pytest.raises(ContractError, match="must match exactly"):
+        validate_stereoseq_axes(root, assets)
+    data[:, [1, 0]].copy().write_h5ad(path)
+    with pytest.raises(ContractError, match="must match exactly"):
+        validate_stereoseq_axes(root, assets)
+
+
 def test_stereoseq_inspect_reports_selected_native_assets(tmp_path, monkeypatch):
     root = tmp_path / "stereo"
     (root / "041.cellcut").mkdir(parents=True)
@@ -148,9 +172,11 @@ def test_stereoseq_inspect_reports_selected_native_assets(tmp_path, monkeypatch)
         "reader_options": {"read_square_bin": True}}
     monkeypatch.setattr("spatialmapkit.platforms.version", lambda _: "0.7.1")
     monkeypatch.setattr("spatialmapkit.platforms.preflight", lambda *args: {"fits": True})
+    monkeypatch.setattr("spatialmapkit.platforms.validate_stereoseq_axes", lambda *args: {"exact_order_match": True})
     report = inspect_import(config)
     assert report["stereoseq_assets"]["cellbin_gef"] == "sample.cellbin.gef"
     assert report["stereoseq_assets"]["square_bin_gef"] == "sample.gef"
+    assert report["stereoseq_assets"]["axis_validation"]["exact_order_match"] is True
     assert report["coordinate_calibration_verified"] is False
 
 

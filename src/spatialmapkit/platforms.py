@@ -137,6 +137,7 @@ def inspect_import(config):
     result = dict(report, platform=config["platform"], export_version=config["export_version"],
                   coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False)
     if stereoseq_assets is not None:
+        stereoseq_assets["axis_validation"] = validate_stereoseq_axes(source, stereoseq_assets)
         result["stereoseq_assets"] = stereoseq_assets
     return result
 
@@ -168,6 +169,44 @@ def inspect_stereoseq_layout(source, config):
     return {"reader": "spatialdata-io==0.7.1.stereoseq", "cellbin_gef": cellbin[0],
             "cell_cluster_h5ad": cell_tables[0], "square_bin_gef": square_bins[0] if square_bins else None,
             "read_square_bin": read_square_bin, "source_layout_validated": True}
+
+
+def validate_stereoseq_axes(source, assets):
+    """Reject positional attachment unless cell and gene axes match the GEF."""
+    import h5py
+
+    root = Path(source)
+    table = ad.read_h5ad(root / "051.cellcluster" / assets["cell_cluster_h5ad"], backed="r")
+    try:
+        with h5py.File(root / "041.cellcut" / assets["cellbin_gef"], "r") as gef:
+            cells, genes = gef["cellBin/cell"], gef["cellBin/gene"]
+            if not cells.dtype.names or not genes.dtype.names:
+                raise ContractError("Stereo-seq GEF cell and gene axes must be named records")
+            cell_values = cells.fields(cells.dtype.names[0])[:]
+            gene_values = genes.fields(genes.dtype.names[0])[:]
+
+        def strings(values):
+            return [value.decode("utf-8") if isinstance(value, (bytes, np.bytes_)) else str(value)
+                    for value in values]
+
+        gef_cells, gef_genes = strings(cell_values), strings(gene_values)
+        if len(set(gef_cells)) != len(gef_cells) or len(set(gef_genes)) != len(gef_genes):
+            raise ContractError("Stereo-seq GEF cell and gene IDs must be unique")
+        cell_candidates = {"obs_names": strings(table.obs_names)}
+        for column in ("cellID", "id"):
+            if column in table.obs:
+                cell_candidates[f"obs.{column}"] = strings(table.obs[column])
+        gene_candidates = {"var_names": strings(table.var_names)}
+        if "geneName" in table.var:
+            gene_candidates["var.geneName"] = strings(table.var["geneName"])
+        cell_match = next((name for name, ids in cell_candidates.items() if ids == gef_cells), None)
+        gene_match = next((name for name, ids in gene_candidates.items() if ids == gef_genes), None)
+        if cell_match is None or gene_match is None:
+            raise ContractError("Stereo-seq H5AD and GEF cell/gene IDs must match exactly in source order")
+        return {"cell_axis": cell_match, "gene_axis": gene_match,
+                "cells": len(gef_cells), "genes": len(gef_genes), "exact_order_match": True}
+    finally:
+        table.file.close()
 
 
 def canonical_table(table, config):
@@ -290,6 +329,9 @@ def execute_import(config):
                 options = dict(config["reader_options"])
                 if config["platform"] in {"visium", "visium_hd", "cosmx", "stereoseq"}:
                     options["dataset_id"] = config["dataset_id"]
+                if config["platform"] == "stereoseq":
+                    assets = inspect_stereoseq_layout(config["source"], config)
+                    source_adapter = {"stereoseq_axis_validation": validate_stereoseq_axes(config["source"], assets)}
                 sdata = getattr(io, config["platform"])(config["source"], **options)
             name = config.get("table_key")
             if name is None:
