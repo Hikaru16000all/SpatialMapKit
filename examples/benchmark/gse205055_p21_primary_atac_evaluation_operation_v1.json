@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "gse205055_p21_primary_atac_evaluator_v1.json",
+  "output": "../../../outputs/gse205055_p21_primary_atac_evaluation_v1",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 1
+  }
+}
