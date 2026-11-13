@@ -41,7 +41,7 @@ spatialmapkit audit-dataset-paths her2st_A1_spot_capacity --data-root /data/linz
 
 The h5py 3.15.1 pin has a CPython 3.12 Linux wheel on [PyPI](https://pypi.org/project/h5py/3.15.1/). `--only-binary=:all:` makes installation fail clearly if a compatible wheel is unavailable instead of compiling native dependencies implicitly. The editable install uses the setuptools version pinned in the lock.
 
-An earlier core lock was installed and exercised in WSL2 with CPython 3.12.14; the current lock still needs a fresh WSL2 check. If the distribution does not provide Python 3.12, `uv` can install it without changing the system Python:
+The current Linux core lock was installed into a fresh isolated WSL2 CPython 3.12.16 environment on 2026-11-13; all locked/project packages installed, `uv pip check` passed, and the CLI registry commands ran. Repeat this installation after changing the lock. If the distribution does not provide Python 3.12, `uv` can install it without changing the system Python:
 
 ```bash
 uv python install 3.12
@@ -52,7 +52,7 @@ uv pip check --python runtime/core-wsl-py312/bin/python
 runtime/core-wsl-py312/bin/spatialmapkit methods
 ```
 
-The earlier WSL2 check covered the then-current Linux core lock and CLI. Optional method, MCP, platform and segmentation environments remain separate qualifications. Exercise the bundled paired demo and its separate identity evaluator with:
+The core check does not qualify optional method, MCP-host, platform or segmentation environments, and it does not complete the clean-environment user workflow. Exercise the bundled paired demo and its separate identity evaluator with:
 
 ```bash
 runtime/core-wsl-py312/bin/spatialmapkit example NEW_DIRECTORY
