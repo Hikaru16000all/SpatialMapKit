@@ -122,7 +122,10 @@ def inspect_run(config):
         graph = Path(config["score_graph"])
         with zipfile.ZipFile(graph / "edges.npz") as archive:
             edge_bytes = sum(item.file_size for item in archive.infolist())
-        estimated = edge_bytes * 24 + (ns + nr) * max(gs, gr) * 32 + 256 * 1024**2
+        storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
+        expansion = int(max(config["capacities"])) if config["task"] == "spot_capacity" else 1
+        estimated = (sum(item["working_bytes"] for item in storage)
+                     + edge_bytes * 24 * expansion + (ns + nr) * 512 + 256 * 1024**2)
     elif config["method"] == "cosine" or (config["method"] == "pearson"
             and all(matrix_storage(config[key])["sparse"] for key in ("spatial", "reference"))):
         storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
@@ -182,13 +185,21 @@ def execute(config):
                       "truth_read": False, "reference_pool_subsampled": False}
         if config["method"] == "native_score_graph":
             from .score_io import read_score_graph
-            from .sparse_matching import assign_sparse_cells
+            from .sparse_matching import assign_sparse_cells, assign_sparse_spots
             row_edges, column_edges, edge_scores, graph_manifest = read_score_graph(
                 config["score_graph"], spatial.obs_names.tolist(), reference.obs_names.tolist())
             provenance.update(native_score_manifest=graph_manifest, method_status="developer_interchange",
                               score_semantics=graph_manifest["score_semantics"])
-            result = assign_sparse_cells(row_edges, column_edges, edge_scores,
-                spatial.obs_names.tolist(), reference.obs_names.tolist(), provenance=provenance)
+            if config["task"] == "cell_unique":
+                result = assign_sparse_cells(row_edges, column_edges, edge_scores,
+                    spatial.obs_names.tolist(), reference.obs_names.tolist(), provenance=provenance)
+            else:
+                capacity_provenance = config.get("capacity_provenance")
+                if capacity_provenance:
+                    provenance["capacity_input"] = capacity_provenance
+                result = assign_sparse_spots(row_edges, column_edges, edge_scores,
+                    spatial.obs_names.tolist(), reference.obs_names.tolist(), config["capacities"],
+                    capacity_source=config["capacity_source"], provenance=provenance)
             np.savez_compressed(output / "native_scores.npz", row_indices=row_edges,
                 column_indices=column_edges, scores=edge_scores,
                 spatial_ids=np.asarray(spatial.obs_names, dtype=str),

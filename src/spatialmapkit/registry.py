@@ -13,7 +13,7 @@ METHODS = {
                         "output_bytes": 1900817289,
                         "scope": "engineering run only; no independent identity truth or convergence evidence"}]},
     "native_score_graph": {"status": "developer_interchange", "source": "project", "version": "1",
-                           "tasks": ["cell_unique"],
+                           "tasks": ["cell_unique", "spot_capacity"],
                            "environment_locks": {"linux": "environments/core-linux-py312.lock"},
                            "environment_records": {"windows": "environments/core-win-py313.txt"},
                            "environment_record_scope": "Windows file records tested direct dependency versions; it is not a portable resolved lock",

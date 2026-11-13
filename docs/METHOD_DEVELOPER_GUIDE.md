@@ -4,7 +4,7 @@ SpatialMapKit accepts predictions from an external method through a native score
 
 ## Scope of the contract
 
-This interface supports `cell_unique`. Every query ID must be assigned to a distinct observed reference ID. A score graph records candidate support and native scores; it does not claim that a selected cross-sample reference ID is the biological identity of a spatial cell. Methods that predict spot composition, cell abundance, or soft expression alignment do not satisfy this interface unless the method itself defines a defensible cell-level score and the unique decoder is disclosed as a separate adaptation.
+This interface supports `cell_unique` and `spot_capacity`. For `cell_unique`, every spatial cell receives one distinct observed reference cell. For `spot_capacity`, each spot receives its declared nonnegative integer capacity and selected reference IDs remain globally unique; zero-capacity spots remain on the spatial axis without receiving a cell. A score graph records candidate support and native scores; it does not claim that a selected cross-sample reference ID is the biological identity of a spatial cell. Methods that predict only spot composition, cell abundance, or soft expression alignment do not satisfy this interface unless the method supplies a defensible score graph. The project decoder is a separately reported adaptation.
 
 The interface never executes arbitrary plugin code. Developers install and run their method in a separate, pinned environment, then pass its output to SpatialMapKit. The toolkit records producer-declared provenance and validates the score graph; producer declarations are not an independent attestation of upstream source or training behavior.
 
@@ -17,7 +17,7 @@ python examples/method_plugin/native_score_graph.py \
   --h5ad SPATIAL.h5ad REFERENCE.h5ad SCORE_GRAPH_DIRECTORY
 ```
 
-The example computes complete-support cosine scores over exactly shared feature IDs. It is a mechanics example, not a method recommendation. A real producer replaces only the scoring step with the external method's native output. It must preserve the complete frozen spatial and reference ID axes, retain the method's native scores and candidate support, and disclose any feature filter, candidate restriction, normalization, decoding, or other adaptation.
+The example computes complete-support cosine scores over exactly shared feature IDs. It is a mechanics example, not a method recommendation. A real producer replaces only the scoring step with the external method's native output. It must preserve the complete frozen spatial and reference ID axes, retain the method's native scores and candidate support, and disclose any feature filter, candidate restriction, normalization, decoding, or other adaptation. For spot-capacity mappings, pass the reviewed capacity file or explicit capacities in the mapping configuration; the exact sparse decoder expands each declared slot over the method's supported edges and reports the expanded edge count and capacity source.
 
 The producer should write the score graph with `spatialmapkit.score_io.write_score_graph` and record:
 
