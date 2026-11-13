@@ -208,7 +208,7 @@ DATASETS = [
                 "imported_h5ad": "outputs/stereoseq_c04144d5_cellbin_gef_v3/spatial.h5ad",
                 "source_audit": "outputs/stereoseq_c04144d5_cellbin_gef_v3/source_audit.json"},
      "availability": "existing_gs150", "use": ["native_cellbin_gef_import", "cell_boundary_preservation"],
-     "evidence": "official_native_gef_header_and_axes_review",
+     "evidence": "source_audit_exact_counts_axes_coordinates_and_boundaries",
      "identity_truth": False,
      "limitations": "one official mouse-brain export; cell-bin import and geometry preservation do not establish segmentation accuracy, image registration or mapping performance"},
     {"id": "pbmc_10k_rna_protein_source", "path": "data/pbmc_10k_protein_v3", "platform": "10x Chromium RNA plus antibody-derived tags",
