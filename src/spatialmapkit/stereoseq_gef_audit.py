@@ -9,7 +9,8 @@ from .errors import ContractError
 from .workflow import write_json
 
 
-def audit_cellbin_import(source_gef, imported_h5ad, *, dataset_id, output=None, block_rows=2048):
+def audit_cellbin_import(source_gef, imported_h5ad, *, dataset_id, output=None, block_rows=2048,
+                         observation_id_strategy="source_cell_id"):
     """Compare every imported count and source identity/geometry field to the GEF."""
     import h5py
 
@@ -20,15 +21,26 @@ def audit_cellbin_import(source_gef, imported_h5ad, *, dataset_id, output=None, 
         table = ad.read_h5ad(imported_h5ad, backed="r")
         try:
             return _audit_open_tables(gef, table, source_gef, imported_h5ad,
-                                      dataset_id=dataset_id, output=output, block_rows=block_rows)
+                                      dataset_id=dataset_id, output=output, block_rows=block_rows,
+                                      observation_id_strategy=observation_id_strategy)
         finally:
             table.file.close()
 
 
-def _audit_open_tables(gef, table, source_gef, imported_h5ad, *, dataset_id, output, block_rows):
+def _audit_open_tables(gef, table, source_gef, imported_h5ad, *, dataset_id, output, block_rows,
+                       observation_id_strategy):
     group = gef["cellBin"]
     cells, genes = group["cell"][:], group["gene"][:]
-    cell_ids = [f"{dataset_id}:{int(value)}" for value in cells["id"]]
+    if observation_id_strategy == "source_cell_id":
+        cell_ids = [f"{dataset_id}:{int(value)}" for value in cells["id"]]
+    elif observation_id_strategy == "spatial_coordinate":
+        cell_ids = [f"{dataset_id}:xy:{int(x)}:{int(y)}" for x, y in zip(cells["x"], cells["y"])]
+        if len(set(cell_ids)) != len(cell_ids):
+            raise ContractError("source Stereo-seq cell coordinates are not unique for coordinate observation IDs")
+    else:
+        raise ContractError("unsupported Stereo-seq observation ID strategy")
+    if len(set(cell_ids)) != len(cell_ids):
+        raise ContractError("source Stereo-seq observation IDs are not unique")
     gene_ids = [value.decode("utf-8") if isinstance(value, (bytes, np.bytes_)) else str(value)
                 for value in genes["geneID"]]
     if table.shape != (len(cells), len(genes)):
@@ -39,6 +51,10 @@ def _audit_open_tables(gef, table, source_gef, imported_h5ad, *, dataset_id, out
             table.obs["source_gef_cell_id"].to_numpy(), cells["id"].astype(np.uint64)):
         raise ContractError("imported Stereo-seq source cell IDs differ from source GEF")
     expected_coordinates = np.column_stack((cells["x"], cells["y"]))
+    if ("observation_id_strategy" not in table.uns.get("spatialmapkit_stereoseq_gef", {})
+            or table.uns["spatialmapkit_stereoseq_gef"]["observation_id_strategy"]
+            != observation_id_strategy):
+        raise ContractError("imported Stereo-seq observation ID strategy differs from audit declaration")
     if "spatial" not in table.obsm or not np.array_equal(table.obsm["spatial"], expected_coordinates):
         raise ContractError("imported Stereo-seq centroids differ from source GEF coordinates")
     expected_names = [value.decode("utf-8") if isinstance(value, (bytes, np.bytes_)) else str(value)
@@ -80,6 +96,8 @@ def _audit_open_tables(gef, table, source_gef, imported_h5ad, *, dataset_id, out
         raise ContractError(f"imported Stereo-seq matrix differs from source in {mismatched_values} entries")
     report = {"status": "passed", "audit": "stereoseq_cellbin_gef_exact_source_audit_v1",
         "source_gef": str(source_gef), "imported_h5ad": str(imported_h5ad),
+        "observation_id_strategy": observation_id_strategy,
+        "observation_ids_unique": True,
         "observations": len(cells), "features": len(genes), "nonzero_entries": compared_entries,
         "cell_ids_and_order_exact": True, "stable_gene_ids_and_order_exact": True,
         "integer_counts_exact": True, "coordinate_values_exact": True,

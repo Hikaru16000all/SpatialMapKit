@@ -41,6 +41,11 @@ def test_generic_import_preserves_values_stable_ids_and_units(tmp_path):
     assert report["coordinate_calibration_verified"] is False
 
 
+def test_stereoseq_coordinate_observation_ids_are_restricted_to_direct_cellbin_gef(tmp_path):
+    with pytest.raises(ContractError, match="only for direct Stereo-seq CellBin GEF"):
+        load_import_config(config_for(tmp_path, observation_id_strategy="spatial_coordinate"))
+
+
 def test_import_records_declared_segmentation_metadata_without_claiming_validation(tmp_path):
     source = table()
     source.write_h5ad(tmp_path / "input.h5ad")
@@ -265,6 +270,17 @@ def test_stereoseq_direct_cellbin_gef_import_preserves_axes_counts_and_boundarie
     assert imported.obsm["spatial"].tolist() == [[10, 20], [11, 21]]
     assert imported.obsm["cell_border_delta"].shape == (2, 32, 2)
     assert imported.obsm["cell_border_valid"].sum(axis=1).tolist() == [3, 3]
+
+    coordinate_config = load_import_config(config_for(tmp_path, platform="stereoseq", source=str(source),
+        output=str(output_parent / "coordinate_import"), dataset_id="sample",
+        export_version="SAW 8.1 / GEF format 4", spatial_unit="cell", coordinate_unit="source_unit",
+        coordinate_system="GEF cell centroid grid", estimated_memory_gib=0.01,
+        observation_id_strategy="spatial_coordinate"))
+    coordinate_result = execute_import(coordinate_config)
+    coordinate_imported = ad.read_h5ad(output_parent / "coordinate_import" / "spatial.h5ad")
+    assert coordinate_result["source_audit"]["observation_id_strategy"] == "spatial_coordinate"
+    assert coordinate_imported.obs_names.tolist() == ["sample:xy:10:20", "sample:xy:11:21"]
+    assert coordinate_imported.obs["source_gef_cell_id"].tolist() == [0, 1]
 
 
 def test_stereoseq_read_square_bin_option_must_be_boolean(tmp_path):

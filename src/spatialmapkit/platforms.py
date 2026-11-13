@@ -34,7 +34,7 @@ def load_import_config(path):
                 "spatial_unit", "coordinate_unit", "coordinate_system", "estimated_memory_gib"}
     allowed = required | {"reader_options", "coordinate_key", "coordinate_file", "coordinate_id_column",
         "coordinate_columns", "table_key", "feature_id_column", "save_spatialdata", "budget",
-        "segmentation_metadata"}
+        "segmentation_metadata", "observation_id_strategy"}
     if not isinstance(config, dict) or not required <= set(config) or set(config) - allowed:
         raise ContractError("platform import config has missing or unknown fields")
     if config["schema_version"] != 1 or config["platform"] not in READER_OPTIONS:
@@ -81,6 +81,16 @@ def load_import_config(path):
         if not isinstance(config[key], str) or not config[key]:
             raise ContractError("source/output paths required")
         config[key] = str((path.parent / config[key]).resolve())
+    direct_cellbin_gef = (config["platform"] == "stereoseq" and Path(config["source"]).is_file()
+                          and Path(config["source"]).name.endswith(".cellbin.gef"))
+    id_strategy = config.get("observation_id_strategy")
+    if id_strategy is None:
+        id_strategy = "source_cell_id" if direct_cellbin_gef else "native_observation_id"
+    elif not direct_cellbin_gef:
+        raise ContractError("observation_id_strategy is supported only for direct Stereo-seq CellBin GEF imports")
+    elif id_strategy not in {"source_cell_id", "spatial_coordinate"}:
+        raise ContractError("observation_id_strategy must be source_cell_id or spatial_coordinate")
+    config["observation_id_strategy"] = id_strategy
     # Path-valued reader overrides resolve relative to the source directory.
     for key in {"fullres_image_file", "tissue_positions_file", "scalefactors_file",
                 "expression_file", "metadata_file"} & set(options):
@@ -150,7 +160,8 @@ def inspect_import(config):
         estimated_bytes = max(estimated_bytes, stereoseq_assets["estimated_working_bytes"])
     report = preflight(estimated_bytes, Budget(**config.get("budget", {})), output.parent)
     result = dict(report, platform=config["platform"], export_version=config["export_version"],
-                  coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False)
+                  coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False,
+                  observation_id_strategy=config.get("observation_id_strategy", "source_cell_id"))
     if stereoseq_assets is not None and not native_cellbin_gef:
         stereoseq_assets["axis_validation"] = validate_stereoseq_axes(source, stereoseq_assets)
         result["stereoseq_assets"] = stereoseq_assets
@@ -308,7 +319,13 @@ def read_stereoseq_cellbin_gef(config):
         coordinates = np.column_stack((cells["x"], cells["y"])).astype(np.float64)
         if not np.isfinite(coordinates).all():
             raise ContractError("Stereo-seq GEF contains non-finite cell coordinates")
-        ids = [f"{config['dataset_id']}:{int(value)}" for value in cell_ids]
+        id_strategy = config.get("observation_id_strategy", "source_cell_id")
+        if id_strategy == "spatial_coordinate":
+            ids = [f"{config['dataset_id']}:xy:{int(x)}:{int(y)}"
+                   for x, y in zip(cells["x"], cells["y"])]
+        else:
+            ids = [f"{config['dataset_id']}:{int(value)}" for value in cell_ids]
+        checked_ids(ids, "Stereo-seq observation IDs")
         obs = pd.DataFrame({"source_gef_cell_id": cell_ids,
             "source_cluster_id": cells["clusterID"] if "clusterID" in cells.dtype.names else np.zeros(len(cells), dtype=np.uint32),
             "source_cell_area": cells["area"] if "area" in cells.dtype.names else np.zeros(len(cells), dtype=np.uint32),
@@ -333,7 +350,8 @@ def read_stereoseq_cellbin_gef(config):
             "duplicate_gene_names_retained_as_metadata": len(set(gene_names)) != len(gene_names),
             "cell_border_source": "cellBin/cellBorder delta vertices; 32767,32767 denotes padding",
             "coordinate_resolution_nm": int(np.asarray(gef.attrs["resolution"]).reshape(-1)[0]),
-            "coordinate_transform": "raw GEF center coordinates; no transform applied"}
+            "coordinate_transform": "raw GEF center coordinates; no transform applied",
+            "observation_id_strategy": id_strategy}
         table.uns["spatialmapkit_stereoseq_gef"] = report
     return table, report
 
@@ -411,6 +429,7 @@ def canonical_table(table, config):
         "spatial_unit": config["spatial_unit"], "coordinate_unit": config["coordinate_unit"],
         "coordinate_system": config["coordinate_system"], "source_coordinate_key": key,
         "coordinate_calibration_status": "declared_not_independently_verified",
+        "observation_id_strategy": config.get("observation_id_strategy", "source_cell_id"),
         "feature_id_source": feature_column or "reader_index", "source": config["source"],
         "segmentation_provenance": "source_provided" if config["spatial_unit"] == "cell" else "not_cell_segmented",
         "segmentation_metadata": config.get("segmentation_metadata"),
@@ -525,7 +544,8 @@ def execute_import(config):
         if config["platform"] == "stereoseq" and Path(config["source"]).is_file():
             from .stereoseq_gef_audit import audit_cellbin_import
             source_audit = audit_cellbin_import(config["source"], output / "spatial.h5ad",
-                dataset_id=config["dataset_id"], output=output / "source_audit.json")
+                dataset_id=config["dataset_id"], output=output / "source_audit.json",
+                observation_id_strategy=config.get("observation_id_strategy", "source_cell_id"))
         elements = {}
         if sdata is not None:
             elements = {name: list(getattr(sdata, name)) for name in ("images", "labels", "shapes", "points", "tables")}
@@ -537,6 +557,7 @@ def execute_import(config):
             "segmentation_metadata": config.get("segmentation_metadata"),
             "segmentation_metadata_status": ("provided_not_independently_validated"
                 if config.get("segmentation_metadata") is not None else "not_provided"),
+            "observation_id_strategy": config.get("observation_id_strategy", "source_cell_id"),
             "spatialdata_saved": sdata is not None and config.get("save_spatialdata", True),
             "annotation_adapter": annotation_adapter, "source_adapter": source_adapter,
             "source_audit": source_audit,
