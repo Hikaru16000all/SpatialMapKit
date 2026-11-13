@@ -18,6 +18,12 @@ Updated 2026-11-13. This document separates methods that the package can execute
 
 ## Candidates to qualify
 
+### Spatial RNA/ATAC candidate: Slide-tags melanoma
+
+The eSpatial authors' [v1.0 redistribution](https://zenodo.org/records/15383127) includes Slide-tags melanoma RDS objects. The archive is at `/data/linzishu/spatialmapkit/data/slidetags_melanoma_espatial_v1/`; its four relevant RDS files were also transferred to `E:\SpatialMapKit\slidetags_melanoma_espatial_v1` and read with local R/Matrix and SeuratObject. The actual objects contain 1,992 cells, 36,601 RNA features and 53,401 ATAC peaks; all four RNA, ATAC, coordinate and metadata cell axes contain the same 1,992 unique IDs in the same order. Both sparse matrices contain nonnegative integer-valued stored entries; this alone does not prove the full raw-count provenance. The coordinates contain two columns; their physical units and registration remain to be established. The RDS contents differ from the 2,535-cell/53,451-peak figures reported for another description of this dataset; the actual versioned files govern this case.
+
+This is a promising measured spatial ATAC case, not yet a qualified benchmark. Before any method comparison, freeze a disjoint query/reference split with the reference at least as large as the query, source/version and feature axes, independent ATAC metrics and coverage, and clarify count and coordinate semantics. Reference and query come from the same source and disjoint cells, so matching cannot be scored as true identity and this case is not independent-donor replication. The gs150 isolated RDS environment did not finish installation; local R inspection is evidence of readability only, not a reproducible server pipeline.
+
 | Candidate | Mechanism and input limits | Initial task fit | Required gate before implementation or recommendation |
 |---|---|---|---|
 | SIMO | GPL-3.0 probabilistic multi-omics alignment using optimal transport. The reviewed v1.0.0 source emits a dense spot-by-cell transport plan. | Spot-capacity candidate only when raw-count provenance is valid and source capacities are supplied. It is not a direct cell-identity route. | Initial source audit is complete; see below. Before running, disclose the publisher's filtered count-model input and verify its suitability, produce a bounded memory preflight for SIMO's dense graph distances and plan, preserve every positive native transport edge, use the project's exact capacity decoder, and identify evaluation independent of the mapping reference. |
