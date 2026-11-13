@@ -4,6 +4,7 @@ import json
 import pytest
 
 from spatialmapkit.errors import ContractError
+from spatialmapkit.api import list_methods
 from spatialmapkit.mcp_server import MappingTools, serve
 
 
@@ -52,3 +53,20 @@ def test_result_alone_is_not_supervisor_verified_success(tmp_path):
     reviewed = api.call("get_run_status", {"run_directory": "run"})
     assert reviewed["state"] == "completed"
     assert reviewed["visual_review.json"]["decision"] == "failed"
+
+
+def test_method_catalog_exposes_qualification_and_task_requirements():
+    catalog = list_methods()
+    methods = {item["id"]: item for item in catalog["methods"]}
+    assert set(methods) == {"scvi_latent", "native_score_graph", "pearson", "cosine", "tangram"}
+    for item in methods.values():
+        assert item["qualification"]
+        assert item["evidence_level"]
+        assert item["input_requirements"]
+        assert set(item["eligibility_by_task"]) == {"cell_unique", "spot_capacity"}
+        assert item["recommended_best"] is False
+    assert methods["scvi_latent"]["eligibility_by_task"]["spot_capacity"] == "unsupported"
+    assert methods["pearson"]["qualification"] == "comparator_only"
+    assert methods["cosine"]["qualification"] == "comparator_only"
+    assert methods["native_score_graph"]["qualification"] == "interchange_only"
+    assert catalog["formal_recommendation_evidence"].endswith("no formal recommendation")
