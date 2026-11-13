@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "platform": "xenium",
+  "source": "../../../data/xenium_breast_sample2_focus_v1",
+  "output": "../../../outputs/xenium_breast_preview_focus_v1",
+  "dataset_id": "10x_xenium_breast_preview_sample2_focus",
+  "export_version": "xenium-1.4.0.6",
+  "spatial_unit": "cell",
+  "coordinate_unit": "micrometer",
+  "coordinate_system": "xenium_native_cell_centroids",
+  "estimated_memory_gib": 8,
+  "reader_options": {
+    "cells_boundaries": true, "nucleus_boundaries": true, "cells_labels": false,
+    "nucleus_labels": false, "cells_as_circles": false, "transcripts": false,
+    "morphology_mip": false, "morphology_focus": true, "aligned_images": false,
+    "cells_table": true, "gex_only": true
+  },
+  "save_spatialdata": true,
+  "budget": {"memory_gib": 12, "disk_gib": 1, "threads": 1, "timeout_seconds": 1800, "max_output_gib": 5}
+}
