@@ -9,14 +9,14 @@ from pathlib import Path
 from audit_gse186078_b6_wt_reference import SAMPLES, TARGETS, _normalize_target
 
 
-def build(audit_path, panel_path, matrix_root, output_path, code_version):
+def build(audit_path, panel_path, matrix_root, metadata_root, output_path, code_version):
     audit = json.loads(Path(audit_path).read_text(encoding="utf-8"))
     if audit.get("status") != "admitted_for_preparation" or not audit.get("all_candidate_targets_measured_in_every_library"):
         raise ValueError("source count audit has not admitted the seven-library cohort")
     common_ids = None
     names_by_sample = []
     for gsm, library in SAMPLES:
-        feature_path = Path(matrix_root) / f"{gsm}_{library}_features.tsv.gz"
+        feature_path = Path(metadata_root) / f"{gsm}_{library}_features.tsv.gz"
         with gzip.open(feature_path, "rt", encoding="utf-8", newline="") as stream:
             rows = list(csv.reader(stream, delimiter="\t"))
         sample_names = {row[0]: row[1] for row in rows if len(row) == 3 and row[2] == "Gene Expression"}
@@ -56,11 +56,13 @@ def main():
     parser.add_argument("audit")
     parser.add_argument("panel")
     parser.add_argument("matrix_root")
+    parser.add_argument("metadata_root")
     parser.add_argument("output")
     parser.add_argument("--code-version", required=True)
     parser.add_argument("--write", required=True)
     args = parser.parse_args()
-    config = build(args.audit, args.panel, args.matrix_root, args.output, args.code_version)
+    config = build(args.audit, args.panel, args.matrix_root, args.metadata_root,
+                   args.output, args.code_version)
     Path(args.write).write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"sample_count": len(config["samples"]),
                       "rna_feature_count": len(config["rna_feature_ids"]),
