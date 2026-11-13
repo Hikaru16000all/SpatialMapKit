@@ -6,6 +6,7 @@ import pandas as pd
 from scipy import io, sparse
 
 from spatialmapkit.slidetags_split import execute_split, load_split_config
+from spatialmapkit.mcp_server import MappingTools
 
 
 def test_disjoint_split_preserves_paired_values_and_hides_truth(tmp_path, monkeypatch):
@@ -26,6 +27,8 @@ def test_disjoint_split_preserves_paired_values_and_hides_truth(tmp_path, monkey
               "budget": {"memory_gib": 3}}
     (tmp_path / "config.json").write_text(json.dumps(config))
     monkeypatch.setattr(np, "__version__", "2.0.2")
+    inspection = MappingTools(tmp_path).call("inspect_operation", {"config_path": "config.json", "operation": "slidetags_split_prepare"})
+    assert inspection["operation"] == "slidetags_split_prepare"
     report = execute_split(load_split_config(tmp_path / "config.json"))
     query = ad.read_h5ad(tmp_path / "output/inputs/query_rna.h5ad")
     reference = ad.read_h5ad(tmp_path / "output/inputs/reference_rna.h5ad")
