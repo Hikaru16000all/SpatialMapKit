@@ -82,9 +82,9 @@ def inspect_cohort_audit(config):
     for assay in ("rna", "protein"):
         if not (reference / f"reference_{assay}.h5ad").is_file():
             raise ContractError(f"cohort reference lacks {assay} H5AD")
-    from .paired_cohort import _inspect_sources
+    from .paired_cohort import inspect_cohort
     cohort_config = dict(config, output=str(output.parent / (output.name + ".preflight")))
-    inspection = _inspect_sources(cohort_config)
+    inspection = inspect_cohort(cohort_config)
     inspection["operation"] = "paired_cohort_audit"
     inspection["reference"] = str(reference)
     inspection["audit_report"] = str(output / "result.json")
