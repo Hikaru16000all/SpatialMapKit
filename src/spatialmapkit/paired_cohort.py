@@ -147,12 +147,15 @@ def _inspect_sources(config):
 
 
 def inspect_cohort(config):
-    return dict(_inspect_sources(config), operation="paired_cohort_prepare",
+    result = _inspect_sources(config)
+    result.pop("rna_feature_names", None)
+    result.pop("protein_feature_names", None)
+    return dict(result, operation="paired_cohort_prepare",
                 claim="preflight only; cross-sample IDs are namespaced algorithmic units, not true spatial cell identities")
 
 
 def prepare_paired_cohort(config):
-    inspection = inspect_cohort(config)
+    inspection = _inspect_sources(config)
     output = Path(config["output"])
     output.mkdir()
     sample_ids, rna_blocks, protein_blocks, obs_rows = [], [], [], []
