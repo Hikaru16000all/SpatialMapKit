@@ -104,6 +104,7 @@ def test_stereoseq_reader_preflight_requires_unambiguous_cell_assets_and_optiona
     (root / "041.cellcut").mkdir(parents=True)
     (root / "051.cellcluster").mkdir()
     (root / "04.tissuecut").mkdir()
+    (root / "03.register").mkdir()
     (root / "041.cellcut" / "sample.cellbin.gef").touch()
     (root / "051.cellcluster" / "sample.cell.cluster.h5ad").touch()
     config = {"reader_options": {"read_square_bin": True}}
@@ -128,6 +129,10 @@ def test_stereoseq_preflight_allows_cellbin_only_when_square_bins_disabled(tmp_p
     (root / "051.cellcluster").mkdir()
     (root / "041.cellcut" / "sample.cellbin.gef").touch()
     (root / "051.cellcluster" / "sample.cell.cluster.h5ad").touch()
+    with pytest.raises(ContractError, match="03.register and 04.tissuecut"):
+        inspect_stereoseq_layout(root, {"reader_options": {"read_square_bin": False}})
+    (root / "03.register").mkdir()
+    (root / "04.tissuecut").mkdir()
     result = inspect_stereoseq_layout(root, {"reader_options": {"read_square_bin": False}})
     assert result["square_bin_gef"] is None
     assert result["read_square_bin"] is False
@@ -139,6 +144,8 @@ def test_stereoseq_rejects_positional_cell_or_gene_mismatch(tmp_path):
     root = tmp_path / "stereo"
     (root / "041.cellcut").mkdir(parents=True)
     (root / "051.cellcluster").mkdir()
+    (root / "03.register").mkdir()
+    (root / "04.tissuecut").mkdir()
     with h5py.File(root / "041.cellcut" / "sample.cellbin.gef", "w") as f:
         group = f.create_group("cellBin")
         group.create_dataset("cell", data=np.array([(1,), (2,)], dtype=[("id", "i8")]))
@@ -162,6 +169,7 @@ def test_stereoseq_inspect_reports_selected_native_assets(tmp_path, monkeypatch)
     (root / "041.cellcut").mkdir(parents=True)
     (root / "051.cellcluster").mkdir()
     (root / "04.tissuecut").mkdir()
+    (root / "03.register").mkdir()
     (root / "041.cellcut" / "sample.cellbin.gef").touch()
     (root / "051.cellcluster" / "sample.cell.cluster.h5ad").touch()
     (root / "04.tissuecut" / "sample.gef").touch()

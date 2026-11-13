@@ -148,8 +148,11 @@ def inspect_stereoseq_layout(source, config):
     cellcut = root / "041.cellcut"
     cellcluster = root / "051.cellcluster"
     tissuecut = root / "04.tissuecut"
+    register = root / "03.register"
     if not cellcut.is_dir() or not cellcluster.is_dir():
         raise ContractError("Stereo-seq cell import requires 041.cellcut and 051.cellcluster directories")
+    if not register.is_dir() or not tissuecut.is_dir():
+        raise ContractError("Stereo-seq reader requires 03.register and 04.tissuecut directories, even when image and square-bin data are absent")
     cellbin = sorted(path.name for path in cellcut.iterdir()
                      if path.is_file() and path.name.endswith(".cellbin.gef"))
     cell_tables = sorted(path.name for path in cellcluster.iterdir()
@@ -159,8 +162,6 @@ def inspect_stereoseq_layout(source, config):
     read_square_bin = config["reader_options"].get("read_square_bin", True)
     square_bins = []
     if read_square_bin:
-        if not tissuecut.is_dir():
-            raise ContractError("Stereo-seq square-bin import requires the 04.tissuecut directory")
         square_bins = sorted(path.name for path in tissuecut.iterdir()
                              if path.is_file() and path.suffix == ".gef"
                              and not path.name.endswith((".raw.gef", ".cellbin.gef", ".tissuecut.gef")))
