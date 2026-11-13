@@ -151,6 +151,8 @@ The distributable Skill is `skills/spatialmapkit/SKILL.md`; it has not been inst
 
 The stdio server is protocol-tested and also has an integration test against the official MCP Python client. On Linux x86_64/Python 3.12, the separate `environments/mcp-client-linux-py312.lock` pins the complete client/test environment without adding MCP dependencies to the mapping runtime:
 
+Codex desktop installation and MCP host configuration are documented in [Codex host setup](docs/CODEX_HOST_SETUP.md). Official-SDK interoperability does not establish desktop-host acceptance.
+
 ```bash
 python3.12 -m venv runtime/mcp-client-py312
 . runtime/mcp-client-py312/bin/activate
