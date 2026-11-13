@@ -218,7 +218,7 @@ DATASETS = [
                 "evaluator_manifest": "examples/benchmark/gse308167_dbitplus_gsm9239734_label_evaluator_v1.json",
                 "evaluator_report": "outputs/gse308167_dbitplus_gsm9239734_label_eval_v1/evaluation.json"},
      "use": ["spot_capacity_mapping", "comparator_resource_evaluation", "auxiliary_label_composition"],
-     "evidence": "existing_data_prepared_and_truth_free_Pearson_Cosine_runs_completed; evaluator_only_label_JSD_pending",
+     "evidence": "clean_preparation_and_truth_free_Pearson_Cosine_runs_completed; evaluator_only_label_JSD_completed_on_common_domain",
      "identity_truth": False, "capacity_truth": True,
      "evaluator_truth": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/evaluator_only/label_truth.json",
      "limitations": "1,991 registered spots and 9,814 measured CODEX capacities; no direct spatial cell identity truth; broad label crosswalk covers 8,326/9,814 cells and excludes Large B cells; 509 RNA-only spots omitted; coordinates are grid indices without micron calibration; reference paired protein matrix unavailable"},
