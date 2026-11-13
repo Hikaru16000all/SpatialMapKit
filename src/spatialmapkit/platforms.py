@@ -23,7 +23,7 @@ READER_OPTIONS = {
               "unmatched_policy", "duplicate_policy", "exclude_feature_columns"},
     "merscope": {"z_layers", "region_name", "slide_name", "transcripts", "cells_boundaries", "cells_table", "mosaic_images"},
     "stereoseq": {"read_square_bin", "optional_tif"},
-    "generic_h5ad": set(), "spatialdata": set(),
+    "generic_h5ad": set(), "generic_spatial_tsv": set(), "spatialdata": set(),
 }
 
 
@@ -33,7 +33,8 @@ def load_import_config(path):
     required = {"schema_version", "platform", "source", "output", "dataset_id", "export_version",
                 "spatial_unit", "coordinate_unit", "coordinate_system", "estimated_memory_gib"}
     allowed = required | {"reader_options", "coordinate_key", "coordinate_file", "coordinate_id_column",
-        "coordinate_columns", "table_key", "feature_id_column", "save_spatialdata", "budget"}
+        "coordinate_columns", "coordinate_archive", "coordinate_member", "table_key",
+        "feature_id_column", "save_spatialdata", "budget"}
     if not isinstance(config, dict) or not required <= set(config) or set(config) - allowed:
         raise ContractError("platform import config has missing or unknown fields")
     if config["schema_version"] != 1 or config["platform"] not in READER_OPTIONS:
@@ -76,7 +77,35 @@ def load_import_config(path):
             raise ContractError(f"reader option {key} must be a nonempty relative path")
         options[key] = str((Path(config["source"]) / options[key]).resolve())
     sidecar_keys = {"coordinate_file", "coordinate_id_column", "coordinate_columns"}
-    if sidecar_keys & set(config):
+    archive_keys = {"coordinate_archive", "coordinate_member"}
+    if config["platform"] == "generic_spatial_tsv":
+        position_keys = archive_keys | {"coordinate_id_column", "coordinate_columns"}
+        if not position_keys <= set(config) or "coordinate_file" in config:
+            raise ContractError("generic_spatial_tsv requires a positions archive/member, barcode ID and coordinate columns")
+        if config["coordinate_id_column"] != "barcode":
+            raise ContractError("10x positions archive uses the exact stable ID column 'barcode'")
+        if not isinstance(config["coordinate_archive"], str) or not config["coordinate_archive"]:
+            raise ContractError("coordinate_archive must be a nonempty path")
+        archive_path = Path(config["coordinate_archive"])
+        if not archive_path.is_absolute():
+            archive_path = Path(config["source"]).resolve().parent / archive_path
+        config["coordinate_archive"] = str(archive_path.resolve())
+        member = config["coordinate_member"]
+        if (not isinstance(member, str) or not member.strip()
+                or Path(member).is_absolute() or ".." in Path(member).parts):
+            raise ContractError("coordinate_member must be an exact safe archive member path")
+        columns = config["coordinate_columns"]
+        if (not isinstance(columns, list) or len(columns) != 2
+                or len(set(columns)) != 2
+                or any(column not in {"pxl_col_in_fullres", "pxl_row_in_fullres",
+                                      "array_col", "array_row"} for column in columns)):
+            raise ContractError("coordinate_columns must select two supported 10x positions fields")
+        if config["coordinate_unit"] != "pixel" and set(columns) & {
+                "pxl_col_in_fullres", "pxl_row_in_fullres"}:
+            raise ContractError("full-resolution pixel positions require coordinate_unit='pixel'")
+    elif archive_keys & set(config):
+        raise ContractError("coordinate archives are supported only for generic_spatial_tsv imports")
+    elif sidecar_keys & set(config):
         if not sidecar_keys <= set(config):
             raise ContractError("coordinate sidecar requires file, ID column and coordinate columns")
         if config["platform"] != "generic_h5ad":
@@ -123,13 +152,20 @@ def inspect_import(config):
         raise ContractError("source must exist and output must be new with an existing parent")
     if "coordinate_file" in config and not Path(config["coordinate_file"]).is_file():
         raise ContractError("declared coordinate sidecar must exist")
+    if "coordinate_archive" in config and not Path(config["coordinate_archive"]).is_file():
+        raise ContractError("declared coordinate archive must exist")
     table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
-    if (config["platform"] not in {"generic_h5ad", "spatialdata"} and not table_only
+    if (config["platform"] not in {"generic_h5ad", "generic_spatial_tsv", "spatialdata"} and not table_only
             and version("spatialdata-io") != READER_VERSION):
         raise ContractError(f"native platform readers require spatialdata-io=={READER_VERSION}")
     report = preflight(int(config["estimated_memory_gib"] * 1024**3), Budget(**config.get("budget", {})), output.parent)
+    details = {}
+    if config["platform"] == "generic_spatial_tsv":
+        from .spatial_tsv import inspect_spatial_tsv
+        details = inspect_spatial_tsv(config)
     return dict(report, platform=config["platform"], export_version=config["export_version"],
-                coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False)
+                coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False,
+                **details)
 
 
 def canonical_table(table, config):
@@ -219,6 +255,9 @@ def execute_import(config):
         if config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False):
             from .cosmx_csv import read_cosmx_cell_table
             table, source_adapter = read_cosmx_cell_table(config)
+        elif config["platform"] == "generic_spatial_tsv":
+            from .spatial_tsv import import_spatial_tsv
+            table, source_adapter = import_spatial_tsv(config)
         elif config["platform"] == "generic_h5ad":
             table = ad.read_h5ad(config["source"])
             if "coordinate_file" in config:
@@ -265,6 +304,15 @@ def execute_import(config):
             table = sdata.tables[name]
         canonical = canonical_table(table, config)
         canonical.write_h5ad(output / "spatial.h5ad")
+        source_audit = None
+        if config["platform"] == "generic_spatial_tsv":
+            from .spatial_tsv import audit_spatial_tsv_roundtrip
+            imported = ad.read_h5ad(output / "spatial.h5ad", backed="r")
+            try:
+                source_audit = audit_spatial_tsv_roundtrip(config, imported)
+            finally:
+                imported.file.close()
+            write_json(output / "source_audit.json", source_audit)
         elements = {}
         if sdata is not None:
             elements = {name: list(getattr(sdata, name)) for name in ("images", "labels", "shapes", "points", "tables")}
@@ -275,6 +323,7 @@ def execute_import(config):
             "observations": canonical.n_obs, "features": canonical.n_vars, "spatialdata_elements": elements,
             "spatialdata_saved": sdata is not None and config.get("save_spatialdata", True),
             "annotation_adapter": annotation_adapter, "source_adapter": source_adapter,
+            "source_audit": source_audit,
             "elapsed_seconds": time.monotonic() - started, "coordinate_calibration_verified": False,
             "claim": "validated matrix/ID/coordinate structure; platform/export metadata remains declared provenance"}
         write_json(output / "result.json", report)

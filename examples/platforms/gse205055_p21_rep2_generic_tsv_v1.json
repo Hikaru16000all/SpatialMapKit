@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "platform": "generic_spatial_tsv",
+  "source": "../../../data/gse205055_additional_sections_v1/source/GSM6753041_MouseBrain_20um_repATAC_matrix.tsv.gz",
+  "coordinate_archive": "GSM6753041_MouseBrain_20um_repATAC_spatial.tar.gz",
+  "coordinate_member": "MouseBrain_20um_repATAC_spatial/tissue_positions_list.csv",
+  "coordinate_id_column": "barcode",
+  "coordinate_columns": ["pxl_col_in_fullres", "pxl_row_in_fullres"],
+  "output": "../../../data/gse205055_additional_sections_v1/P21_rep2/spatialmapkit_import_v1",
+  "dataset_id": "gse205055_p21_rep2_spatial_atac_v1",
+  "export_version": "GSE205055_GSM6753041_processed_matrix_plus_10x_positions_v1",
+  "spatial_unit": "spot",
+  "coordinate_unit": "pixel",
+  "coordinate_system": "source-provided 20um pixel high-resolution image x-y; orientation and physical calibration are not independently verified",
+  "estimated_memory_gib": 8,
+  "save_spatialdata": false,
+  "budget": {
+    "memory_gib": 12,
+    "disk_gib": 4,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 4
+  }
+}

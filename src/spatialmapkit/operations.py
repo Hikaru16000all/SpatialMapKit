@@ -79,6 +79,8 @@ def declared_paths(kind, config):
         paths.append(config["source"])
         if "coordinate_file" in config:
             paths.append(config["coordinate_file"])
+        if "coordinate_archive" in config:
+            paths.append(config["coordinate_archive"])
         for key in ("counts_file", "fullres_image_file", "tissue_positions_file", "scalefactors_file"):
             value = config["reader_options"].get(key)
             if value is not None:
