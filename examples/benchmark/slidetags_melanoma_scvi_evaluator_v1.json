@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "scvi_latent",
+      "dataset_id": "slidetags_human_melanoma_espatial_v1",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/slidetags_melanoma_scvi_v1",
+      "modality_truth": {
+        "rna": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/slidetags_melanoma_split_v1/truth/query_rna_holdout.h5ad",
+          "evidence": "heldout_features",
+          "memory_mib": 1024,
+          "block_features": 128
+        },
+        "atac": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/slidetags_melanoma_split_v1/truth/query_atac.h5ad",
+          "evidence": "paired_measured_modality",
+          "memory_mib": 1024,
+          "block_features": 256
+        }
+      }
+    }
+  ]
+}
