@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "mibc_geo_rna_holdout_evaluator_v1.json",
+  "output": "/data/linzishu/spatialmapkit/outputs/mibc_gsm9625559_rna_holdout_v1/evaluation_v1",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 1
+  }
+}

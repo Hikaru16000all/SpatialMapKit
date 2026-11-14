@@ -1,6 +1,6 @@
 # MIBC GEO held-out RNA transfer design
 
-Status: input preparation is implemented and unit-checked. The first Pearson run failed its full-axis feasibility check during scoring; no mapping or RNA-transfer result was produced.
+Status: source intake and full-axis held-out input preparation are complete. The frozen first case is **not currently method-admissible**: the complete query has 191 cells with zero counts over the matching feature axis. Pearson and cosine cannot assign those cells; Tangram and scVI do not expose a validated low-cost full-axis support check in the current adapter. No new method run is authorized by this design until full-axis support is established without cropping or fabricating matches. The registered evaluator example is a contract template only; it is not a completed evaluation.
 
 ## Claim and scope
 
@@ -22,7 +22,9 @@ The first frozen Pearson attempt used the complete 29,816 × 35,853 domain and t
 
 After the bounded-worker input gate was added, the same frozen case was resubmitted without changing its data, method, or budget. The supervisor recorded the same `InfeasibleMapping` after 4.8 seconds with a sampled peak tree RSS of 919,916,544 bytes. The worker wrote no mapping result. This confirms the early gate avoids the former all-pairs scoring cost while preserving the failure.
 
-The bounded worker now checks Pearson and cosine query support after its resource preflight and before allocating the all-pairs score matrix. It also verifies that the score-supported reference pool is large enough for every required cell or spot-capacity assignment. The focused workflow tests pass. The check preserves the full-axis rule and reports the unsupported-cell count; it does not remove cells. The scVI adapter also rejects zero-count query cells. A Tangram run has not started because no evidence yet establishes meaningful native support for the 191 zero-input cells. Do not launch another full-domain method until an admissible full-axis input or a defensible method-specific support rule is established.
+The bounded worker now checks Pearson and cosine query support after its resource preflight and before allocating the all-pairs score matrix. It also verifies that the score-supported reference pool is large enough for every required cell or spot-capacity assignment. The focused workflow tests pass. The check preserves the full-axis rule and reports the unsupported-cell count; it does not remove cells. The scVI adapter rejects zero-count query cells before model construction. Tangram has no pre-model full-axis support proof in the current adapter; running it would consume a large training budget before the project can establish that its output yields supported unique assignments for every query cell. No Tangram/scVI run should be treated as an admissible retry absent a source-supported correction or validated method-specific full-axis support contract. Do not crop, omit zero cells, or create artificial nonzero values.
+
+`examples/benchmark/mibc_geo_rna_holdout_pearson_v1.json` records the failed Pearson path for audit; it points to the existing `pearson_v1` output and is not a retry instruction. `mibc_geo_rna_holdout_evaluator_v1.json` and its operation config freeze the evaluator-only truth boundary and 999-gene held-out measurements for a future eligible run. The Tangram/scVI entries are explicitly named pending eligibility; an evaluator `unscored` status is not a method result. The MIBC preparation produced 29,816 query cells, 35,853 reference cells, 4,000 matching genes and 999 held-out genes from 4,999 exact shared stable IDs. No mapping or evaluator-truth access is added by these templates.
 
 ## Evaluation and comparisons
 

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "pearson",
+      "dataset_id": "mibc_gse326225_gse326226_gsm9625559_rna_holdout_v1",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/mibc_gsm9625559_rna_holdout_v1/pearson_v1",
+      "modality_truth": {
+        "rna": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/mibc_gsm9625559_rna_holdout_v1/prepared/truth/query_rna_holdout.h5ad",
+          "evidence": "heldout_features",
+          "memory_mib": 1024,
+          "block_features": 128
+        }
+      }
+    },
+    {
+      "case_id": "tangram_adapted_pending_eligibility",
+      "dataset_id": "mibc_gse326225_gse326226_gsm9625559_rna_holdout_v1",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/mibc_gsm9625559_rna_holdout_v1/tangram_v1",
+      "modality_truth": {
+        "rna": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/mibc_gsm9625559_rna_holdout_v1/prepared/truth/query_rna_holdout.h5ad",
+          "evidence": "heldout_features",
+          "memory_mib": 1024,
+          "block_features": 128
+        }
+      }
+    },
+    {
+      "case_id": "scvi_latent_pending_eligibility",
+      "dataset_id": "mibc_gse326225_gse326226_gsm9625559_rna_holdout_v1",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/mibc_gsm9625559_rna_holdout_v1/scvi_v1",
+      "modality_truth": {
+        "rna": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/mibc_gsm9625559_rna_holdout_v1/prepared/truth/query_rna_holdout.h5ad",
+          "evidence": "heldout_features",
+          "memory_mib": 1024,
+          "block_features": 128
+        }
+      }
+    }
+  ]
+}
