@@ -30,12 +30,12 @@ command = "wsl.exe"
 startup_timeout_sec = 30
 args = [
   "--",
-  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v1/bin/python",
+  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v2/env/bin/python",
   "-m",
   "spatialmapkit",
   "serve-mcp",
   "--root",
-  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v1/mcp-root"
+  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v2/mcp-root"
 ]
 ```
 
