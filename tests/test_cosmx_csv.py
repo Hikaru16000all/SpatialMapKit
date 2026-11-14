@@ -128,9 +128,14 @@ def test_bruker_raw_fov_import_aggregates_endogenous_calls_and_audits_label_rast
     }
     path = tmp_path / "import.json"
     path.write_text(json.dumps(config))
-    report = execute_import(load_import_config(path))
+    loaded = load_import_config(path)
+    roundtrip_path = tmp_path / "roundtrip.json"
+    roundtrip_path.write_text(json.dumps(loaded))
+    assert load_import_config(roundtrip_path)["coordinate_key"] == "fov_local"
+    report = execute_import(loaded)
     imported = ad.read_h5ad(tmp_path / "imported" / "spatial.h5ad")
     assert report["source_audit"]["status"] == "passed"
+    assert report["observation_id_strategy"] == "native_observation_id"
     assert report["source_audit"]["unassigned_call_rows"] == 2
     assert imported.obs_names.tolist() == ["bruker_fov1:1:1", "bruker_fov1:1:2"]
     assert imported.var_names.tolist() == ["GeneA", "GeneB"]

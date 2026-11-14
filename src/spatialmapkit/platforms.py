@@ -99,12 +99,15 @@ def load_import_config(path):
                           and Path(config["source"]).name.endswith(".cellbin.gef"))
     id_strategy = config.get("observation_id_strategy")
     if id_strategy is None:
-        id_strategy = "source_cell_id" if direct_cellbin_gef else "native_observation_id"
+        id_strategy = "source_cell_id" if direct_cellbin_gef else None
     elif not direct_cellbin_gef:
         raise ContractError("observation_id_strategy is supported only for direct Stereo-seq CellBin GEF imports")
     elif id_strategy not in {"source_cell_id", "spatial_coordinate"}:
         raise ContractError("observation_id_strategy must be source_cell_id or spatial_coordinate")
-    config["observation_id_strategy"] = id_strategy
+    if direct_cellbin_gef:
+        config["observation_id_strategy"] = id_strategy
+    else:
+        config.pop("observation_id_strategy", None)
     # Path-valued reader overrides resolve relative to the source directory.
     for key in {"fullres_image_file", "tissue_positions_file", "scalefactors_file",
                 "expression_file", "metadata_file"} & set(options):
@@ -180,7 +183,7 @@ def inspect_import(config):
     report = preflight(estimated_bytes, Budget(**config.get("budget", {})), output.parent)
     result = dict(report, platform=config["platform"], export_version=config["export_version"],
                   coordinate_unit_declared=config["coordinate_unit"], coordinate_calibration_verified=False,
-                  observation_id_strategy=config.get("observation_id_strategy", "source_cell_id"))
+                  observation_id_strategy=config.get("observation_id_strategy", "native_observation_id"))
     if stereoseq_assets is not None and not native_cellbin_gef:
         stereoseq_assets["axis_validation"] = validate_stereoseq_axes(source, stereoseq_assets)
         result["stereoseq_assets"] = stereoseq_assets
@@ -587,7 +590,7 @@ def execute_import(config):
             "segmentation_metadata": config.get("segmentation_metadata"),
             "segmentation_metadata_status": ("provided_not_independently_validated"
                 if config.get("segmentation_metadata") is not None else "not_provided"),
-            "observation_id_strategy": config.get("observation_id_strategy", "source_cell_id"),
+            "observation_id_strategy": config.get("observation_id_strategy", "native_observation_id"),
             "spatialdata_saved": sdata is not None and config.get("save_spatialdata", True),
             "annotation_adapter": annotation_adapter, "source_adapter": source_adapter,
             "source_audit": source_audit,
