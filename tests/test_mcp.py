@@ -86,11 +86,18 @@ def test_platform_catalog_is_consistent_across_python_cli_and_mcp(capsys):
         "A caller-declared export_version is provenance, not proof of reader compatibility.")
     combined_assay = next(platform for platform in python_catalog["platforms"]
                           if platform["id"] == "merfish_merscope")
+    assert combined_assay["qualification_state"] == "qualified_named_profile"
+    assert combined_assay["qualified_profiles"][0]["profile_id"] == "gsm9613077_vizualizer_2_3_cell_tables"
+    assert "no boundaries, transcripts, masks, or images" in combined_assay["qualified_profiles"][0]["scope"]
     assert {profile["subplatform"] for profile in combined_assay["limited_profiles"]} == {
         "MERFISH", "MERSCOPE"}
     assert {profile["profile_id"] for profile in combined_assay["limited_profiles"]} == {
         "allen_m067_cell_by_gene_csv", "jeffries_4320_region0_cellpose_polygons",
         "gsm8253800_cell_tables"}
+    dataset = next(item for item in list_datasets()["datasets"]
+                   if item["id"] == "gse325769_gsm9613077_merscope_v23_cell_tables")
+    assert dataset["availability"] == "existing_gs150"
+    assert "table-only adapter" in dataset["limitations"]
     visium_hd = next(platform for platform in python_catalog["platforms"] if platform["id"] == "visium_hd")
     assert visium_hd["qualification_state"] == "qualified_named_profile_with_bounded_reconstruction"
     spatch_profile = next(profile for profile in visium_hd["qualified_profiles"]

@@ -165,6 +165,14 @@ DATASETS = [
      "availability": "existing_gs150", "use": ["native_cell_table_import"],
      "evidence": "all_counts_blank_probes_cell_ids_and_centroids_audited", "identity_truth": False,
      "limitations": "software/export version and coordinate calibration unknown; conflicting GEO instrument field; no image, boundary, transcript or biological mapping validation"},
+    {"id": "gse325769_gsm9613077_merscope_v23_cell_tables", "path": "data/gse325769_gsm9613077_merscope_v23_v1",
+     "platform": "MERSCOPE Vizualizer 2.3 cell tables",
+     "inputs": {"source": "data/gse325769_gsm9613077_merscope_v23_v1/source",
+                "imported": "outputs/gse325769_gsm9613077_merscope_v23_cell_tables_v1/spatial.h5ad",
+                "source_audit": "outputs/gse325769_gsm9613077_merscope_v23_cell_tables_v1/source_audit.json"},
+     "availability": "existing_gs150", "use": ["platform_import", "versioned_cell_table_import"],
+     "evidence": "all_counts_ordered_axes_cell_metadata_and_centroids_audited", "identity_truth": False,
+     "limitations": "123,573 cells × 315 features; table-only adapter; no boundaries, transcripts, masks, images, independent coordinate calibration, segmentation quality or biological mapping validation"},
     {"id": "allen_merfish_M067", "path": "data/merfish_allen_m067_v1", "platform": "MERFISH-derived CSV",
      "availability": "existing_gs150", "use": ["cell_by_gene_import", "technical_mapping"],
      "evidence": "source_count_and_axis_audit", "identity_truth": False,
@@ -398,9 +406,16 @@ PLATFORMS = {
     },
     "merfish_merscope": {
         "name": "MERFISH / MERSCOPE",
-        "reader": "MERSCOPE native reader plus explicit MERFISH CSV/Cellpose adapters",
-        "qualification_state": "partial_version_unverified",
-        "qualified_profiles": [],
+        "reader": "MERSCOPE native reader plus explicit Vizualizer CSV table-only and MERFISH CSV/Cellpose adapters",
+        "qualification_state": "qualified_named_profile",
+        "qualified_profiles": [{
+            "subplatform": "MERSCOPE",
+            "profile_id": "gsm9613077_vizualizer_2_3_cell_tables",
+            "export_version": "MERSCOPE Vizualizer 2.3 (GEO-declared)",
+            "input_layers": ["cell_by_gene", "cell_ids", "cell_metadata", "centroids"],
+            "evidence": "exact_counts_ordered_axes_metadata_and_centroids_source_audit",
+            "scope": "123,573 cells × 315 features; explicit table-only adapter; no boundaries, transcripts, masks, or images; coordinate calibration and segmentation quality unverified",
+        }],
         "limited_profiles": [
             {
                 "subplatform": "MERFISH",
@@ -427,7 +442,7 @@ PLATFORMS = {
                 "scope": "203,891 cells; transcripts, boundaries, and image pixels disabled; GEO metadata conflict unresolved",
             },
         ],
-        "next_gate": "Resolve the MERSCOPE source-version/provenance conflict and qualify boundary, transcript, image, and coordinate-calibration layers separately.",
+        "next_gate": "Qualify MERSCOPE boundaries, transcripts, images, coordinate calibration, and segmentation quality separately; retain the GSM8253800 version and metadata conflict as scoped limitations.",
     },
 }
 
