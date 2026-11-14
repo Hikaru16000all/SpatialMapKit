@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import anndata as ad
+import h5py
 import numpy as np
 import pandas as pd
 from scipy import sparse
@@ -14,7 +15,7 @@ from spatialmapkit.resources import Budget, preflight
 from spatialmapkit.workflow import code_identity
 
 
-def _load(path, accession, memory_gib):
+def _load(path, accession, memory_gib, *, metadata=None):
     path = Path(path)
     if path.is_dir():
         matrices = list(path.glob("*_matrix.mtx.gz"))
@@ -55,6 +56,51 @@ def _load(path, accession, memory_gib):
         if matrix.nnz != declared_entries:
             raise ValueError(f"{accession}: duplicate or zero source entries are not accepted")
         data = ad.AnnData(matrix, obs=pd.DataFrame(index=cells), var=pd.DataFrame(index=gene_ids))
+    elif path.is_file() and path.suffix.lower() == ".h5":
+        with h5py.File(path, "r") as source:
+            if "matrix" not in source:
+                raise ValueError(f"{accession}: expected a 10x HDF5 matrix group")
+            group = source["matrix"]
+            required = {"data", "indices", "indptr", "shape", "barcodes", "features"}
+            if required - set(group) or not {"id", "feature_type"} <= set(group["features"]):
+                raise ValueError(f"{accession}: 10x HDF5 matrix or feature axes are incomplete")
+            shape = tuple(int(value) for value in group["shape"][:])
+            if len(shape) != 2 or shape[0] < 1 or shape[1] < 1:
+                raise ValueError(f"{accession}: invalid 10x HDF5 matrix shape")
+            feature_types = group["features"]["feature_type"].asstr()[:]
+            feature_ids = group["features"]["id"].asstr()[:]
+            barcodes = group["barcodes"].asstr()[:]
+            if len(feature_types) != shape[0] or len(feature_ids) != shape[0] or len(barcodes) != shape[1]:
+                raise ValueError(f"{accession}: 10x HDF5 axes disagree with matrix dimensions")
+            gene_rows = np.flatnonzero(feature_types == "Gene Expression")
+            gene_ids = [str(feature_ids[index]) for index in gene_rows]
+            cell_ids = [str(value) for value in barcodes]
+            if (not len(gene_rows) or any(not name.strip() for name in gene_ids)
+                    or len(set(gene_ids)) != len(gene_ids) or len(set(cell_ids)) != len(cell_ids)
+                    or any(not name.strip() for name in cell_ids)):
+                raise ValueError(f"{accession}: Gene Expression feature or barcode IDs are invalid")
+            nnz = int(group["data"].shape[0])
+            estimate = nnz * 32 + (shape[0] + shape[1]) * 256 + 256 * 1024**2
+            if estimate > memory_gib * 1024**3:
+                raise ValueError(f"{accession}: source matrix exceeds declared memory budget")
+            values = group["data"][:]
+            indices = group["indices"][:]
+            indptr = group["indptr"][:]
+            if (len(indices) != nnz or len(indptr) != shape[1] + 1
+                    or indptr[0] != 0 or indptr[-1] != nnz or np.any(np.diff(indptr) < 0)):
+                raise ValueError(f"{accession}: invalid 10x HDF5 sparse index arrays")
+            if (not np.isfinite(values).all() or (values < 0).any()
+                    or not np.equal(values, np.floor(values)).all()
+                    or (indices < 0).any() or (indices >= shape[0]).any()):
+                raise ValueError(f"{accession}: source counts or sparse row indices are invalid")
+            source_matrix = sparse.csc_matrix((values, indices, indptr), shape=shape)
+            source_matrix.sum_duplicates()
+            source_matrix.eliminate_zeros()
+            if source_matrix.nnz != nnz:
+                raise ValueError(f"{accession}: duplicate or explicit zero source entries are not accepted")
+            matrix = source_matrix[gene_rows, :].T.tocsr()
+        data = ad.AnnData(matrix, obs=pd.DataFrame(index=cell_ids),
+                          var=pd.DataFrame(index=gene_ids))
     else:
         data = ad.read_h5ad(path)
     if data.n_obs == 0 or data.n_vars < 2:
@@ -70,6 +116,24 @@ def _load(path, accession, memory_gib):
     data.obs_names = [f"{accession}:{cell}" for cell in obs_ids]
     data.obs["source_sample"] = accession
     data.var_names = var_ids
+    if metadata is not None:
+        metadata_path = Path(metadata["path"])
+        table = pd.read_csv(metadata_path, compression="infer")
+        id_column = metadata["id_column"]
+        coordinate_columns = metadata["coordinate_columns"]
+        if id_column not in table or set(coordinate_columns) - set(table.columns):
+            raise ValueError(f"{accession}: declared coordinate metadata columns are missing")
+        metadata_ids = table[id_column].astype(str).tolist()
+        if (len(set(metadata_ids)) != len(metadata_ids) or any(not value.strip() for value in metadata_ids)
+                or set(metadata_ids) != set(obs_ids)):
+            raise ValueError(f"{accession}: coordinate metadata IDs must exactly match the complete cell axis")
+        try:
+            coordinates = table.set_index(id_column).loc[obs_ids, coordinate_columns].to_numpy(dtype=float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{accession}: coordinates must be numeric") from exc
+        if coordinates.shape != (len(obs_ids), len(coordinate_columns)) or not np.isfinite(coordinates).all():
+            raise ValueError(f"{accession}: coordinates must be finite and aligned to every cell")
+        data.obsm["spatial"] = coordinates
     return data, matrix
 
 
@@ -78,7 +142,7 @@ def prepare(config_path):
     config = json.loads(config_path.read_text(encoding="utf-8-sig"))
     required = {"schema_version", "query_accession", "query", "reference_samples", "output",
                 "feature_seed", "holdout_fraction", "budget"}
-    if set(config) != required or config["schema_version"] != 1:
+    if set(config) - (required | {"query_metadata"}) or not required <= set(config) or config["schema_version"] != 1:
         raise ValueError("config has missing/unknown fields or unsupported schema")
     def resolve(value):
         path = Path(value)
@@ -90,6 +154,20 @@ def prepare(config_path):
     if not isinstance(samples, list) or len(samples) != 8 or len({x["accession"] for x in samples}) != 8:
         raise ValueError("reference_samples must declare the eight distinct complete GEO samples")
     input_paths = [resolve(config["query"]), *(resolve(x["path"]) for x in samples)]
+    query_metadata = config.get("query_metadata")
+    if query_metadata is not None:
+        if (not isinstance(query_metadata, dict)
+                or set(query_metadata) != {"path", "id_column", "coordinate_columns"}
+                or not isinstance(query_metadata["path"], str)
+                or not isinstance(query_metadata["id_column"], str)
+                or not isinstance(query_metadata["coordinate_columns"], list)
+                or len(query_metadata["coordinate_columns"]) not in {2, 3}
+                or any(not isinstance(value, str) or not value for value in query_metadata["coordinate_columns"])
+                or len(set(query_metadata["coordinate_columns"])) != len(query_metadata["coordinate_columns"])
+                or query_metadata["id_column"] in query_metadata["coordinate_columns"]):
+            raise ValueError("query_metadata must declare a file, ID column and two or three unique coordinates")
+        query_metadata = {**query_metadata, "path": str(resolve(query_metadata["path"]))}
+        input_paths.append(Path(query_metadata["path"]))
     if any(not path.is_file() and not path.is_dir() for path in input_paths):
         raise ValueError("all complete imported input matrices must exist")
     budget = Budget(**config["budget"])
@@ -104,7 +182,8 @@ def prepare(config_path):
     if isinstance(fraction, bool) or not isinstance(fraction, (int, float)) or not 0 < fraction < 1:
         raise ValueError("holdout_fraction must be between zero and one")
     query_accession = config["query_accession"]
-    query, query_matrix = _load(resolve(config["query"]), query_accession, budget.memory_gib)
+    query, query_matrix = _load(resolve(config["query"]), query_accession, budget.memory_gib,
+                                metadata=query_metadata)
     refs, ref_matrices = [], []
     for sample in samples:
         ref, matrix = _load(resolve(sample["path"]), sample["accession"], budget.memory_gib)
@@ -164,6 +243,10 @@ def prepare(config_path):
         "operation": "prepare_mibc_geo_rna_holdout", "schema_version": 1,
         "code_version": code_identity(), "numpy_version": np.__version__,
         "query_accession": query_accession, "query_source": str(resolve(config["query"])),
+        "query_source_format": ("10x_hdf5" if resolve(config["query"]).suffix.lower() == ".h5"
+                                else "h5ad_or_10x_mtx"),
+        "query_metadata_source": query_metadata["path"] if query_metadata else None,
+        "query_coordinate_columns": query_metadata["coordinate_columns"] if query_metadata else None,
         "reference_accessions": [x["accession"] for x in samples],
         "reference_sources": {x["accession"]: str(resolve(x["path"])) for x in samples},
         "query_cells": query.n_obs, "reference_cells": len(ref_obs),
