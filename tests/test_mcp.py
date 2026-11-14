@@ -5,7 +5,7 @@ import pytest
 
 from spatialmapkit.errors import ContractError
 from spatialmapkit import list_platforms
-from spatialmapkit.api import list_methods
+from spatialmapkit.api import list_datasets, list_methods
 from spatialmapkit.cli import main as cli_main
 from spatialmapkit.mcp_server import MappingTools, serve
 
@@ -98,3 +98,17 @@ def test_platform_catalog_is_consistent_across_python_cli_and_mcp(capsys):
 
     mcp_catalog = MappingTools(".").call("list_platforms", {})
     assert mcp_catalog == python_catalog
+
+
+def test_dataset_catalog_reports_current_cellscape_cd56_evidence(capsys):
+    python_catalog = list_datasets()
+    dataset = next(item for item in python_catalog["datasets"]
+                   if item["id"] == "gse308167_gsm9239734_dbitplus_spot_capacity_v1")
+    limitations = dataset["limitations"]
+    assert "source table and paper's mxIF cytotoxicity analysis both include CD56" in limitations
+    assert "supplementary panel inventory, antibody identity, and processed-value lineage remain unresolved" in limitations
+    assert "CD56 is present in the cell table but absent from the published 30-marker panel list" not in limitations
+
+    assert cli_main(["datasets"]) == 0
+    assert json.loads(capsys.readouterr().out) == python_catalog
+    assert MappingTools(".").call("list_datasets", {}) == python_catalog

@@ -281,7 +281,7 @@ DATASETS = [
      "label_truth_independent_of_mapping_reference": False,
      "label_truth_provenance": "CellScape mxIF labels were transferred using the same scRNA reference via MaxFuse and a classifier; large-B label uses marker and size thresholds",
      "evaluator_truth": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/evaluator_only/label_truth_with_provenance_v1.json",
-     "limitations": "1,991 registered spots and 9,814 measured CellScape mxIF cell-count capacities; labels were transferred from the same scRNA reference used for mapping and are not independent accuracy truth; no direct spatial cell identity truth; broad label crosswalk covers 8,326/9,814 cells and excludes Large B cells; 509 RNA-only spots omitted; coordinates are grid indices without micron calibration; paired reference protein matrix unavailable; GEO uses a CODEXfeature filename while the paper describes CellScape for this sample; CD56 is present in the cell table but absent from the published 30-marker panel list"},
+     "limitations": "1,991 registered spots and 9,814 measured CellScape mxIF cell-count capacities; labels were transferred from the same scRNA reference used for mapping and are not independent accuracy truth; no direct spatial cell identity truth; broad label crosswalk covers 8,326/9,814 cells and excludes Large B cells; 509 RNA-only spots omitted; coordinates are grid indices without micron calibration; paired reference protein matrix unavailable; GEO retains the legacy CODEXfeature filename while the paper identifies the assay as CellScape; the source table and paper's mxIF cytotoxicity analysis both include CD56, but the supplementary panel inventory, antibody identity, and processed-value lineage remain unresolved"},
 ]
 
 TASKS = {
