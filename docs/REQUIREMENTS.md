@@ -49,3 +49,5 @@ Prefer data already present under `/data/linzishu/spatialmapkit/data` or explici
 | Scale and release | Valid 10,000-spatial by 100,000-reference technical evidence, measured method-specific limits, clean-environment user/developer acceptance, fixed package and environment, version and release evidence. |
 
 Current evidence and next actions are maintained in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); prior evidence and superseded states remain in [IMPLEMENTATION_HISTORY.md](IMPLEMENTATION_HISTORY.md). Method-specific qualification criteria are in [METHOD_SELECTION.md](METHOD_SELECTION.md).
+
+The exact platform/export-version/input-layer evidence and remaining gates are tracked in [PLATFORM_SUPPORT_MATRIX.md](PLATFORM_SUPPORT_MATRIX.md), with detailed source audits in [PLATFORM_INGESTION.md](PLATFORM_INGESTION.md).
