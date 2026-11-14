@@ -120,14 +120,6 @@ def load_config(path):
 def inspect_run(config):
     ns, gs = matrix_shape(config["spatial"])
     nr, gr = matrix_shape(config["reference"])
-    if config["method"] in {"pearson", "cosine"}:
-        spatial_data = read_matrix(config["spatial"])
-        reference_data = read_matrix(config["reference"])
-        spatial, reference, _ = common_expression(spatial_data, reference_data)
-        required_spatial = (np.ones(ns, dtype=bool) if config["task"] == "cell_unique"
-                            else np.asarray(config["capacities"]) > 0)
-        require_candidate_rows(spatial, reference, metric=config["method"],
-                              required_spatial=required_spatial)
     slots = None
     if config["task"] == "spot_capacity":
         capacities = np.asarray(config["capacities"])
@@ -198,6 +190,11 @@ def execute(config):
             genes = []
         else:
             left, right, genes = common_expression(spatial, reference)
+            if config["method"] in {"pearson", "cosine"}:
+                required_spatial = (np.ones(spatial.n_obs, dtype=bool)
+                    if config["task"] == "cell_unique" else np.asarray(config["capacities"]) > 0)
+                require_candidate_rows(left, right, metric=config["method"],
+                                       required_spatial=required_spatial)
         provenance = {"method": config["method"], "method_status": "reference_comparator",
                       "score_semantics": "similarity", "shared_features": genes,
                       "truth_read": False, "reference_pool_subsampled": False}

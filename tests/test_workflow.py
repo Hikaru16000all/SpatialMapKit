@@ -69,14 +69,15 @@ def test_preflight_blocks_budget_before_output_creation(tmp_path):
     assert not (tmp_path / "run").exists()
 
 
-def test_preflight_rejects_unsupported_pearson_query_before_mapping(tmp_path):
+def test_worker_rejects_unsupported_pearson_query_before_scoring(tmp_path):
     path = make_case(tmp_path)
     spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
     spatial.X[0, :] = 1
     spatial.write_h5ad(tmp_path / "spatial.h5ad")
     with pytest.raises(InfeasibleMapping, match="1 spatial cells have undefined pearson scores"):
-        inspect_run(load_config(path))
-    assert not (tmp_path / "run").exists()
+        execute(load_config(path))
+    assert (tmp_path / "run/failure.json").is_file()
+    assert not (tmp_path / "run/mapping.json").exists()
 
 
 def test_storage_estimate_reads_sparse_entries_and_full_axes(tmp_path):
