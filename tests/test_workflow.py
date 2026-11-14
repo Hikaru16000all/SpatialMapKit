@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from spatialmapkit.errors import ContractError, ResourceLimit
+from spatialmapkit.errors import ContractError, InfeasibleMapping, ResourceLimit
 from spatialmapkit.resources import Budget, preflight
 from spatialmapkit.workflow import execute, inspect_run, load_config
 from spatialmapkit.data import matrix_storage
@@ -66,6 +66,16 @@ def test_preflight_blocks_budget_before_output_creation(tmp_path):
     config["budget"]["memory_gib"] = 0.001
     with pytest.raises(ResourceLimit):
         execute(config)
+    assert not (tmp_path / "run").exists()
+
+
+def test_preflight_rejects_unsupported_pearson_query_before_mapping(tmp_path):
+    path = make_case(tmp_path)
+    spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
+    spatial.X[0, :] = 1
+    spatial.write_h5ad(tmp_path / "spatial.h5ad")
+    with pytest.raises(InfeasibleMapping, match="1 spatial cells have undefined pearson scores"):
+        inspect_run(load_config(path))
     assert not (tmp_path / "run").exists()
 
 

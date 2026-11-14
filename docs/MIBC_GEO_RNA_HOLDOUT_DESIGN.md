@@ -1,6 +1,6 @@
 # MIBC GEO held-out RNA transfer design
 
-Status: input preparation implemented and unit-checked. Mapping runs have not started.
+Status: input preparation is implemented and unit-checked. The first Pearson run failed its full-axis feasibility check during scoring; no mapping or RNA-transfer result was produced.
 
 ## Claim and scope
 
@@ -15,6 +15,12 @@ The case represents the exact deposited GEO matrices. The five deposited Xenium 
 The script intersects stable feature IDs across all nine matrices, sorts that shared axis, and uses NumPy `default_rng(20261114)` to permute it. The first 20% of the permuted IDs form evaluator-only held-out RNA; the remaining 80% form the method input. The script writes the full query and reference cell axes to the matching domain, plus separate query and reference held-out matrices under `truth/`. It reopens each written H5AD and checks every saved value in 1,024-row blocks against the selected source matrix. It records exact feature lists, source paths and accessions, code/dependency identity, resource preflight and claim limits in the output manifest. Mapping configuration must reference only `inputs/`; evaluator configuration may read `truth/` after mapping completes.
 
 The preparation script does not pick cells, features, methods, or budgets based on mapping or evaluation results. No data, generated matrix or run output belongs in Git.
+
+## First full-axis mapping attempt
+
+The first frozen Pearson attempt used the complete 29,816 × 35,853 domain and the declared one-CPU, 96 GiB, six-hour budget. The worker stopped after 948.6 seconds with `InfeasibleMapping`: at least one query cell had no supported Pearson candidate. The run used 22,159,642,624 sampled peak tree-RSS bytes, so the failure was not caused by the resource cap. A read-only input audit found 191 of 29,816 query cells with all-zero counts on the 4,000 matching genes; all 35,853 reference cells had nonconstant vectors. Pearson cannot define a correlation for those zero query vectors. The full query axis therefore remains infeasible for this comparator, and the case does not yield an RNA-transfer evaluation.
+
+The project now checks Pearson and cosine query support during run preflight, before allocating the all-pairs score matrix. The focused workflow tests pass. This check preserves the full-axis rule and reports the unsupported-cell count; it does not remove cells. The scVI adapter also rejects zero-count query cells. A Tangram run has not started because no evidence yet establishes meaningful native support for the 191 zero-input cells. Do not launch another full-domain method until an admissible full-axis input or a defensible method-specific support rule is established.
 
 ## Evaluation and comparisons
 
@@ -36,6 +42,6 @@ Preparation uses one thread, an 8 GiB memory ceiling, a 4 GiB output ceiling, an
 
 The preflight observed 527,962,570,752 bytes of available memory and 4,703,341,047,808 bytes of free disk. These are point-in-time host readings, not guaranteed reservations. The three estimates include dense all-pairs assignment storage and the method-specific allowance, but they are not measured peak RSS. All runs use one CPU thread and enforce process-tree memory, wall time, output and disk-reserve caps through the detached supervisor. Use the dependency locks in `environments/` and keep the method-specific native/adapted outputs disclosed.
 
-Do not begin a method whose full input cannot fit the declared budget. A failed preflight closes this experiment until the implementation or available resource envelope changes; do not crop the query or increase budgets without measured evidence.
+Do not begin a method whose full input cannot fit the declared budget or whose scoring rule cannot support every required query cell. The failed Pearson attempt closes this comparator case unless the input changes through a documented, scientifically justified source correction. Do not crop the query, omit zero cells, or increase budgets to bypass the failure.
 
 If the first method fails because of an input or implementation defect, fix and document that root cause before a retry. If a method completes but provides no interpretable transfer signal, audit the split, feature mapping, source value semantics and evaluator before extending to the other Xenium samples.

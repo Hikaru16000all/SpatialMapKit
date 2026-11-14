@@ -2,7 +2,49 @@
 import numpy as np
 from scipy import sparse
 
-from .errors import ContractError
+from .errors import ContractError, InfeasibleMapping
+
+
+def require_candidate_rows(spatial, reference, *, metric, required_spatial=None):
+    """Reject correlation inputs whose query rows cannot have any candidate."""
+    if metric not in {"pearson", "cosine"}:
+        raise ContractError("unknown reference comparator")
+
+    def valid_rows(matrix):
+        if sparse.issparse(matrix):
+            values = sparse.csr_matrix(matrix, dtype=np.float64, copy=True)
+            values.sum_duplicates()
+            values.eliminate_zeros()
+            if metric == "cosine":
+                return np.asarray(values.multiply(values).sum(axis=1)).ravel() > 0
+            width = values.shape[1]
+            totals = np.asarray(values.sum(axis=1)).ravel()
+            means = totals / width
+            norms = np.empty(values.shape[0], dtype=np.float64)
+            for row in range(values.shape[0]):
+                row_values = values.data[values.indptr[row]:values.indptr[row + 1]]
+                deviations = row_values - means[row]
+                squared = np.dot(deviations, deviations)
+                squared += (width - row_values.size) * means[row] ** 2
+                norms[row] = squared
+            return norms > 0
+        dense = np.asarray(matrix, dtype=np.float64)
+        if metric == "pearson":
+            dense = dense - dense.mean(axis=1, keepdims=True)
+        return np.linalg.norm(dense, axis=1) > 0
+
+    query_valid = valid_rows(spatial)
+    reference_valid = valid_rows(reference)
+    required = (np.ones(query_valid.shape, dtype=bool) if required_spatial is None
+                else np.asarray(required_spatial, dtype=bool))
+    if required.shape != query_valid.shape:
+        raise ContractError("required spatial mask must align with spatial rows")
+    unsupported = int((~query_valid & required).sum())
+    if unsupported:
+        raise InfeasibleMapping(
+            f"{unsupported} spatial cells have undefined {metric} scores and no supported reference")
+    if not reference_valid.any():
+        raise InfeasibleMapping(f"no reference cell has a defined {metric} score")
 
 
 def correlation_scores(spatial, reference, *, metric="pearson"):

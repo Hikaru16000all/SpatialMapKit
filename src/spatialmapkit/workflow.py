@@ -14,7 +14,7 @@ from . import __version__
 from .data import common_expression, matrix_shape, matrix_storage, read_matrix, transfer_paired
 from .errors import ContractError
 from .matching import assign_cells, assign_spots
-from .methods import correlation_scores
+from .methods import correlation_scores, require_candidate_rows
 from .resources import Budget, estimate_dense, preflight
 
 
@@ -120,6 +120,14 @@ def load_config(path):
 def inspect_run(config):
     ns, gs = matrix_shape(config["spatial"])
     nr, gr = matrix_shape(config["reference"])
+    if config["method"] in {"pearson", "cosine"}:
+        spatial_data = read_matrix(config["spatial"])
+        reference_data = read_matrix(config["reference"])
+        spatial, reference, _ = common_expression(spatial_data, reference_data)
+        required_spatial = (np.ones(ns, dtype=bool) if config["task"] == "cell_unique"
+                            else np.asarray(config["capacities"]) > 0)
+        require_candidate_rows(spatial, reference, metric=config["method"],
+                              required_spatial=required_spatial)
     slots = None
     if config["task"] == "spot_capacity":
         capacities = np.asarray(config["capacities"])
