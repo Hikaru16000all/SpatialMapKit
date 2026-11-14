@@ -42,8 +42,10 @@ def require_candidate_rows(spatial, reference, *, metric, required_spatial=None,
         raise ContractError("required spatial mask must align with spatial rows")
     unsupported = int((~query_valid & required).sum())
     if unsupported:
+        noun = "cell" if unsupported == 1 else "cells"
+        verb = "has" if unsupported == 1 else "have"
         raise InfeasibleMapping(
-            f"{unsupported} spatial cells have undefined {metric} scores and no supported reference")
+            f"{unsupported} spatial {noun} {verb} undefined {metric} scores and no supported reference")
     assignments = (int(required.sum()) if required_assignments is None
                    else required_assignments)
     if (not isinstance(assignments, (int, np.integer)) or isinstance(assignments, bool)
@@ -51,8 +53,10 @@ def require_candidate_rows(spatial, reference, *, metric, required_spatial=None,
         raise ContractError("required assignment count must be a nonnegative integer")
     supported_references = int(reference_valid.sum())
     if supported_references < assignments:
+        noun = "cell" if supported_references == 1 else "cells"
+        verb = "has" if supported_references == 1 else "have"
         raise InfeasibleMapping(
-            f"only {supported_references} reference cells have defined {metric} scores "
+            f"only {supported_references} reference {noun} {verb} defined {metric} scores "
             f"for {assignments} required assignments")
 
 

@@ -74,7 +74,7 @@ def test_worker_rejects_unsupported_pearson_query_before_scoring(tmp_path):
     spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
     spatial.X[0, :] = 1
     spatial.write_h5ad(tmp_path / "spatial.h5ad")
-    with pytest.raises(InfeasibleMapping, match="1 spatial cells have undefined pearson scores"):
+    with pytest.raises(InfeasibleMapping, match="1 spatial cell has undefined pearson scores"):
         execute(load_config(path))
     assert (tmp_path / "run/failure.json").is_file()
     assert not (tmp_path / "run/mapping.json").exists()
@@ -86,7 +86,7 @@ def test_worker_rejects_too_few_supported_references_before_scoring(tmp_path):
     reference.X[0, :] = 1
     reference.X[1, :] = 2
     reference.write_h5ad(tmp_path / "reference.h5ad")
-    with pytest.raises(InfeasibleMapping, match="only 1 reference cells have defined pearson scores"):
+    with pytest.raises(InfeasibleMapping, match="only 1 reference cell has defined pearson scores"):
         execute(load_config(path))
     assert (tmp_path / "run/failure.json").is_file()
     assert not (tmp_path / "run/mapping.json").exists()
