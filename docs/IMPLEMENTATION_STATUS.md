@@ -6,6 +6,8 @@ Remote recheck on 2026-11-14: /data/linzishu/spatialmapkit/source is at commit 5
 
 Local package recheck on 2026-11-14: `uv build --wheel` built `runtime/package-wheel-wsl-py312-v2/wheel/spatialmapkit-0.1.0.dev1-py3-none-any.whl` from commit `5d15129`. A fresh isolated WSL CPython 3.12.16 environment installed the core and MCP locks (45 packages) plus this wheel. `uv pip check` passed for all 46 installed packages; installed CLI `--version` and `platforms` passed, and the Python API returned all six platform IDs. The official MCP SDK launched the installed wheel through stdio, listed 12 tools and received a structured `list_platforms` response. `codex mcp get spatialmapkit` now reports the v2 interpreter and dedicated root. The prior v1 server process remained alive during the configuration change, and Codex desktop has not restarted since the switch; host-side discovery through v2 remains unverified. The package is still `0.1.0.dev1`, not the formal release.
 
+Next bounded data-admission action: review the smallest processed files for DBiTplus GEO sample GSM9239732 to determine whether its same-section CODEX cells map to auditable integer spot capacities. This candidate is not admitted: a paired RNA/ADT reference, exact antibody crosswalk and independent registration review remain outstanding. Do not start mapping before those gates pass; see `METHOD_SELECTION.md`.
+
 | Requirement | Current state and evidence | Next necessary action |
 |---|---|---|
 | Unique cell and spot assignment contracts | Implemented and exercised on known-answer and real technical cases; see `REQUIREMENTS.md` and `METHOD_DEVELOPER_GUIDE.md`. | Validate qualified methods and task-admissible biological cases; retain explicit capacity and feasibility failures. |
