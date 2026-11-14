@@ -22,7 +22,8 @@ READER_OPTIONS = {
               "fov_column", "cell_id_column", "coordinate_x_column", "coordinate_y_column",
               "unmatched_policy", "duplicate_policy", "exclude_feature_columns",
               "raw_call_layout", "call_table_file", "cell_stats_file", "cell_labels_file", "fov_id"},
-    "merscope": {"z_layers", "region_name", "slide_name", "transcripts", "cells_boundaries", "cells_table", "mosaic_images"},
+    "merscope": {"z_layers", "region_name", "slide_name", "transcripts", "cells_boundaries", "cells_table", "mosaic_images",
+                 "cell_table_only", "counts_file", "metadata_file", "cell_id_column", "coordinate_x_column", "coordinate_y_column"},
     "stereoseq": {"read_square_bin", "optional_tif"},
     "generic_h5ad": set(), "spatialdata": set(),
 }
@@ -65,13 +66,22 @@ def load_import_config(path):
         if not isinstance(options["read_square_bin"], bool):
             raise ContractError("Stereo-seq read_square_bin must be boolean")
     table_only = options.get("cell_table_only", False)
-    if not isinstance(table_only, bool) or (table_only and config["platform"] != "cosmx"):
-        raise ContractError("cell_table_only is a boolean option available only for CosMx")
+    if not isinstance(table_only, bool) or (table_only and config["platform"] not in {"cosmx", "merscope"}):
+        raise ContractError("cell_table_only is a boolean option available only for CosMx and MERSCOPE")
     if table_only:
-        if "transcripts" in options:
+        if config["platform"] == "cosmx" and "transcripts" in options:
             raise ContractError("CosMx cell-table-only imports do not ingest transcript-point tables")
+        if config["platform"] == "merscope":
+            if (not {"counts_file", "metadata_file"} <= set(options)
+                    or options.get("cells_table", True) is not True
+                    or any(options.get(name, False) for name in ("transcripts", "cells_boundaries", "mosaic_images"))):
+                raise ContractError("MERSCOPE table-only imports require counts_file and metadata_file with only cells_table enabled")
+            for name, default in (("cell_id_column", "EntityID"), ("coordinate_x_column", "center_x"),
+                                  ("coordinate_y_column", "center_y")):
+                if not isinstance(options.get(name, default), str) or not options.get(name, default).strip():
+                    raise ContractError(f"MERSCOPE {name} must be a nonempty column name")
         if config.get("save_spatialdata", False):
-            raise ContractError("CosMx cell-table-only imports cannot claim/save a complete SpatialData package")
+            raise ContractError("cell-table-only imports cannot claim/save a complete SpatialData package")
         config["save_spatialdata"] = False
     raw_call_layout = options.get("raw_call_layout")
     if raw_call_layout is not None:
@@ -110,7 +120,7 @@ def load_import_config(path):
         config.pop("observation_id_strategy", None)
     # Path-valued reader overrides resolve relative to the source directory.
     for key in {"fullres_image_file", "tissue_positions_file", "scalefactors_file",
-                "expression_file", "metadata_file"} & set(options):
+                "expression_file", "metadata_file", "counts_file"} & set(options):
         if not isinstance(options[key], str) or not options[key]:
             raise ContractError(f"reader option {key} must be a nonempty relative path")
         options[key] = str((Path(config["source"]) / options[key]).resolve())
@@ -167,12 +177,16 @@ def inspect_import(config):
         stereoseq_assets = inspect_stereoseq_layout(source, config)
     native_cellbin_gef = (config["platform"] == "stereoseq" and source.is_file()
                           and source.name.endswith(".cellbin.gef"))
-    table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
+    table_only = (config["platform"] in {"cosmx", "merscope"}
+                  and config.get("reader_options", {}).get("cell_table_only", False))
     if config["platform"] == "cosmx" and config.get("reader_options", {}).get("raw_call_layout") == "bruker_fov_v1":
         from .cosmx_csv import _source_file
         options = dict(config["reader_options"], _root=str(source.resolve()))
         for key in ("call_table_file", "cell_stats_file", "cell_labels_file"):
             _source_file(options, key, "")
+    if config["platform"] == "merscope" and table_only:
+        from .merscope_csv import validate_merscope_files
+        validate_merscope_files(config)
     if (config["platform"] not in {"generic_h5ad", "spatialdata"} and not table_only
             and not native_cellbin_gef
             and version("spatialdata-io") != READER_VERSION):
@@ -445,7 +459,8 @@ def canonical_table(table, config):
     if coordinates.shape not in {(result.n_obs, 2), (result.n_obs, 3)} or not np.isfinite(coordinates).all():
         raise ContractError("coordinates must be finite aligned x,y[,z] vectors")
     result.obsm["spatial"] = coordinates.copy()
-    table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
+    table_only = (config["platform"] in {"cosmx", "merscope"}
+                  and config.get("reader_options", {}).get("cell_table_only", False))
     result.uns["spatialmapkit_input"] = {
         "dataset_id": config["dataset_id"], "platform": config["platform"], "export_version": config["export_version"],
         "spatial_unit": config["spatial_unit"], "coordinate_unit": config["coordinate_unit"],
@@ -459,7 +474,8 @@ def canonical_table(table, config):
             if config.get("segmentation_metadata") is not None else "not_provided"),
         "reader_version": ("spatialmapkit_cosmx_bruker_raw_fov_v1"
             if config["platform"] == "cosmx" and config.get("reader_options", {}).get("raw_call_layout") == "bruker_fov_v1" else
-            "spatialmapkit_cosmx_cell_csv_v1" if table_only else
+            "spatialmapkit_cosmx_cell_csv_v1" if config["platform"] == "cosmx" and table_only else
+            "spatialmapkit_merscope_cell_csv_v1" if config["platform"] == "merscope" and table_only else
             "spatialmapkit.stereoseq_cellbin_gef_v1" if config["platform"] == "stereoseq"
                 and Path(config["source"]).is_file() else
             READER_VERSION if config["platform"] in READER_OPTIONS and config["platform"] not in {"generic_h5ad", "spatialdata"} else "not_used"),
@@ -508,7 +524,10 @@ def execute_import(config):
         sdata = None
         annotation_adapter = None
         source_adapter = None
-        if config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False):
+        if config["platform"] == "merscope" and config.get("reader_options", {}).get("cell_table_only", False):
+            from .merscope_csv import read_merscope_cell_table
+            table, source_adapter = read_merscope_cell_table(config)
+        elif config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False):
             if config["reader_options"].get("raw_call_layout") == "bruker_fov_v1":
                 from .cosmx_csv import read_bruker_raw_fov
                 table, source_adapter = read_bruker_raw_fov(config)
@@ -577,6 +596,11 @@ def execute_import(config):
         if config["platform"] == "cosmx" and config.get("reader_options", {}).get("raw_call_layout") == "bruker_fov_v1":
             from .cosmx_csv import audit_bruker_raw_fov
             source_audit = audit_bruker_raw_fov(config, output / "spatial.h5ad",
+                memory_mib=int(config.get("budget", {}).get("memory_gib", 8) * 1024))
+            write_json(output / "source_audit.json", source_audit)
+        if config["platform"] == "merscope" and config.get("reader_options", {}).get("cell_table_only", False):
+            from .merscope_csv import audit_merscope_csv
+            source_audit = audit_merscope_csv(config, output / "spatial.h5ad",
                 memory_mib=int(config.get("budget", {}).get("memory_gib", 8) * 1024))
             write_json(output / "source_audit.json", source_audit)
         elements = {}
