@@ -15,7 +15,7 @@ from spatialmapkit.spatial_protein_pattern_evaluation import (
 
 def test_frozen_grid_evaluator_aligns_ids_and_reports_each_target(tmp_path):
     query_ids = ["q1", "q2", "q3", "q4"]
-    coordinates = np.asarray([[0, 0], [1, 1], [2, 2], [9, 9]], dtype=float)
+    coordinates = np.asarray([[0, 0], [1, 8], [2, 2], [9, 1]], dtype=float)
     rng = np.random.default_rng(2026)
     values = rng.integers(1, 100, size=(4, 37), dtype=np.int32)
     features = [f"p{i}" for i in range(37)]
@@ -38,7 +38,7 @@ def test_frozen_grid_evaluator_aligns_ids_and_reports_each_target(tmp_path):
     predicted.write_h5ad(predicted_path)
     counts = np.zeros((10, 10), dtype=int)
     for x, y in coordinates:
-        counts[int(y), int(x)] += 1
+        counts[int(x), int(y)] += 1
     manifest_path = tmp_path / "query.json"
     manifest_path.write_text(json.dumps({"schema_version": 1,
         "status": "frozen_coordinate_only_split", "task": "cell_unique",

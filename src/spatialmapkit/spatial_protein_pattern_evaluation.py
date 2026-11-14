@@ -139,7 +139,8 @@ def evaluate_spatial_protein_pattern(config):
         raise ContractError("observed selected-cell coordinates fall outside the frozen full-universe grid")
     x_bin = np.searchsorted(x_edges[1:-1], coordinates[:, 0], side="right")
     y_bin = np.searchsorted(y_edges[1:-1], coordinates[:, 1], side="right")
-    bin_ids = y_bin * 10 + x_bin
+    # The frozen split manifest serializes bins x-major, then y-minor.
+    bin_ids = x_bin * 10 + y_bin
     cell_counts = np.bincount(bin_ids, minlength=100)
     expected_counts = np.asarray(coverage.get("selected_cell_counts_by_bin", []), dtype=np.int64)
     if expected_counts.shape != (10, 10) or not np.array_equal(cell_counts.reshape(10, 10), expected_counts):
@@ -176,6 +177,7 @@ def evaluate_spatial_protein_pattern(config):
         "evidence": "paired_measured_modality", "query_cells": len(query_ids),
         "assignment_provenance": assignment_provenance,
         "spatial_grid": "frozen 10x10 full-universe coordinate deciles",
+        "bin_order": "x-decile-major, then y-decile-minor (matching the frozen manifest)",
         "evaluable_bins": int(evaluable.sum()), "total_bins": 100,
         "minimum_selected_cells_per_bin": minimum,
         "transform": f"per-cell CLR of log1p counts across the fixed {len(predicted_features)}-feature panel, then mean within bin",
