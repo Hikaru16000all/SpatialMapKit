@@ -96,7 +96,7 @@ def test_cosmx_table_only_rejects_spatialdata_claim_and_path_escape(tmp_path):
         read_cosmx_cell_table(loaded)
 
 
-def test_bruker_raw_fov_import_aggregates_endogenous_calls_and_audits_label_raster(tmp_path):
+def test_bruker_raw_fov_import_aggregates_endogenous_calls_and_audits_label_raster(tmp_path, monkeypatch):
     from PIL import Image
 
     source = tmp_path / "source"
@@ -143,3 +143,15 @@ def test_bruker_raw_fov_import_aggregates_endogenous_calls_and_audits_label_rast
     np.testing.assert_array_equal(imported.obsm["spatial"], [[3, 2], [7, 2]])
     assert imported.uns["spatialmapkit_input"]["reader_version"] == "spatialmapkit_cosmx_bruker_raw_fov_v1"
     assert "spatialdata.zarr" not in {path.name for path in (tmp_path / "imported").iterdir()}
+    from spatialmapkit import cosmx_csv
+    monkeypatch.setattr(cosmx_csv, "read_bruker_raw_fov",
+                        lambda _: pytest.fail("source audit must independently aggregate raw calls"))
+    independent_audit = cosmx_csv.audit_bruker_raw_fov(
+        load_import_config(path), tmp_path / "imported" / "spatial.h5ad", memory_mib=1024)
+    assert independent_audit["status"] == "passed"
+    changed = ad.read_h5ad(tmp_path / "imported" / "spatial.h5ad")
+    changed.X[0, 0] += 1
+    changed.write_h5ad(tmp_path / "imported" / "spatial.h5ad")
+    with pytest.raises(ContractError, match="counts differ"):
+        cosmx_csv.audit_bruker_raw_fov(
+            load_import_config(path), tmp_path / "imported" / "spatial.h5ad", memory_mib=1024)

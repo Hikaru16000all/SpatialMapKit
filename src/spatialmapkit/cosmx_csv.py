@@ -291,48 +291,111 @@ def read_bruker_raw_fov(config):
 
 def audit_bruker_raw_fov(config, imported_path, *, memory_mib=8192):
     """Compare imported counts, axes and centroids to raw calls, stats and label raster."""
+    import pandas as pd
     from PIL import Image
 
-    expected, provenance = read_bruker_raw_fov(config)
-    estimated = expected.n_obs * expected.n_vars * 24 + 256 * 1024**2
+    options = config["reader_options"]
+    names = dict(options, _root=str(Path(config["source"]).resolve()))
+    labels_path = _source_file(names, "cell_labels_file", "")
+    calls_path = _source_file(names, "call_table_file", "")
+    stats_path = _source_file(names, "cell_stats_file", "")
+    stats = pd.read_csv(stats_path, dtype={"CellId": "string"})
+    calls = pd.read_csv(calls_path, dtype={"CellId": "string", "target": "string",
+                                           "codeclass": "string", "fov": "string"})
+    if not {"CellId", "CenterX", "CenterY", "Area"} <= set(stats.columns):
+        raise ContractError("Bruker Cell_Stats lacks source ID, centroid or area fields")
+    if not {"CellId", "target", "target_idx", "target_count_per_feature", "codeclass", "fov"} <= set(calls.columns):
+        raise ContractError("Bruker call table lacks source ID, target, count or class fields")
+    if calls["fov"].isna().any() or set(calls["fov"].astype(str)) != {str(options["fov_id"])}:
+        raise ContractError("Bruker source audit found a different or missing FOV ID")
+    cell_ids = stats["CellId"].astype(str).tolist()
+    if not cell_ids or "0" in cell_ids or len(cell_ids) != len(set(cell_ids)):
+        raise ContractError("Bruker Cell_Stats IDs must be unique positive source IDs")
+    if calls["CellId"].isna().any():
+        raise ContractError("Bruker calls contain missing CellId values")
+    assigned_ids = set(calls.loc[calls["CellId"].astype(str) != "0", "CellId"].astype(str))
+    if not assigned_ids <= set(cell_ids):
+        raise ContractError("Bruker calls reference cells absent from Cell_Stats")
+    endogenous = calls[(calls["CellId"].astype(str) != "0")
+                       & (calls["codeclass"] == "Endogenous")].copy()
+    endogenous["target_idx"] = pd.to_numeric(endogenous["target_idx"], errors="coerce")
+    endogenous["target_count_per_feature"] = pd.to_numeric(
+        endogenous["target_count_per_feature"], errors="coerce")
+    indices = endogenous[["target_idx", "target_count_per_feature"]].to_numpy(dtype=np.float64)
+    if (not np.isfinite(indices).all() or (indices[:, 0] != np.floor(indices[:, 0])).any()
+            or (indices[:, 1] != np.floor(indices[:, 1])).any() or (indices[:, 1] <= 0).any()):
+        raise ContractError("Bruker source target indices/counts must be finite positive integers")
+    target_links = endogenous[["target", "target_idx"]].drop_duplicates()
+    if target_links["target"].isna().any() or target_links["target_idx"].isna().any():
+        raise ContractError("Bruker endogenous source targets or indices are missing")
+    if target_links["target"].duplicated().any() or target_links["target_idx"].duplicated().any():
+        raise ContractError("Bruker endogenous target names and target indices must map one-to-one")
+    target_links = target_links.sort_values(["target_idx", "target"], kind="stable")
+    target_names = target_links["target"].astype(str).tolist()
+    target_lookup = {target: index for index, target in enumerate(target_names)}
+    cell_lookup = {cell: index for index, cell in enumerate(cell_ids)}
+    grouped = (endogenous.groupby(["CellId", "target"], sort=False, observed=True)
+               ["target_count_per_feature"].sum())
+    row_indices = [cell_lookup[str(cell)] for cell, _ in grouped.index]
+    col_indices = [target_lookup[str(target)] for _, target in grouped.index]
+    values = grouped.to_numpy(dtype=np.int64)
+    source_matrix = sparse.csr_matrix((values, (row_indices, col_indices)),
+                                      shape=(len(cell_ids), len(target_names)))
+    estimated = len(cell_ids) * len(target_names) * 24 + 256 * 1024**2
     if estimated > memory_mib * 1024**2:
         raise ResourceLimit("Bruker CosMx source audit estimate exceeds declared memory_mib")
-    options = config["reader_options"]
-    labels_path = _source_file(dict(options, _root=config["source"]), "cell_labels_file", "")
+
     labels = np.asarray(Image.open(labels_path))
     if labels.ndim != 2 or labels.dtype.kind not in "ui":
         raise ContractError("Bruker cell-label TIFF must be a two-dimensional integer label raster")
     source_ids = [str(value) for value in np.unique(labels) if value != 0]
-    expected_ids = expected.obs["source_cell_id"].astype(str).tolist()
-    if set(source_ids) != set(expected_ids):
+    if set(source_ids) != set(cell_ids):
         raise ContractError("Bruker cell-label IDs differ from Cell_Stats IDs")
-    area_by_id = {str(cell): int(np.count_nonzero(labels == int(cell))) for cell in expected_ids}
-    for cell, area in zip(expected_ids, expected.obs["Area"].astype(int)):
+    area_by_id = {str(cell): int(np.count_nonzero(labels == int(cell))) for cell in cell_ids}
+    for cell, area in zip(cell_ids, pd.to_numeric(stats["Area"], errors="coerce")):
         if area_by_id[cell] != area:
             raise ContractError("Bruker cell-label pixel area differs from Cell_Stats")
     imported = ad.read_h5ad(imported_path)
     try:
-        if imported.obs_names.tolist() != expected.obs_names.tolist() or imported.var_names.tolist() != expected.var_names.tolist():
+        expected_ids = [f"{config['dataset_id']}:{options['fov_id']}:{cell}" for cell in cell_ids]
+        expected_coordinates = stats[["CenterX", "CenterY"]].apply(
+            pd.to_numeric, errors="coerce").to_numpy(dtype=np.float64)
+        if (not np.isfinite(expected_coordinates).all()
+                or imported.obs_names.tolist() != expected_ids
+                or imported.var_names.tolist() != target_names):
             raise ContractError("Bruker CosMx imported cell/target axes differ from source")
-        if not np.array_equal(imported.obsm.get("spatial"), expected.obsm["fov_local"]):
+        if not np.array_equal(imported.obsm.get("spatial"), expected_coordinates):
             raise ContractError("Bruker CosMx imported local centroids differ from Cell_Stats")
-        try:
-            pd.testing.assert_frame_equal(imported.obs, expected.obs, check_dtype=False, check_categorical=False)
-        except AssertionError as exc:
-            raise ContractError("Bruker CosMx imported Cell_Stats metadata differ from source") from exc
-        for start in range(0, expected.n_obs, 256):
-            stop = min(start + 256, expected.n_obs)
-            difference = sparse.csr_matrix(imported.X[start:stop]) - sparse.csr_matrix(expected.X[start:stop])
+        expected_obs = stats.copy()
+        expected_obs["source_cell_id"] = cell_ids
+        expected_obs.index = expected_ids
+        if imported.obs.columns.tolist() != expected_obs.columns.tolist():
+            raise ContractError("Bruker CosMx imported Cell_Stats columns differ from source")
+        for column in expected_obs.columns:
+            if column in {"CellId", "source_cell_id"}:
+                matches = (imported.obs[column].astype(str).tolist()
+                           == expected_obs[column].astype(str).tolist())
+            else:
+                actual = pd.to_numeric(imported.obs[column], errors="coerce").to_numpy(dtype=np.float64)
+                source = pd.to_numeric(expected_obs[column], errors="coerce").to_numpy(dtype=np.float64)
+                matches = np.isfinite(actual).all() and np.array_equal(actual, source)
+            if not matches:
+                raise ContractError(f"Bruker CosMx imported Cell_Stats field {column!r} differs from source")
+        for start in range(0, len(cell_ids), 256):
+            stop = min(start + 256, len(cell_ids))
+            difference = sparse.csr_matrix(imported.X[start:stop]) - source_matrix[start:stop]
             if difference.nnz and np.any(difference.data != 0):
                 raise ContractError("Bruker CosMx imported counts differ from aggregated raw calls")
-        return {"status": "passed", "cells": expected.n_obs, "endogenous_targets": expected.n_vars,
+        class_counts = calls["codeclass"].value_counts(dropna=False).to_dict()
+        return {"status": "passed", "cells": len(cell_ids), "endogenous_targets": len(target_names),
                 "exact_aggregated_counts": True, "complete_ordered_cell_and_target_axes": True,
                 "exact_local_centroids": True, "exact_cell_stats_metadata": True,
                 "all_label_ids_match_cell_stats": True,
                 "all_label_areas_match_cell_stats": True, "unassigned_calls_retained_in_provenance": True,
-                "unassigned_call_rows": provenance["unassigned_cell_id_zero_rows"],
+                "unassigned_call_rows": int((calls["CellId"].astype(str) == "0").sum()),
+                "call_rows_by_codeclass": {str(key): int(value) for key, value in class_counts.items()},
                 "estimated_working_bytes": estimated, "memory_mib": memory_mib,
-                "coordinate_scope": provenance["coordinate_system"],
+                "coordinate_scope": "FOV-local image pixel coordinates; global transform not applied",
                 "claim": "raw-call aggregation, cell IDs, source centroids and label-ID areas audited; no global calibration, boundary-quality or mapping-accuracy claim"}
     finally:
         imported.file.close()
