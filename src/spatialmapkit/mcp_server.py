@@ -5,7 +5,7 @@ import sys
 
 from . import __version__
 from .errors import ContractError
-from .registry import dataset_catalog, method_catalog, task_catalog
+from .registry import dataset_catalog, method_catalog, platform_catalog, task_catalog
 from .workflow import inspect_run, load_config
 from .operations import OPERATIONS, operation_api, declared_paths
 
@@ -24,6 +24,8 @@ def tools():
         {"name": "list_tasks", "description": "List supported mapping task contracts, prediction truth boundaries and evaluation evidence requirements.",
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "list_methods", "description": "List method task compatibility, pinned dependencies, measured resource evidence and scientific validation limits. Resource profiles describe specific runs, not generic guarantees; no universal best method is claimed.",
+         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+        {"name": "list_platforms", "description": "List audited platform export versions, supported input layers, evidence scope and qualification gaps. A declared export version alone does not establish reader compatibility.",
          "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
         {"name": "inspect_mapping", "description": "Read a truth-free config and estimate memory/disk needs without running mapping.", "inputSchema": path_schema},
         {"name": "run_mapping", "description": "Execute an explicitly authorized config within declared budgets and this server's root. Produces new output files.",
@@ -83,6 +85,8 @@ class MappingTools:
             return task_catalog()
         if name == "list_datasets":
             return dataset_catalog()
+        if name == "list_platforms":
+            return platform_catalog()
         if name == "get_job_status":
             from .jobs import job_status
             directory = self.confined(arguments["job_directory"])

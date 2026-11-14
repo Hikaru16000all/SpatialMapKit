@@ -15,6 +15,7 @@ def main(argv=None):
     commands.add_parser("methods", help="list actual implementation status")
     commands.add_parser("tasks", help="list supported mapping task contracts and evaluation evidence")
     commands.add_parser("datasets", help="list existing qualified and limited data assets")
+    commands.add_parser("platforms", help="list audited platform versions, input layers and qualification limits")
     audit_dataset = commands.add_parser("audit-dataset-paths", help="check declared dataset paths without scanning or reading data")
     audit_dataset.add_argument("dataset_id")
     audit_dataset.add_argument("--data-root", type=Path, required=True)
@@ -503,6 +504,9 @@ def main(argv=None):
         elif args.command == "datasets":
             from .registry import dataset_catalog
             result = dataset_catalog()
+        elif args.command == "platforms":
+            from .registry import platform_catalog
+            result = platform_catalog()
         elif args.command == "audit-dataset-paths":
             from .registry import audit_dataset_paths
             result = audit_dataset_paths(args.dataset_id, args.data_root,

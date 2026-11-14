@@ -1,6 +1,6 @@
 """Public Python entry points shared by CLI and MCP registered operations."""
 from .operations import OPERATIONS, operation_api
-from .registry import dataset_catalog, method_catalog, task_catalog
+from .registry import dataset_catalog, method_catalog, platform_catalog, task_catalog
 
 
 def list_methods():
@@ -13,6 +13,11 @@ def list_tasks():
 
 def list_datasets():
     return dataset_catalog()
+
+
+def list_platforms():
+    """Return platform/version/layer qualification evidence and limitations."""
+    return platform_catalog()
 
 
 def inspect_operation(config_path, *, operation="mapping"):
@@ -47,5 +52,5 @@ def cancel_operation(job_directory):
 
 
 __all__ = ["OPERATIONS", "cancel_operation", "inspect_operation", "list_datasets",
-           "list_methods", "list_tasks", "operation_status", "run_operation",
+           "list_methods", "list_platforms", "list_tasks", "operation_status", "run_operation",
            "submit_operation"]

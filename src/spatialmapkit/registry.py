@@ -297,10 +297,122 @@ TASKS = {
         "auxiliary_evaluation": ["held-out feature recovery", "regional agreement", "stability", "resource use"]},
 }
 
+PLATFORMS = {
+    "visium": {
+        "name": "10x Visium",
+        "reader": "spatialdata-io==0.7.1 native spot reader",
+        "qualification_state": "qualified_named_profile",
+        "qualified_profiles": [{
+            "export_version": "Space Ranger 1.1.0",
+            "input_layers": ["filtered_counts", "spot_positions", "scale_factors", "lowres_image", "hires_image"],
+            "evidence": "exact_source_audit_of_ordered_spots_counts_features_and_coordinates",
+            "scope": "one named official mouse-brain spot export",
+        }],
+        "limited_profiles": [],
+        "next_gate": "Audit separate Space Ranger releases and CytAssist input layers before declaring them supported.",
+    },
+    "visium_hd": {
+        "name": "10x Visium HD",
+        "reader": "spatialdata-io==0.7.1 native binned reader; Bin2cell 0.3.5 reconstruction adapter",
+        "qualification_state": "format_qualified_biological_reconstruction_incomplete",
+        "qualified_profiles": [{
+            "export_version": "Space Ranger 4.0.1",
+            "input_layers": ["filtered_2um_bins", "positions", "scale_factors", "hires_image", "cytassist_image"],
+            "evidence": "exact_source_audit_of_bin_counts_features_and_positions",
+            "scope": "developer-format fixture; segmentation completeness failed",
+        }],
+        "limited_profiles": [{
+            "export_version": "Space Ranger 3.0.0",
+            "input_layers": ["2um_filtered_counts", "positions", "manual_nucleus_tile"],
+            "evidence": "biological_tile_source_audit_and_manual_nucleus_comparison",
+            "scope": "bounded tile; full-cell boundaries and whole-slide calibration unverified",
+        }],
+        "next_gate": "Complete biological Bin2cell quality evidence with independently reviewed cell or reconstruction units; retain membership and unassigned bins.",
+    },
+    "stereoseq": {
+        "name": "Stereo-seq",
+        "reader": "direct CellBin GEF v4 reader and pinned legacy SpatialData directory reader",
+        "qualification_state": "qualified_named_profile",
+        "qualified_profiles": [{
+            "export_version": "SAW 8.1 / StereoMap 4.1 / CellBin GEF v4",
+            "input_layers": ["cell_counts", "stable_gene_ids", "centroids", "cell_boundaries", "mask"],
+            "evidence": "exact_independent_source_audit",
+            "scope": "named C04144D5 and A02677B5 direct CellBin exports",
+        }],
+        "limited_profiles": [{
+            "export_version": "legacy 041.cellcut / 051.cellcluster layout",
+            "input_layers": ["cellbin_gef", "cell_cluster_h5ad"],
+            "evidence": "synthetic_layout_and_axis_guards_only",
+            "scope": "no complete paired real-export audit",
+        }],
+        "next_gate": "Audit a complete paired real export through the legacy directory route and qualify other SAW/GEF releases separately.",
+    },
+    "xenium": {
+        "name": "10x Xenium",
+        "reader": "spatialdata-io==0.7.1 native cell and image reader",
+        "qualification_state": "qualified_named_profile",
+        "qualified_profiles": [{
+            "export_version": "xenium-1.4.0.6",
+            "input_layers": ["rna_counts", "cell_metadata", "cell_boundaries", "nucleus_boundaries", "morphology_focus_fullres"],
+            "evidence": "exact_counts_axes_geometry_transforms_and_full_resolution_image_audit",
+            "scope": "one official prototype breast-preview export; five of eight image pyramid levels retained",
+        }],
+        "limited_profiles": [],
+        "next_gate": "Verify lower pyramid levels, independent image registration, segmentation quality, other releases, and transcript/molecule layers.",
+    },
+    "cosmx": {
+        "name": "NanoString CosMx",
+        "reader": "spatialdata-io==0.7.1 reader and explicit cell-table-only CSV adapter",
+        "qualification_state": "partial_version_unverified",
+        "qualified_profiles": [],
+        "limited_profiles": [{
+            "export_version": "not reported for Kizhakeyil F1_6 and F2_1",
+            "input_layers": ["cell_expression_table", "cell_metadata", "fov_positions"],
+            "evidence": "exact_table_axes_counts_metadata_and_global_centroid_audits",
+            "scope": "cell-table-only; no audited images, transcript points, masks, or boundaries",
+        }],
+        "next_gate": "Obtain a version-identified native export and independently audit its geometry, image, and transcript layers.",
+    },
+    "merfish_merscope": {
+        "name": "MERFISH / MERSCOPE",
+        "reader": "MERSCOPE native reader plus explicit MERFISH CSV/Cellpose adapters",
+        "qualification_state": "partial_version_unverified",
+        "qualified_profiles": [],
+        "limited_profiles": [
+            {
+                "export_version": "not reported for Allen M067 MERFISH CSV",
+                "input_layers": ["cell_by_gene", "cell_ids", "coordinates"],
+                "evidence": "exact_source_count_axis_and_coordinate_audit",
+                "scope": "generic CSV input; not native MERSCOPE qualification",
+            },
+            {
+                "export_version": "MERSCOPE export version unknown; manifest Version is 1.0.9",
+                "input_layers": ["cell_by_gene", "blank_probes", "cell_ids", "centroids"],
+                "evidence": "exact_native_cell_table_audit",
+                "scope": "transcripts, boundaries, and image pixels disabled; GEO metadata conflict unresolved",
+            },
+        ],
+        "next_gate": "Resolve the MERSCOPE source-version/provenance conflict and qualify boundary, transcript, image, and coordinate-calibration layers separately.",
+    },
+}
+
 
 def task_catalog():
     return {"tasks": [dict(record, id=name) for name, record in TASKS.items()],
             "recommendation_evidence": "task-specific cross-dataset validation pending; no universal best method"}
+
+
+def platform_catalog():
+    """List exact platform/version/layer evidence without implying broad compatibility."""
+    return {
+        "platforms": [dict(record, id=name) for name, record in PLATFORMS.items()],
+        "qualification_legend": {
+            "qualified_named_profile": "Source-audited support for the listed version and input layers only.",
+            "format_qualified_biological_reconstruction_incomplete": "Native format ingestion is audited; biological reconstruction quality remains incomplete.",
+            "partial_version_unverified": "A bounded input path is audited, but source version or required layers remain unverified.",
+        },
+        "version_policy": "A caller-declared export_version is provenance, not proof of reader compatibility.",
+    }
 
 
 def method_catalog():

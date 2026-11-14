@@ -4,7 +4,9 @@ import json
 import pytest
 
 from spatialmapkit.errors import ContractError
+from spatialmapkit import list_platforms
 from spatialmapkit.api import list_methods
+from spatialmapkit.cli import main as cli_main
 from spatialmapkit.mcp_server import MappingTools, serve
 
 
@@ -14,23 +16,27 @@ def test_protocol_handshake_and_tools(tmp_path):
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
         {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
         {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "list_methods", "arguments": {}}},
-        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "get_run_status", "arguments": {"run_directory": "../outside"}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "list_platforms", "arguments": {}}},
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "get_run_status", "arguments": {"run_directory": "../outside"}}},
     ]
     output = io.StringIO()
     serve(tmp_path, source=io.StringIO("\n".join(map(json.dumps, requests))), sink=output)
     responses = [json.loads(line) for line in output.getvalue().splitlines()]
-    assert len(responses) == 4
+    assert len(responses) == 5
     assert responses[0]["result"]["serverInfo"]["name"] == "spatialmapkit"
     assert {tool["name"] for tool in responses[1]["result"]["tools"]} == {
-        "list_datasets", "list_tasks", "list_methods", "inspect_mapping", "run_mapping",
+        "python_interface", "list_datasets", "list_tasks", "list_methods", "list_platforms", "inspect_mapping", "run_mapping",
         "get_run_status", "submit_mapping", "get_job_status", "inspect_operation", "submit_operation"}
     assert all(tool["outputSchema"] == {"type": "object", "additionalProperties": True}
                for tool in responses[1]["result"]["tools"])
     assert responses[2]["result"]["isError"] is False
     methods = json.loads(responses[2]["result"]["content"][0]["text"])
     assert responses[2]["result"]["structuredContent"] == methods
-    assert responses[3]["result"]["isError"] is True
-    assert "escapes" in responses[3]["result"]["content"][0]["text"]
+    platforms = json.loads(responses[3]["result"]["content"][0]["text"])
+    assert responses[3]["result"]["isError"] is False
+    assert responses[3]["result"]["structuredContent"] == platforms
+    assert responses[4]["result"]["isError"] is True
+    assert "escapes" in responses[4]["result"]["content"][0]["text"]
 
 
 def test_mcp_rejects_path_escape_and_unknown_arguments(tmp_path):
@@ -70,3 +76,18 @@ def test_method_catalog_exposes_qualification_and_task_requirements():
     assert methods["cosine"]["qualification"] == "comparator_only"
     assert methods["native_score_graph"]["qualification"] == "interchange_only"
     assert catalog["formal_recommendation_evidence"].endswith("no formal recommendation")
+
+
+def test_platform_catalog_is_consistent_across_python_cli_and_mcp(capsys):
+    python_catalog = list_platforms()
+    assert {platform["id"] for platform in python_catalog["platforms"]} == {
+        "visium", "visium_hd", "stereoseq", "xenium", "cosmx", "merfish_merscope"}
+    assert python_catalog["version_policy"] == (
+        "A caller-declared export_version is provenance, not proof of reader compatibility.")
+
+    assert cli_main(["platforms"]) == 0
+    cli_catalog = json.loads(capsys.readouterr().out)
+    assert cli_catalog == python_catalog
+
+    mcp_catalog = MappingTools(".").call("list_platforms", {})
+    assert mcp_catalog == python_catalog

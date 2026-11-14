@@ -24,17 +24,23 @@ def test_official_mcp_sdk_stdio_client_can_list_and_call_tools(tmp_path):
         async with Client(server) as client:
             listed = await client.list_tools()
             response = await client.call_tool("list_methods", {})
-            return listed, response
+            platform_response = await client.call_tool("list_platforms", {})
+            return listed, response, platform_response
 
-    listed, response = asyncio.run(exercise_client())
+    listed, response, platform_response = asyncio.run(exercise_client())
     names = {tool.name for tool in listed.tools}
-    assert {"list_methods", "inspect_operation", "submit_operation"} <= names
+    assert {"list_methods", "list_platforms", "inspect_operation", "submit_operation"} <= names
     assert all(tool.output_schema == {"type": "object", "additionalProperties": True}
                for tool in listed.tools)
     assert response.is_error is False
     payload = json.loads(response.content[0].text)
     assert response.structured_content == payload
     assert {method["id"] for method in payload["methods"]} >= {"pearson", "cosine", "tangram"}
+    assert platform_response.is_error is False
+    platform_payload = json.loads(platform_response.content[0].text)
+    assert platform_response.structured_content == platform_payload
+    assert {platform["id"] for platform in platform_payload["platforms"]} == {
+        "visium", "visium_hd", "stereoseq", "xenium", "cosmx", "merfish_merscope"}
 
 
 def test_official_mcp_sdk_matches_python_and_cli_spot_mapping(tmp_path):
