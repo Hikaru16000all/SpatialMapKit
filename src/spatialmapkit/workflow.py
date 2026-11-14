@@ -200,7 +200,10 @@ def execute(config):
             heldout_features = list(map(str, spatial_split.get("heldout_features", [])))
             reference_matching_features = list(map(str, reference_split.get("matching_features", [])))
             reference_heldout_features = list(map(str, reference_split.get("heldout_features", [])))
+            feature_seed = spatial_split.get("feature_seed")
             if (not matching_features or not heldout_features
+                    or isinstance(feature_seed, (bool, np.bool_))
+                    or not isinstance(feature_seed, (int, np.integer))
                     or len(set(matching_features)) != len(matching_features)
                     or len(set(heldout_features)) != len(heldout_features)
                     or set(matching_features) & set(heldout_features)
@@ -210,7 +213,7 @@ def execute(config):
                     or reference_heldout_features != heldout_features):
                 raise ContractError("feature-split inputs must contain exactly the declared disjoint matching features")
             feature_split = {"split_id": spatial_split["split_id"],
-                "feature_seed": spatial_split.get("feature_seed"),
+                "feature_seed": int(feature_seed),
                 "matching_features": matching_features, "heldout_features": heldout_features}
         if config["method"] == "native_score_graph":
             genes = []
