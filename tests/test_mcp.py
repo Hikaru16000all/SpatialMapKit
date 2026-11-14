@@ -84,6 +84,13 @@ def test_platform_catalog_is_consistent_across_python_cli_and_mcp(capsys):
         "visium", "visium_hd", "stereoseq", "xenium", "cosmx", "merfish_merscope"}
     assert python_catalog["version_policy"] == (
         "A caller-declared export_version is provenance, not proof of reader compatibility.")
+    combined_assay = next(platform for platform in python_catalog["platforms"]
+                          if platform["id"] == "merfish_merscope")
+    assert {profile["subplatform"] for profile in combined_assay["limited_profiles"]} == {
+        "MERFISH", "MERSCOPE"}
+    assert {profile["profile_id"] for profile in combined_assay["limited_profiles"]} == {
+        "allen_m067_cell_by_gene_csv", "jeffries_4320_region0_cellpose_polygons",
+        "gsm8253800_cell_tables"}
 
     assert cli_main(["platforms"]) == 0
     cli_catalog = json.loads(capsys.readouterr().out)
