@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "manifest": "gse308167_spot_rna_holdout_comparators_run_v1.json",
-  "output": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/comparator_campaign",
+  "output": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/comparator_campaign",
   "budget": {
     "memory_gib": 48.5,
     "disk_gib": 15,

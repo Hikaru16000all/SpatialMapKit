@@ -101,8 +101,8 @@ This case is useful for real spot-capacity mechanics and measured-resource evide
 For a spot-level RNA recovery check on features withheld from matching, inspect and submit the frozen split preparation as a supervised operation:
 
 ```text
-spatialmapkit inspect-operation examples/benchmark/prepare_gse308167_spot_rna_holdout_v1.json --operation spot_rna_holdout_prepare
-spatialmapkit submit examples/benchmark/prepare_gse308167_spot_rna_holdout_v1.json --operation spot_rna_holdout_prepare --job-directory /data/linzishu/spatialmapkit/jobs/gse308167-spot-rna-holdout-prepare-v1
+spatialmapkit inspect-operation examples/benchmark/prepare_gse308167_spot_rna_holdout_v2.json --operation spot_rna_holdout_prepare
+spatialmapkit submit examples/benchmark/prepare_gse308167_spot_rna_holdout_v2.json --operation spot_rna_holdout_prepare --job-directory /data/linzishu/spatialmapkit/jobs/gse308167-spot-rna-holdout-prepare-v3
 ```
 
 After reviewing the preparation manifest, inspect and submit the Pearson/Cosine campaign. Once the supervisor verifies that campaign completed, inspect and submit the separate evaluator:

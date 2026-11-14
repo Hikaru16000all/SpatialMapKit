@@ -4,10 +4,10 @@
     {
       "case_id": "pearson",
       "dataset_id": "gse308167_gsm9239734_dbitplus_spot_capacity_v1",
-      "run_directory": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/comparator_campaign/pearson",
+      "run_directory": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/comparator_campaign/pearson",
       "modality_truth": {
         "rna": {
-          "observed": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/evaluator_only/spatial_rna_holdout.h5ad",
+          "observed": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/evaluator_only/spatial_rna_holdout.h5ad",
           "evidence": "heldout_features",
           "memory_mib": 1024,
           "block_features": 128
@@ -17,10 +17,10 @@
     {
       "case_id": "cosine",
       "dataset_id": "gse308167_gsm9239734_dbitplus_spot_capacity_v1",
-      "run_directory": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/comparator_campaign/cosine",
+      "run_directory": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/comparator_campaign/cosine",
       "modality_truth": {
         "rna": {
-          "observed": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/evaluator_only/spatial_rna_holdout.h5ad",
+          "observed": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/evaluator_only/spatial_rna_holdout.h5ad",
           "evidence": "heldout_features",
           "memory_mib": 1024,
           "block_features": 128
@@ -30,10 +30,10 @@
     {
       "case_id": "tangram_adapted",
       "dataset_id": "gse308167_gsm9239734_dbitplus_spot_capacity_v1",
-      "run_directory": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/run_tangram",
+      "run_directory": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/run_tangram",
       "modality_truth": {
         "rna": {
-          "observed": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/evaluator_only/spatial_rna_holdout.h5ad",
+          "observed": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/evaluator_only/spatial_rna_holdout.h5ad",
           "evidence": "heldout_features",
           "memory_mib": 1024,
           "block_features": 128

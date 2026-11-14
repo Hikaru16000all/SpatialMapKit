@@ -2,9 +2,9 @@
   "schema_version": 2,
   "task": "spot_capacity",
   "method": "tangram",
-  "spatial": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/mapping_inputs/spatial_rna.h5ad",
-  "reference": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/mapping_inputs/reference_rna.h5ad",
-  "capacity_file": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/mapping_inputs/capacity.csv",
+  "spatial": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/mapping_inputs/spatial_rna.h5ad",
+  "reference": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/mapping_inputs/reference_rna.h5ad",
+  "capacity_file": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/mapping_inputs/capacity.csv",
   "capacity_dataset_id": "GSE308167_GSM9239734",
   "capacity_slice_id": "GSM9239734",
   "capacity_split_id": "codex_registered_spots_v1",
@@ -15,9 +15,9 @@
     "flat_tie_policy": "retain"
   },
   "paired_modalities": {
-    "rna": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/paired_reference/reference_rna_holdout.h5ad"
+    "rna": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/paired_reference/reference_rna_holdout.h5ad"
   },
-  "output": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/run_tangram",
+  "output": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/run_tangram",
   "budget": {
     "memory_gib": 160,
     "disk_gib": 20,
