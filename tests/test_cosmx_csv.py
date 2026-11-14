@@ -94,3 +94,47 @@ def test_cosmx_table_only_rejects_spatialdata_claim_and_path_escape(tmp_path):
     with pytest.raises(ContractError, match="stay inside"):
         from spatialmapkit.cosmx_csv import read_cosmx_cell_table
         read_cosmx_cell_table(loaded)
+
+
+def test_bruker_raw_fov_import_aggregates_endogenous_calls_and_audits_label_raster(tmp_path):
+    from PIL import Image
+
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "calls.csv").write_text(
+        "CellComp,CellId,codeclass,fov,target,target_idx,target_count_per_feature,x,y,z\n"
+        "Cytoplasm,1,Endogenous,1,GeneA,10,1,3,2,0\n"
+        "Nuclear,1,Endogenous,1,GeneA,10,1,4,2,0\n"
+        "Nuclear,2,Endogenous,1,GeneB,11,2,7,2,0\n"
+        "None,0,Endogenous,1,GeneA,10,1,0,0,0\n"
+        "None,0,NegProbe,1,Neg1,1001,1,0,0,0\n", encoding="utf-8")
+    (source / "stats.csv").write_text(
+        "CellId,CenterX,CenterY,Area\n1,3,2,4\n2,7,2,4\n", encoding="utf-8")
+    import numpy as np
+    labels = np.zeros((5, 9), dtype=np.uint16)
+    labels[1:3, 2:4] = 1
+    labels[1:3, 6:8] = 2
+    Image.fromarray(labels).save(source / "labels.tif")
+    config = {
+        "schema_version": 1, "platform": "cosmx", "source": "source", "output": "imported",
+        "dataset_id": "bruker_fov1", "export_version": "Beta12_dev20230404114719",
+        "spatial_unit": "cell", "coordinate_unit": "pixel", "coordinate_key": "fov_local",
+        "coordinate_system": "FOV1_local_image_pixels", "estimated_memory_gib": 0.1,
+        "save_spatialdata": False,
+        "reader_options": {"cell_table_only": True, "raw_call_layout": "bruker_fov_v1",
+            "call_table_file": "calls.csv", "cell_stats_file": "stats.csv",
+            "cell_labels_file": "labels.tif", "fov_id": 1},
+        "budget": {"memory_gib": 1, "disk_gib": 0.01, "threads": 1, "timeout_seconds": 120},
+    }
+    path = tmp_path / "import.json"
+    path.write_text(json.dumps(config))
+    report = execute_import(load_import_config(path))
+    imported = ad.read_h5ad(tmp_path / "imported" / "spatial.h5ad")
+    assert report["source_audit"]["status"] == "passed"
+    assert report["source_audit"]["unassigned_call_rows"] == 2
+    assert imported.obs_names.tolist() == ["bruker_fov1:1:1", "bruker_fov1:1:2"]
+    assert imported.var_names.tolist() == ["GeneA", "GeneB"]
+    np.testing.assert_array_equal(imported.X.toarray(), [[2, 0], [0, 2]])
+    np.testing.assert_array_equal(imported.obsm["spatial"], [[3, 2], [7, 2]])
+    assert imported.uns["spatialmapkit_input"]["reader_version"] == "spatialmapkit_cosmx_bruker_raw_fov_v1"
+    assert "spatialdata.zarr" not in {path.name for path in (tmp_path / "imported").iterdir()}

@@ -182,3 +182,157 @@ def audit_cosmx_csv(config, imported_path, *, memory_mib=8192):
                 "claim": "exact cell-table counts, IDs, metadata and centroids; no mask, boundary, image or biological-accuracy claim"}
     finally:
         imported.file.close()
+
+
+def read_bruker_raw_fov(config):
+    """Aggregate one Bruker raw FOV's endogenous target calls by declared CellId."""
+    import csv
+
+    options = config.get("reader_options", {})
+    root = Path(config["source"]).resolve()
+    calls_path = _source_file(dict(options, _root=str(root)), "call_table_file", "")
+    stats_path = _source_file(dict(options, _root=str(root)), "cell_stats_file", "")
+    labels_path = _source_file(dict(options, _root=str(root)), "cell_labels_file", "")
+    expected_fov = str(options.get("fov_id", ""))
+    if not expected_fov:
+        raise ContractError("Bruker raw CosMx import requires an explicit fov_id")
+
+    cells = []
+    with stats_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"CellId", "CenterX", "CenterY", "Area"}
+        if not required <= set(reader.fieldnames or ()):
+            raise ContractError("Bruker Cell_Stats lacks cell ID, centroid or area columns")
+        for row in reader:
+            cell_id = row["CellId"]
+            if not cell_id or cell_id == "0":
+                raise ContractError("Bruker Cell_Stats must contain positive source cell IDs")
+            try:
+                x, y, area = float(row["CenterX"]), float(row["CenterY"]), int(row["Area"])
+            except (TypeError, ValueError) as exc:
+                raise ContractError("Bruker Cell_Stats centroids and areas must be numeric") from exc
+            if not np.isfinite([x, y]).all() or area <= 0:
+                raise ContractError("Bruker Cell_Stats centroids and areas must be finite and positive")
+            cells.append((cell_id, x, y, area, row))
+    cell_ids = [row[0] for row in cells]
+    if not cell_ids or len(cell_ids) != len(set(cell_ids)):
+        raise ContractError("Bruker Cell_Stats must contain unique cell IDs")
+    cell_id_set = set(cell_ids)
+
+    target_indices = {}
+    aggregated = {}
+    class_counts = {}
+    unassigned_rows = 0
+    assigned_rows = 0
+    with calls_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"CellId", "target", "target_idx", "target_count_per_feature", "codeclass", "fov"}
+        if not required <= set(reader.fieldnames or ()):
+            raise ContractError("Bruker complete-code call table lacks required cell/target/count columns")
+        for row in reader:
+            if row["fov"] != expected_fov:
+                raise ContractError("Bruker call table contains a different FOV than the declared fov_id")
+            cell_id, target, codeclass = row["CellId"], row["target"], row["codeclass"]
+            class_counts[codeclass] = class_counts.get(codeclass, 0) + 1
+            if cell_id == "0":
+                unassigned_rows += 1
+                continue
+            if cell_id not in cell_id_set:
+                raise ContractError("Bruker calls reference a cell absent from Cell_Stats")
+            assigned_rows += 1
+            if codeclass != "Endogenous":
+                continue
+            if not target:
+                raise ContractError("Bruker endogenous target names must be present")
+            try:
+                target_index = int(row["target_idx"])
+                value = int(row["target_count_per_feature"])
+            except (TypeError, ValueError) as exc:
+                raise ContractError("Bruker target indices and call counts must be integers") from exc
+            if value <= 0:
+                raise ContractError("Bruker endogenous call counts must be positive")
+            prior = target_indices.setdefault(target, target_index)
+            if prior != target_index:
+                raise ContractError("Bruker target names do not map to one stable target_idx")
+            aggregated[(cell_id, target)] = aggregated.get((cell_id, target), 0) + value
+    if not aggregated:
+        raise ContractError("Bruker raw FOV has no assigned endogenous calls")
+    ordered_targets = sorted(target_indices, key=lambda target: (target_indices[target], target))
+    if len(set(target_indices.values())) != len(target_indices):
+        raise ContractError("Bruker target_idx values do not uniquely identify target names")
+    target_lookup = {target: i for i, target in enumerate(ordered_targets)}
+    cell_lookup = {cell: i for i, cell in enumerate(cell_ids)}
+    rows, columns, values = [], [], []
+    for (cell, target), value in aggregated.items():
+        rows.append(cell_lookup[cell]); columns.append(target_lookup[target]); values.append(value)
+    matrix = sparse.csr_matrix((np.asarray(values, dtype=np.int64), (rows, columns)),
+                               shape=(len(cell_ids), len(ordered_targets)))
+    metadata = pd.DataFrame([row[4] for row in cells], index=[f"{config['dataset_id']}:{expected_fov}:{cell}" for cell in cell_ids])
+    metadata["source_cell_id"] = cell_ids
+    coordinates = np.asarray([[row[1], row[2]] for row in cells], dtype=np.float64)
+    table = ad.AnnData(matrix, obs=metadata, var=pd.DataFrame(index=pd.Index(ordered_targets)))
+    table.obsm["fov_local"] = coordinates
+    provenance = {
+        "adapter": "spatialmapkit_cosmx_bruker_raw_fov_v1", "fov_id": expected_fov,
+        "call_table_file": str(calls_path), "cell_stats_file": str(stats_path),
+        "cell_labels_file": str(labels_path), "source_cells": len(cell_ids),
+        "source_targets": len(ordered_targets), "assigned_call_rows": assigned_rows,
+        "unassigned_cell_id_zero_rows": unassigned_rows, "call_rows_by_codeclass": class_counts,
+        "included_codeclass": "Endogenous", "excluded_codeclasses_from_expression": {
+            key: value for key, value in class_counts.items() if key != "Endogenous"},
+        "aggregation": "sum target_count_per_feature by exact source CellId and target name",
+        "coordinate_columns": ["CenterX", "CenterY"], "coordinate_unit": "pixel",
+        "coordinate_system": "FOV-local image pixel coordinates; global transform not applied",
+        "geometry_scope": "source cell-label raster is audited by source ID and pixel area; raster is not embedded in H5AD",
+    }
+    table.uns["spatialmapkit_cosmx_bruker_raw_fov"] = provenance
+    return table, provenance
+
+
+def audit_bruker_raw_fov(config, imported_path, *, memory_mib=8192):
+    """Compare imported counts, axes and centroids to raw calls, stats and label raster."""
+    from PIL import Image
+
+    expected, provenance = read_bruker_raw_fov(config)
+    estimated = expected.n_obs * expected.n_vars * 24 + 256 * 1024**2
+    if estimated > memory_mib * 1024**2:
+        raise ResourceLimit("Bruker CosMx source audit estimate exceeds declared memory_mib")
+    options = config["reader_options"]
+    labels_path = _source_file(dict(options, _root=config["source"]), "cell_labels_file", "")
+    labels = np.asarray(Image.open(labels_path))
+    if labels.ndim != 2 or labels.dtype.kind not in "ui":
+        raise ContractError("Bruker cell-label TIFF must be a two-dimensional integer label raster")
+    source_ids = [str(value) for value in np.unique(labels) if value != 0]
+    expected_ids = expected.obs["source_cell_id"].astype(str).tolist()
+    if set(source_ids) != set(expected_ids):
+        raise ContractError("Bruker cell-label IDs differ from Cell_Stats IDs")
+    area_by_id = {str(cell): int(np.count_nonzero(labels == int(cell))) for cell in expected_ids}
+    for cell, area in zip(expected_ids, expected.obs["Area"].astype(int)):
+        if area_by_id[cell] != area:
+            raise ContractError("Bruker cell-label pixel area differs from Cell_Stats")
+    imported = ad.read_h5ad(imported_path)
+    try:
+        if imported.obs_names.tolist() != expected.obs_names.tolist() or imported.var_names.tolist() != expected.var_names.tolist():
+            raise ContractError("Bruker CosMx imported cell/target axes differ from source")
+        if not np.array_equal(imported.obsm.get("spatial"), expected.obsm["fov_local"]):
+            raise ContractError("Bruker CosMx imported local centroids differ from Cell_Stats")
+        try:
+            pd.testing.assert_frame_equal(imported.obs, expected.obs, check_dtype=False, check_categorical=False)
+        except AssertionError as exc:
+            raise ContractError("Bruker CosMx imported Cell_Stats metadata differ from source") from exc
+        for start in range(0, expected.n_obs, 256):
+            stop = min(start + 256, expected.n_obs)
+            difference = sparse.csr_matrix(imported.X[start:stop]) - sparse.csr_matrix(expected.X[start:stop])
+            if difference.nnz and np.any(difference.data != 0):
+                raise ContractError("Bruker CosMx imported counts differ from aggregated raw calls")
+        return {"status": "passed", "cells": expected.n_obs, "endogenous_targets": expected.n_vars,
+                "exact_aggregated_counts": True, "complete_ordered_cell_and_target_axes": True,
+                "exact_local_centroids": True, "exact_cell_stats_metadata": True,
+                "all_label_ids_match_cell_stats": True,
+                "all_label_areas_match_cell_stats": True, "unassigned_calls_retained_in_provenance": True,
+                "unassigned_call_rows": provenance["unassigned_cell_id_zero_rows"],
+                "estimated_working_bytes": estimated, "memory_mib": memory_mib,
+                "coordinate_scope": provenance["coordinate_system"],
+                "claim": "raw-call aggregation, cell IDs, source centroids and label-ID areas audited; no global calibration, boundary-quality or mapping-accuracy claim"}
+    finally:
+        imported.file.close()

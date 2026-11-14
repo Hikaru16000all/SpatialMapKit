@@ -17,6 +17,7 @@ shapely==2.1.2
 dask==2026.6.0
 distributed==2026.6.0
 readfcs==2.0.1
+Pillow==11.0.0
 scanpy==1.12.1
 pandas==2.3.3
 ome-zarr==0.18.0

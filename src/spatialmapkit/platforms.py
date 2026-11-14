@@ -20,7 +20,8 @@ READER_OPTIONS = {
     "xenium": {"cells_boundaries", "nucleus_boundaries", "cells_as_circles", "cells_labels", "nucleus_labels", "transcripts", "morphology_mip", "morphology_focus", "aligned_images", "cells_table", "gex_only"},
     "cosmx": {"transcripts", "cell_table_only", "expression_file", "metadata_file",
               "fov_column", "cell_id_column", "coordinate_x_column", "coordinate_y_column",
-              "unmatched_policy", "duplicate_policy", "exclude_feature_columns"},
+              "unmatched_policy", "duplicate_policy", "exclude_feature_columns",
+              "raw_call_layout", "call_table_file", "cell_stats_file", "cell_labels_file", "fov_id"},
     "merscope": {"z_layers", "region_name", "slide_name", "transcripts", "cells_boundaries", "cells_table", "mosaic_images"},
     "stereoseq": {"read_square_bin", "optional_tif"},
     "generic_h5ad": set(), "spatialdata": set(),
@@ -72,6 +73,19 @@ def load_import_config(path):
         if config.get("save_spatialdata", False):
             raise ContractError("CosMx cell-table-only imports cannot claim/save a complete SpatialData package")
         config["save_spatialdata"] = False
+    raw_call_layout = options.get("raw_call_layout")
+    if raw_call_layout is not None:
+        required_raw = {"call_table_file", "cell_stats_file", "cell_labels_file", "fov_id"}
+        if (config["platform"] != "cosmx" or not table_only or raw_call_layout != "bruker_fov_v1"
+                or not required_raw <= set(options)
+                or {"expression_file", "metadata_file"} & set(options)):
+            raise ContractError("Bruker raw FOV layout requires CosMx cell_table_only and call, Cell_Stats, label and FOV declarations")
+        if not isinstance(options["fov_id"], (str, int)) or not str(options["fov_id"]).strip():
+            raise ContractError("Bruker raw FOV import requires a nonempty fov_id")
+        options["fov_id"] = str(options["fov_id"])
+        config.setdefault("coordinate_key", "fov_local")
+        if config["coordinate_key"] != "fov_local":
+            raise ContractError("Bruker raw FOV coordinates must retain their FOV-local coordinate key")
     if config["platform"] == "visium_hd":
         expected_hd = "cell" if options.get("load_segmentations_only", False) else "bin"
         if config["spatial_unit"] != expected_hd:
@@ -151,6 +165,11 @@ def inspect_import(config):
     native_cellbin_gef = (config["platform"] == "stereoseq" and source.is_file()
                           and source.name.endswith(".cellbin.gef"))
     table_only = config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False)
+    if config["platform"] == "cosmx" and config.get("reader_options", {}).get("raw_call_layout") == "bruker_fov_v1":
+        from .cosmx_csv import _source_file
+        options = dict(config["reader_options"], _root=str(source.resolve()))
+        for key in ("call_table_file", "cell_stats_file", "cell_labels_file"):
+            _source_file(options, key, "")
     if (config["platform"] not in {"generic_h5ad", "spatialdata"} and not table_only
             and not native_cellbin_gef
             and version("spatialdata-io") != READER_VERSION):
@@ -435,7 +454,9 @@ def canonical_table(table, config):
         "segmentation_metadata": config.get("segmentation_metadata"),
         "segmentation_metadata_status": ("provided_not_independently_validated"
             if config.get("segmentation_metadata") is not None else "not_provided"),
-        "reader_version": ("spatialmapkit_cosmx_cell_csv_v1" if table_only else
+        "reader_version": ("spatialmapkit_cosmx_bruker_raw_fov_v1"
+            if config["platform"] == "cosmx" and config.get("reader_options", {}).get("raw_call_layout") == "bruker_fov_v1" else
+            "spatialmapkit_cosmx_cell_csv_v1" if table_only else
             "spatialmapkit.stereoseq_cellbin_gef_v1" if config["platform"] == "stereoseq"
                 and Path(config["source"]).is_file() else
             READER_VERSION if config["platform"] in READER_OPTIONS and config["platform"] not in {"generic_h5ad", "spatialdata"} else "not_used"),
@@ -485,8 +506,12 @@ def execute_import(config):
         annotation_adapter = None
         source_adapter = None
         if config["platform"] == "cosmx" and config.get("reader_options", {}).get("cell_table_only", False):
-            from .cosmx_csv import read_cosmx_cell_table
-            table, source_adapter = read_cosmx_cell_table(config)
+            if config["reader_options"].get("raw_call_layout") == "bruker_fov_v1":
+                from .cosmx_csv import read_bruker_raw_fov
+                table, source_adapter = read_bruker_raw_fov(config)
+            else:
+                from .cosmx_csv import read_cosmx_cell_table
+                table, source_adapter = read_cosmx_cell_table(config)
         elif config["platform"] == "generic_h5ad":
             table = ad.read_h5ad(config["source"])
             if "coordinate_file" in config:
@@ -546,6 +571,11 @@ def execute_import(config):
             source_audit = audit_cellbin_import(config["source"], output / "spatial.h5ad",
                 dataset_id=config["dataset_id"], output=output / "source_audit.json",
                 observation_id_strategy=config.get("observation_id_strategy", "source_cell_id"))
+        if config["platform"] == "cosmx" and config.get("reader_options", {}).get("raw_call_layout") == "bruker_fov_v1":
+            from .cosmx_csv import audit_bruker_raw_fov
+            source_audit = audit_bruker_raw_fov(config, output / "spatial.h5ad",
+                memory_mib=int(config.get("budget", {}).get("memory_gib", 8) * 1024))
+            write_json(output / "source_audit.json", source_audit)
         elements = {}
         if sdata is not None:
             elements = {name: list(getattr(sdata, name)) for name in ("images", "labels", "shapes", "points", "tables")}

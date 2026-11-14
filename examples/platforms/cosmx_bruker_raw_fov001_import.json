@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "platform": "cosmx",
+  "source": "../../data/cosmx_bruker_halfbrain_fov001_v1",
+  "output": "../../outputs/cosmx_bruker_halfbrain_fov001_import_v1",
+  "dataset_id": "bruker_halfbrain_fov001",
+  "export_version": "CosMx Beta12 dev20230404114719",
+  "spatial_unit": "cell",
+  "coordinate_unit": "pixel",
+  "coordinate_system": "FOV001_local_image_pixel_centers",
+  "coordinate_key": "fov_local",
+  "estimated_memory_gib": 1,
+  "save_spatialdata": false,
+  "reader_options": {
+    "cell_table_only": true,
+    "raw_call_layout": "bruker_fov_v1",
+    "fov_id": "1",
+    "call_table_file": "AnalysisResults/cp7bjyp7pm/FOV001/Run1000_FOV001__complete_code_cell_target_call_coord.csv",
+    "cell_stats_file": "CellStatsDir/FOV001/Run1000_20230406_205644_S1_Cell_Stats_F001.csv",
+    "cell_labels_file": "CellStatsDir/FOV001/CellLabels_F001.tif"
+  },
+  "budget": {
+    "memory_gib": 2,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 600
+  }
+}
