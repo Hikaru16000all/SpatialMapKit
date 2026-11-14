@@ -13,6 +13,7 @@ from spatialmapkit.errors import ContractError, InfeasibleMapping, ResourceLimit
 from spatialmapkit.resources import Budget, preflight
 from spatialmapkit.workflow import execute, inspect_run, load_config
 from spatialmapkit.data import matrix_storage
+from spatialmapkit.modality_evaluation import evaluate_modality
 from spatialmapkit.score_io import write_score_graph
 from scipy import sparse
 
@@ -48,6 +49,43 @@ def test_run_preserves_original_values_and_coordinates(tmp_path):
     np.testing.assert_array_equal(protein.obsm["spatial"], [[10, 20], [30, 40]])
     with pytest.raises(ContractError, match="already exists"):
         execute(config)
+
+
+def test_frozen_spot_feature_split_flows_through_mapping_transfer_and_evaluation(tmp_path):
+    path = make_case(tmp_path)
+    spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
+    reference = ad.read_h5ad(tmp_path / "reference.h5ad")
+    split = {"split_id": "toy_rna_v1", "feature_seed": 4,
+        "matching_features": ["g1", "g2"], "heldout_features": ["g3"]}
+    for data, role in ((spatial, "mapping_input_spatial_rna"),
+                       (reference, "mapping_input_reference_rna")):
+        data.uns["spatialmapkit_feature_split"] = dict(split, role=role)
+    spatial[:, ["g1", "g2"]].write_h5ad(tmp_path / "split_spatial.h5ad")
+    reference[:, ["g1", "g2"]].write_h5ad(tmp_path / "split_reference.h5ad")
+    paired = reference[:, ["g3"]].copy()
+    paired.uns["spatialmapkit_feature_split"] = dict(split,
+        role="paired_reference_rna_transfer_only")
+    paired.write_h5ad(tmp_path / "paired_heldout.h5ad")
+    observed = spatial[:, ["g3"]].copy()
+    observed.uns["spatialmapkit_feature_split"] = dict(split,
+        role="evaluator_only_spatial_rna")
+    observed.write_h5ad(tmp_path / "observed_heldout.h5ad")
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", spatial="split_spatial.h5ad", reference="split_reference.h5ad",
+        capacities=[1, 1], capacity_source="image_estimate",
+        paired_modalities={"rna": "paired_heldout.h5ad"}, output="split_run")
+    path.write_text(json.dumps(config))
+
+    result = execute(load_config(path))
+    mapping = json.loads((tmp_path / "split_run/mapping.json").read_text())
+    transferred = ad.read_h5ad(tmp_path / "split_run/transferred_rna.h5ad")
+    assert result["status"] == "completed"
+    assert mapping["provenance"]["feature_split"]["split_id"] == "toy_rna_v1"
+    assert transferred.uns["spatialmapkit_transfer"]["feature_split_id"] == "toy_rna_v1"
+    report = evaluate_modality(tmp_path / "split_run/transferred_rna.h5ad",
+        tmp_path / "observed_heldout.h5ad", evidence="heldout_features")
+    assert report["feature_split_id"] == "toy_rna_v1"
+    assert report["feature_ids"] == ["g3"]
 
 
 def test_truth_fields_rejected_before_any_run(tmp_path):

@@ -272,6 +272,26 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 if (not transfer or bool(transfer.get("generated_values", True))
                         or transfer.get("value_semantics") != "selected_original_measurements"):
                     raise ContractError("spot aggregation requires disclosed original measured reference rows")
+                if evidence == "heldout_features":
+                    split = observed.uns.get("spatialmapkit_feature_split")
+                    matching_features = transfer.get("matching_features", [])
+                    heldout_features = transfer.get("heldout_features", [])
+                    observed_matching = split.get("matching_features", []) if isinstance(split, dict) else []
+                    observed_heldout = split.get("heldout_features", []) if isinstance(split, dict) else []
+                    sequence_types = (list, tuple, np.ndarray)
+                    if (not isinstance(split, dict)
+                            or split.get("role") != "evaluator_only_spatial_rna"
+                            or split.get("split_id") != transfer.get("feature_split_id")
+                            or transfer.get("feature_split_role") != "paired_reference_rna_transfer_only"
+                            or not isinstance(matching_features, sequence_types)
+                            or not isinstance(heldout_features, sequence_types)
+                            or not isinstance(observed_matching, sequence_types)
+                            or not isinstance(observed_heldout, sequence_types)
+                            or set(map(str, predicted.var_names)) != set(map(str, heldout_features))
+                            or list(map(str, observed_heldout)) != list(map(str, heldout_features))
+                            or list(map(str, observed_matching)) != list(map(str, matching_features))
+                            or set(map(str, matching_features)) & set(map(str, heldout_features))):
+                        raise ContractError("spot heldout_features evaluation requires matching frozen split metadata on transferred and evaluator-only inputs")
             else:
                 pred_ids = checked_ids(raw_pred_ids, "predicted spatial IDs")
             if coverage_policy == "observed_subset" and spot_task:
@@ -357,10 +377,16 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                     raise ContractError("measured-modality evaluation requires nonnegative input values")
                 metric_x = sparse_x
                 if spot_task:
-                    metric_x = sparse.vstack([
-                        metric_x[rows, :].sum(axis=0) if rows else sparse.csr_matrix((1, metric_x.shape[1]))
-                        for rows in groups
-                    ], format="csr")
+                    summed_rows = []
+                    for rows in groups:
+                        if not rows:
+                            summed_rows.append(sparse.csr_matrix((1, metric_x.shape[1])))
+                        else:
+                            row_sum = metric_x[rows, :].sum(axis=0)
+                            if not sparse.issparse(row_sum):
+                                row_sum = sparse.csr_matrix(np.asarray(row_sum).reshape(1, -1))
+                            summed_rows.append(row_sum)
+                    metric_x = sparse.vstack(summed_rows, format="csr")
                 x = np.asarray(metric_x.toarray() if sparse.issparse(metric_x) else metric_x, dtype=float)
                 y = np.asarray(sparse_y.toarray() if sparse.issparse(sparse_y) else sparse_y, dtype=float)
                 metrics = feature_metrics(x, y)
@@ -386,6 +412,7 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 "coverage_of_predicted_units": len(eval_ids) / len(pred_ids),
                 "unscored_prediction_units": len(pred_ids) - len(eval_ids),
                 "task": "spot_capacity" if spot_task else transfer.get("task", "cell_unique"),
+                "feature_split_id": (transfer.get("feature_split_id") if spot_task and evidence == "heldout_features" else None),
                 "prediction_rows": int(prediction_rows),
                 "prediction_aggregation": "sum selected reference measurements by spatial_id" if spot_task else "none",
                 "pearson": pearson, "spearman": spearman, "feature_mse": mse,

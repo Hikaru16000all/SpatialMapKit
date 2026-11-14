@@ -186,10 +186,38 @@ def execute(config):
     try:
         spatial = read_matrix(config["spatial"])
         reference = read_matrix(config["reference"])
+        spatial_split = spatial.uns.get("spatialmapkit_feature_split")
+        reference_split = reference.uns.get("spatialmapkit_feature_split")
+        feature_split = None
+        if spatial_split is not None or reference_split is not None:
+            if (not isinstance(spatial_split, dict) or not isinstance(reference_split, dict)
+                    or spatial_split.get("split_id") != reference_split.get("split_id")
+                    or not isinstance(spatial_split.get("split_id"), str) or not spatial_split.get("split_id")
+                    or spatial_split.get("role") != "mapping_input_spatial_rna"
+                    or reference_split.get("role") != "mapping_input_reference_rna"):
+                raise ContractError("spatial/reference feature-split metadata must bind the matching input roles and split ID")
+            matching_features = list(map(str, spatial_split.get("matching_features", [])))
+            heldout_features = list(map(str, spatial_split.get("heldout_features", [])))
+            reference_matching_features = list(map(str, reference_split.get("matching_features", [])))
+            reference_heldout_features = list(map(str, reference_split.get("heldout_features", [])))
+            if (not matching_features or not heldout_features
+                    or len(set(matching_features)) != len(matching_features)
+                    or len(set(heldout_features)) != len(heldout_features)
+                    or set(matching_features) & set(heldout_features)
+                    or set(matching_features) != set(map(str, spatial.var_names))
+                    or set(matching_features) != set(map(str, reference.var_names))
+                    or reference_matching_features != matching_features
+                    or reference_heldout_features != heldout_features):
+                raise ContractError("feature-split inputs must contain exactly the declared disjoint matching features")
+            feature_split = {"split_id": spatial_split["split_id"],
+                "feature_seed": spatial_split.get("feature_seed"),
+                "matching_features": matching_features, "heldout_features": heldout_features}
         if config["method"] == "native_score_graph":
             genes = []
         else:
             left, right, genes = common_expression(spatial, reference)
+            if feature_split is not None and set(genes) != set(feature_split["matching_features"]):
+                raise ContractError("method feature intersection differs from the frozen matching feature set")
             if config["method"] in {"pearson", "cosine"}:
                 required_spatial = (np.ones(spatial.n_obs, dtype=bool)
                     if config["task"] == "cell_unique" else np.asarray(config["capacities"]) > 0)
@@ -201,6 +229,10 @@ def execute(config):
         provenance = {"method": config["method"], "method_status": "reference_comparator",
                       "score_semantics": "similarity", "shared_features": genes,
                       "truth_read": False, "reference_pool_subsampled": False}
+        if feature_split is not None:
+            provenance["feature_split"] = feature_split
+            if "rna" not in config.get("paired_modalities", {}):
+                raise ContractError("frozen spot RNA feature-split inputs require the held-out paired RNA transfer source")
         if config["method"] == "native_score_graph":
             from .score_io import read_score_graph
             from .sparse_matching import assign_sparse_cells, assign_sparse_spots
@@ -263,6 +295,15 @@ def execute(config):
         reconstruction.write_h5ad(output / "selected_reference_rna.h5ad")
         for name, path in config.get("paired_modalities", {}).items():
             paired = read_matrix(path)
+            if feature_split is not None and name == "rna":
+                paired_split = paired.uns.get("spatialmapkit_feature_split")
+                if (not isinstance(paired_split, dict)
+                        or paired_split.get("split_id") != feature_split["split_id"]
+                        or paired_split.get("role") != "paired_reference_rna_transfer_only"
+                        or set(map(str, paired.var_names)) != set(feature_split["heldout_features"])
+                        or list(map(str, paired_split.get("heldout_features", []))) != feature_split["heldout_features"]
+                        or list(map(str, paired_split.get("matching_features", []))) != feature_split["matching_features"]):
+                    raise ContractError("paired RNA must match the frozen split and contain only post-assignment held-out features")
             transferred = transfer_paired(result, paired, modality_name=name)
             if "spatial" in reconstruction.obsm:
                 transferred.obsm["spatial"] = reconstruction.obsm["spatial"].copy()

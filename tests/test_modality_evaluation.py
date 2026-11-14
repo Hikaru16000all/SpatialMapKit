@@ -146,10 +146,26 @@ def test_spot_capacity_transfer_is_summed_by_spot_for_auxiliary_evaluation(tmp_p
     assert report["prediction_rows"] == 3 and report["spatial_units"] == 3
     assert report["prediction_aggregation"] == "sum selected reference measurements by spatial_id"
     assert report["mse"] == 0
-    heldout_report = evaluate_modality(predicted_path, observed_path, evidence="heldout_features", block_features=2)
+    heldout_prediction = predicted[:, ["g3"]].copy()
+    heldout_prediction.uns["spatialmapkit_transfer"].update(feature_split_id="toy_rna_v1",
+        feature_split_role="paired_reference_rna_transfer_only", matching_features=["g1", "g2"],
+        heldout_features=["g3"])
+    heldout_prediction_path = tmp_path / "spot_heldout_prediction.h5ad"
+    heldout_prediction.write_h5ad(heldout_prediction_path)
+    heldout_observed = observed[:, ["g3"]].copy()
+    heldout_observed.uns["spatialmapkit_feature_split"] = {"split_id": "toy_rna_v1",
+        "role": "evaluator_only_spatial_rna", "matching_features": ["g1", "g2"],
+        "heldout_features": ["g3"]}
+    heldout_observed_path = tmp_path / "spot_heldout_observed.h5ad"
+    heldout_observed.write_h5ad(heldout_observed_path)
+    heldout_report = evaluate_modality(heldout_prediction_path, heldout_observed_path,
+        evidence="heldout_features", block_features=2)
     assert heldout_report["evidence"] == "heldout_features"
+    assert heldout_report["feature_split_id"] == "toy_rna_v1"
     assert heldout_report["prediction_value_semantics"] == "sum_selected_original_measurements_by_spatial_id"
     assert heldout_report["prediction_generated_values_declared"] is True
+    with pytest.raises(ContractError, match="frozen split metadata"):
+        evaluate_modality(predicted_path, observed_path, evidence="heldout_features", block_features=2)
     with pytest.raises(ContractError, match="generated_auxiliary"):
         evaluate_modality(predicted_path, observed_path, evidence="paired_measured_modality")
 
