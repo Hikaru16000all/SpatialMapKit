@@ -9,7 +9,7 @@
   "capacity_split_id": "codex_registered_spots_v1",
   "feature_seed": 20261115,
   "holdout_fraction": 0.2,
-  "output": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/prepared",
+  "output": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1",
   "budget": {
     "memory_gib": 8,
     "disk_gib": 1,
