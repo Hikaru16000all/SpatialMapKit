@@ -6,7 +6,8 @@ from .errors import ContractError
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "xenium_image_audit", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
               "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare", "paired_assignment_transfer", "random_unique_control", "spatial_protein_pattern_evaluation",
-              "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
+              "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare",
+              "spot_rna_holdout_prepare")
 
 
 def operation_api(kind):
@@ -73,6 +74,9 @@ def operation_api(kind):
     if kind == "dbitplus_prepare":
         from .dbitplus import load_dbitplus_config, inspect_dbitplus
         return load_dbitplus_config, inspect_dbitplus, "spatialmapkit.dbitplus_worker"
+    if kind == "spot_rna_holdout_prepare":
+        from .spot_rna_holdout import load_spot_rna_holdout_config, inspect_spot_rna_holdout
+        return load_spot_rna_holdout_config, inspect_spot_rna_holdout, "spatialmapkit.spot_rna_holdout_worker"
     if kind == "mapping":
         from .workflow import load_config, inspect_run
         return load_config, inspect_run, "spatialmapkit.worker"
@@ -167,6 +171,8 @@ def declared_paths(kind, config):
         return [config[key] for key in ("source_fragments", "spatial_query", "peak_registry", "output")]
     if kind == "dbitplus_prepare":
         return [config[key] for key in ("source_matrix", "spot_catalogue", "reference", "registered_cells", "output")]
+    if kind == "spot_rna_holdout_prepare":
+        return [config[key] for key in ("spatial", "reference", "capacity_file", "output")]
     paths = [config["output"]]
     if kind == "snare_control":
         from .snare_control import source_paths

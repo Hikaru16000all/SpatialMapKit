@@ -98,7 +98,28 @@ The prepared DBiT-Plus example is [`examples/benchmark/gse308167_dbitplus_gsm923
 
 This case is useful for real spot-capacity mechanics and measured-resource evidence. Its broad cell-type labels depend on the same single-cell reference and are not independent spatial truth; reported Jensen-Shannon divergence is auxiliary composition agreement, not cell identity accuracy or a method recommendation. Protein transfer is not qualified by this example because a reviewed paired protein reference and cross-assay feature interpretation remain unavailable.
 
-For a spot-level RNA recovery check on features withheld from matching, prepare the split with `python examples/benchmark/prepare_spot_rna_holdout.py examples/benchmark/prepare_gse308167_spot_rna_holdout_v1.json`. After reviewing the preparation manifest, run Pearson/Cosine through the supervised operation `gse308167_spot_rna_holdout_comparators_operation_v1.json` with `--operation benchmark_run`, then run `gse308167_spot_rna_holdout_evaluation_operation_v1.json` with `--operation benchmark_evaluation`. The frozen feature list is stored in the preparation manifest. Only the 80% matching feature set enters mapping; selected reference cells' values on the disjoint 20% set are summed by spot and compared with the evaluator-only measured spatial values. This measures held-out spot RNA recovery for this one sample, not cell identity, donor generalization, or a universal method ranking. Tangram is configured separately because it requires its pinned optional runtime and must be evaluated as its own case.
+For a spot-level RNA recovery check on features withheld from matching, inspect and submit the frozen split preparation as a supervised operation:
+
+```text
+spatialmapkit inspect-operation examples/benchmark/prepare_gse308167_spot_rna_holdout_v1.json --operation spot_rna_holdout_prepare
+spatialmapkit submit examples/benchmark/prepare_gse308167_spot_rna_holdout_v1.json --operation spot_rna_holdout_prepare --job-directory /data/linzishu/spatialmapkit/jobs/gse308167-spot-rna-holdout-prepare-v1
+```
+
+After reviewing the preparation manifest, inspect and submit the Pearson/Cosine campaign. Once the supervisor verifies that campaign completed, inspect and submit the separate evaluator:
+
+```text
+spatialmapkit inspect-operation examples/benchmark/gse308167_spot_rna_holdout_comparators_operation_v1.json --operation benchmark_run
+spatialmapkit submit examples/benchmark/gse308167_spot_rna_holdout_comparators_operation_v1.json --operation benchmark_run --job-directory /data/linzishu/spatialmapkit/jobs/gse308167-spot-rna-holdout-comparators-v1
+spatialmapkit inspect-operation examples/benchmark/gse308167_spot_rna_holdout_evaluation_operation_v1.json --operation benchmark_evaluation
+spatialmapkit submit examples/benchmark/gse308167_spot_rna_holdout_evaluation_operation_v1.json --operation benchmark_evaluation --job-directory /data/linzishu/spatialmapkit/jobs/gse308167-spot-rna-holdout-evaluation-v1
+```
+
+The frozen feature list is stored in the preparation manifest. Only the 80% matching feature set enters mapping; selected reference cells' values on the disjoint 20% set are summed by spot and compared with the evaluator-only measured spatial values. This measures held-out spot RNA recovery for this one sample, not cell identity, donor generalization, or a universal method ranking. Tangram is configured separately because it requires its pinned optional runtime. Inspect and submit Tangram in that runtime, then run the evaluator operation after both the Pearson/Cosine campaign and Tangram have supervisor-verified results:
+
+```text
+spatialmapkit inspect-operation examples/benchmark/gse308167_spot_rna_holdout_tangram_v1.json --operation mapping
+spatialmapkit submit examples/benchmark/gse308167_spot_rna_holdout_tangram_v1.json --operation mapping --job-directory /data/linzishu/spatialmapkit/jobs/gse308167-spot-rna-holdout-tangram-v1
+```
 
 ## 7. Common failure messages
 

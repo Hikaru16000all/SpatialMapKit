@@ -8,6 +8,8 @@ from scipy import sparse
 
 from examples.benchmark.prepare_spot_rna_holdout import load_config, prepare
 from spatialmapkit.errors import ContractError
+from spatialmapkit.mcp_server import MappingTools
+from spatialmapkit.operations import declared_paths, operation_api
 
 
 def _fixture(tmp_path, capacity_source="same_section_registered_mxif_cell_count"):
@@ -82,3 +84,17 @@ def test_spot_rna_holdout_rejects_reference_dependent_capacity_source(tmp_path):
     with pytest.raises(ContractError, match="non-truth provenance"):
         prepare(load_config(config_path))
     assert not (tmp_path / "prepared").exists()
+
+
+def test_spot_rna_holdout_is_registered_for_cli_python_and_mcp(tmp_path):
+    config_path, _, _ = _fixture(tmp_path)
+    loader, inspector, worker = operation_api("spot_rna_holdout_prepare")
+    config = loader(config_path)
+    assert worker == "spatialmapkit.spot_rna_holdout_worker"
+    assert inspector(config)["operation"] == "spot_rna_holdout_prepare"
+    assert set(declared_paths("spot_rna_holdout_prepare", config)) == {
+        config["spatial"], config["reference"], config["capacity_file"], config["output"]}
+    mcp = MappingTools(tmp_path)
+    report = mcp.call("inspect_operation", {"config_path": config_path.name,
+        "operation": "spot_rna_holdout_prepare"})
+    assert report["operation"] == "spot_rna_holdout_prepare"
