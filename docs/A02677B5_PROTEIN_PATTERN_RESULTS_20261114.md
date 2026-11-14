@@ -4,6 +4,8 @@
 
 This report evaluates one fixed `cell_unique` subquery of 10,000 cells selected from 208,332 coordinate-paired spatial units (4.80% coverage). The reference pool contains 34,581 sample-namespaced GEO B6 WT CITE-seq cells from seven libraries. Mapping used RNA only; measured spatial protein remained evaluator-only until the assignments and reference protein transfers were fixed. Protein features are matched by target label (37 features), not by a verified clone/catalog/oligo crosswalk. Reference cells are algorithmic choices and do not establish true spatial cell identities.
 
+The sources also differ in sex and antibody panel. STOmics identifies A02677B5 as male C57BL/6 thymus from a 6–8-week-old mouse, processed with Stereo-CITE T FF V1.0. The SAW mouse panel documentation names TotalSeq-A Mouse Universal Cocktail V1.0, catalog 199901. The GSE186078 study used a 111-antibody TotalSeq-A mouse panel, catalog 900003217, and reports female mice aged 4–8 weeks. The two sources share species, strain and tissue, but they are separate cohorts and do not have donor-level pairing. Their 37 overlapping target names support target-label comparisons; the available files do not show that the assays used the same antibody clones, catalog reagents or oligo barcodes.
+
 For each cell, counts were transformed by `log1p` and centered over the fixed 37-feature panel. Per-target values were averaged within the frozen 10×10 full-universe coordinate-decile grid; bins with fewer than 20 selected cells were excluded from the correlation calculation according to the predeclared rule. The frozen manifest supports 82/100 bins. Spearman correlations compare predicted and measured bin means. This measures spatial target-protein pattern transfer, not per-cell identity or independent-donor generalization.
 
 ## Summary
@@ -73,3 +75,5 @@ Machine-readable reports:
 - Random control: `/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/random_spatial_protein_evaluation_v1/evaluation.json`
 
 This is one dispersed subquery from one spatial sample paired to a pooled reference without verified donor correspondence. It does not resolve the full-chip reference shortage, provide independent-source replication, qualify antibody clone equivalence, demonstrate per-cell identity, or satisfy the project's two-independent-source biological evidence gate.
+
+Source records: [STOmics A02677B5 sample page](https://en.stomics.tech/col1301/index), [SAW mouse protein panel specification](https://stereotoolss-organization.gitbook.io/saw-user-manual-v8.2/tutorials/preparation-of-reference/set-protein-panels), [GSE186078 GEO record](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE186078), and [GSE186078 primary study](https://pmc.ncbi.nlm.nih.gov/articles/PMC10457207/).
