@@ -91,6 +91,11 @@ def test_platform_catalog_is_consistent_across_python_cli_and_mcp(capsys):
     assert {profile["profile_id"] for profile in combined_assay["limited_profiles"]} == {
         "allen_m067_cell_by_gene_csv", "jeffries_4320_region0_cellpose_polygons",
         "gsm8253800_cell_tables"}
+    cosmx = next(platform for platform in python_catalog["platforms"] if platform["id"] == "cosmx")
+    assert cosmx["qualification_state"] == "qualified_named_profile"
+    assert cosmx["qualified_profiles"][0]["export_version"] == "CosMx Beta12 dev20230404114719"
+    assert cosmx["qualified_profiles"][0]["scope"].startswith("one raw-call FOV with 53 cells")
+    assert "F1_6 and F2_1" in cosmx["limited_profiles"][0]["export_version"]
 
     assert cli_main(["platforms"]) == 0
     cli_catalog = json.loads(capsys.readouterr().out)
@@ -112,3 +117,13 @@ def test_dataset_catalog_reports_current_cellscape_cd56_evidence(capsys):
     assert cli_main(["datasets"]) == 0
     assert json.loads(capsys.readouterr().out) == python_catalog
     assert MappingTools(".").call("list_datasets", {}) == python_catalog
+
+
+def test_dataset_catalog_exposes_audited_bruker_cosmx_fov():
+    catalog = list_datasets()
+    dataset = next(item for item in catalog["datasets"]
+                   if item["id"] == "cosmx_bruker_halfbrain_fov001_raw_calls")
+    assert dataset["availability"] == "existing_gs150"
+    assert dataset["inputs"]["imported"].endswith("cosmx_bruker_halfbrain_fov001_import_v3/spatial.h5ad")
+    assert "53 cells and 950 endogenous targets" in dataset["limitations"]
+    assert "FOV-local pixels without global calibration" in dataset["limitations"]
