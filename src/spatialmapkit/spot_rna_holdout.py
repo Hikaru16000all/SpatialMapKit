@@ -179,7 +179,10 @@ def prepare_spot_rna_holdout(config):
                     raise ContractError(f"saved axes changed for {role}")
                 for start in range(0, len(row_ids), 256):
                     stop = min(start + 256, len(row_ids))
-                    expected = source[start:stop, feature_positions].to_memory().X
+                    # ``selected_data`` already contains the full selected source
+                    # matrix in memory. Re-reading the backed source here forces
+                    # repeated sparse feature gathers for every row block.
+                    expected = matrix[start:stop, :]
                     actual = written[start:stop, :].to_memory().X
                     if not _exact(expected, actual):
                         raise ContractError(f"saved values differ from source rows for {role}")
