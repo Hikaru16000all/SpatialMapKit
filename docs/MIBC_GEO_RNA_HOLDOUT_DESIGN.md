@@ -26,6 +26,16 @@ The study can qualify only this narrow RNA-transfer case. It does not establish 
 
 ## Resource gate and stop rule
 
-Preparation uses one thread, an 8 GiB memory ceiling, a 4 GiB output ceiling, and at least 4 GiB free disk reserve. The script performs a conservative memory and disk preflight; it does not assert measured peak usage. Before mapping, inspect the prepared axes and current server resources, estimate dense score/support/decoder storage for the full 29,816 × 35,853 pair domain, then declare method-specific memory, disk, thread, wall-time and output caps. Do not begin a method whose full input cannot fit the declared budget. A failed preflight closes this experiment until the implementation or available resource envelope changes; do not crop the query or increase budgets without measured evidence.
+Preparation uses one thread, an 8 GiB memory ceiling, a 4 GiB output ceiling, and at least 4 GiB free disk reserve. The script performs a conservative memory and disk preflight; it does not assert measured peak usage. Before mapping, inspect the prepared axes and current server resources, estimate dense score/support/decoder storage for the full 29,816 × 35,853 pair domain, then declare method-specific memory, disk, thread, wall-time and output caps. On gs150, all three candidate preflights passed against the full pair domain:
+
+| Route | Isolated environment | Estimated working set | Declared memory | Wall limit | Output limit | Disk reserve |
+|---|---|---:|---:|---:|---:|---:|
+| Pearson comparator | `runtime/core-py312-isolated-v1` | 53,720,400,256 bytes | 96 GiB | 6 hours | 16 GiB | 64 GiB |
+| Tangram 1.0.4, 20 epochs | `runtime/tangram-py312-v1` | 112,713,872,640 bytes | 128 GiB | 12 hours | 32 GiB | 64 GiB |
+| scVI 1.2.1, 200 epochs | `runtime/scvi-py312-v1` | 87,985,468,928 bytes | 128 GiB | 12 hours | 16 GiB | 64 GiB |
+
+The preflight observed 527,962,570,752 bytes of available memory and 4,703,341,047,808 bytes of free disk. These are point-in-time host readings, not guaranteed reservations. The three estimates include dense all-pairs assignment storage and the method-specific allowance, but they are not measured peak RSS. All runs use one CPU thread and enforce process-tree memory, wall time, output and disk-reserve caps through the detached supervisor. Use the dependency locks in `environments/` and keep the method-specific native/adapted outputs disclosed.
+
+Do not begin a method whose full input cannot fit the declared budget. A failed preflight closes this experiment until the implementation or available resource envelope changes; do not crop the query or increase budgets without measured evidence.
 
 If the first method fails because of an input or implementation defect, fix and document that root cause before a retry. If a method completes but provides no interpretable transfer signal, audit the split, feature mapping, source value semantics and evaluator before extending to the other Xenium samples.
