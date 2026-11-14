@@ -73,6 +73,29 @@ def test_sparse_detection_metrics_match_dense_with_implicit_zeros_and_ties():
         assert actual_values == pytest.approx(expected_values, nan_ok=True)
 
 
+@pytest.mark.parametrize("seed", [3, 41, 2026])
+def test_vectorized_sparse_detection_metrics_match_dense_on_random_ties_and_zeros(seed):
+    rng = np.random.default_rng(seed)
+    observed = rng.choice([0.0, 1.0, 2.0], size=(37, 19), p=[0.72, 0.24, 0.04])
+    predicted = rng.choice([0.0, 0.0, 0.1, 0.5, 1.0, 3.0], size=(37, 19))
+    observed[:, 0] = 0
+    observed[:, 1] = 1
+    predicted[:, 2] = 0
+    expected = _detection_metrics(observed, predicted)
+    actual = _sparse_detection_metrics(sparse.csr_matrix(observed), sparse.csr_matrix(predicted))
+    for actual_values, expected_values in zip(actual, expected):
+        assert actual_values == pytest.approx(expected_values, nan_ok=True)
+
+
+def test_sparse_detection_metrics_support_an_entirely_zero_prediction_block():
+    observed = np.asarray([[1, 0], [0, 1], [1, 1], [0, 0]], dtype=float)
+    predicted = np.zeros_like(observed)
+    expected = _detection_metrics(observed, predicted)
+    actual = _sparse_detection_metrics(sparse.csr_matrix(observed), sparse.csr_matrix(predicted))
+    for actual_values, expected_values in zip(actual, expected):
+        assert actual_values == pytest.approx(expected_values, nan_ok=True)
+
+
 @pytest.mark.parametrize("matrix_format", [sparse.csr_matrix, sparse.csc_matrix, np.asarray])
 def test_h5ad_feature_block_reads_requested_axes_in_order(tmp_path, matrix_format):
     source = np.asarray([[1., 0., 3., 0.], [0., 2., 0., 4.], [5., 0., 6., 0.]])

@@ -106,54 +106,115 @@ def _sparse_detection_metrics(observed, predicted):
     """Exact per-feature AP/AUROC for sparse nonnegative score matrices."""
     observed = sparse.csc_matrix(observed)
     predicted = sparse.csc_matrix(predicted)
-    average_precision, auroc = [], []
+    if observed.shape != predicted.shape:
+        raise ContractError("sparse detection matrices must have identical shapes")
+    observed.sum_duplicates()
+    observed.eliminate_zeros()
+    predicted.sum_duplicates()
+    predicted.eliminate_zeros()
     n_rows, n_features = observed.shape
-    for column in range(n_features):
-        y = observed.getcol(column)
-        x = predicted.getcol(column)
-        y_rows, y_values = y.indices, y.data
-        positives = int(np.count_nonzero(y_values > 0))
-        negatives = n_rows - positives
-        if positives == 0 or negatives == 0:
-            average_precision.append(None)
-            auroc.append(None)
-            continue
 
-        # Implicit zeros share one score group. Only nonzero predicted values
-        # need sorting; this is equivalent to ranking the full dense vector.
-        x_rows, x_values = x.indices, x.data
-        nonzero = x_values != 0
-        x_rows, x_values = x_rows[nonzero], x_values[nonzero]
-        positive_rows = y_rows[y_values > 0]
-        groups = []
-        if len(x_rows):
-            order = np.argsort(-x_values, kind="mergesort")
-            x_rows, x_values = x_rows[order], x_values[order]
-            ends = np.r_[np.flatnonzero(x_values[1:] != x_values[:-1]) + 1, len(x_values)]
-            starts = np.r_[0, ends[:-1]]
-            for start, end in zip(starts, ends):
-                group_rows = x_rows[start:end]
-                group_positive = np.intersect1d(group_rows, positive_rows, assume_unique=True).size
-                groups.append((float(x_values[start]), len(group_rows), int(group_positive)))
-        zero_count = n_rows - len(x_rows)
-        zero_positive = positives - sum(item[2] for item in groups)
-        if zero_count:
-            groups.append((0.0, zero_count, zero_positive))
-        groups.sort(key=lambda item: -item[0])
-        seen = true = 0
-        ap = 0.0
-        positive_rank_sum = 0.0
-        for _, group_size, group_positive in groups:
-            average_rank = (seen + 1 + seen + group_size) / 2.0
-            positive_rank_sum += (n_rows + 1 - average_rank) * group_positive
-            seen += group_size
-            true += group_positive
-            if group_positive:
-                ap += (true / seen) * (group_positive / positives)
-        auc = (positive_rank_sum - positives * (positives + 1) / 2) / (positives * negatives)
-        average_precision.append(ap)
-        auroc.append(float(auc))
-    return average_precision, auroc
+    # Match observed positives to predicted nonzero entries by a sorted linear
+    # key. This avoids constructing two SciPy column slices for every feature.
+    truth_counts = np.diff(observed.indptr).astype(np.int64, copy=False)
+    truth_positive = observed.data > 0
+    truth_rows = observed.indices[truth_positive]
+    truth_columns = np.repeat(np.arange(n_features, dtype=np.int64), truth_counts)[truth_positive]
+    truth_keys = truth_columns * n_rows + truth_rows
+
+    pred_counts = np.diff(predicted.indptr).astype(np.int64, copy=False)
+    pred_rows = predicted.indices
+    pred_columns = np.repeat(np.arange(n_features, dtype=np.int64), pred_counts)
+    pred_values = predicted.data
+    pred_nonzero = pred_values != 0
+    pred_rows, pred_columns, pred_values = (pred_rows[pred_nonzero], pred_columns[pred_nonzero],
+                                             pred_values[pred_nonzero])
+    positives_at_pred = np.zeros(len(pred_values), dtype=bool)
+    if len(pred_values) and len(truth_keys):
+        pred_keys = pred_columns * n_rows + pred_rows
+        locations = np.searchsorted(truth_keys, pred_keys)
+        inside = locations < len(truth_keys)
+        positives_at_pred[inside] = truth_keys[locations[inside]] == pred_keys[inside]
+
+    positives = np.bincount(truth_columns, minlength=n_features).astype(np.int64, copy=False)
+    negatives = n_rows - positives
+    valid = (positives > 0) & (negatives > 0)
+    average_precision = np.full(n_features, np.nan, dtype=float)
+    auroc = np.full(n_features, np.nan, dtype=float)
+    valid_columns = np.flatnonzero(valid)
+    if not len(valid_columns):
+        return [None] * n_features, [None] * n_features
+
+    # Stable within-column descending score order; equal scores become one
+    # group, preserving exact tie semantics. Explicit stored zeros were removed
+    # above and are accounted for as one implicit-zero group per feature.
+    order = np.lexsort((-pred_values, pred_columns))
+    columns = pred_columns[order]
+    scores = pred_values[order]
+    positive_flags = positives_at_pred[order]
+    nonzero_group_starts = (np.r_[0, np.flatnonzero((columns[1:] != columns[:-1]) |
+                                                    (scores[1:] != scores[:-1])) + 1]
+                            if len(columns) else np.empty(0, dtype=np.int64))
+    if len(nonzero_group_starts):
+        group_ends = np.r_[nonzero_group_starts[1:], len(columns)]
+        group_columns = columns[nonzero_group_starts]
+        group_sizes = (group_ends - nonzero_group_starts).astype(np.int64)
+        group_true = np.add.reduceat(positive_flags.astype(np.int64), nonzero_group_starts)
+    else:
+        group_columns = np.empty(0, dtype=np.int64)
+        group_sizes = np.empty(0, dtype=np.int64)
+        group_true = np.empty(0, dtype=np.int64)
+
+    # Keep only positive/negative-class columns. The zero-score group includes
+    # every omitted prediction and is tied with any explicit zero scores.
+    keep = valid[group_columns] if len(group_columns) else np.zeros(0, dtype=bool)
+    group_columns, group_sizes, group_true = (group_columns[keep], group_sizes[keep], group_true[keep])
+    valid_positives = positives[valid_columns]
+    valid_negatives = negatives[valid_columns]
+    nonzero_sizes = np.bincount(group_columns, weights=group_sizes, minlength=n_features).astype(np.int64)
+    nonzero_true = np.bincount(group_columns, weights=group_true, minlength=n_features).astype(np.int64)
+    zero_sizes = n_rows - nonzero_sizes[valid_columns]
+    zero_true = valid_positives - nonzero_true[valid_columns]
+    nonzero_groups_per_column = np.bincount(group_columns, minlength=n_features)[valid_columns]
+
+    # Segment cumulative counts use one vector cumsum and subtract each
+    # feature's preceding total, avoiding a Python loop over up to 882k columns.
+    group_count = len(group_columns)
+    if group_count:
+        cumulative_size = np.cumsum(group_sizes, dtype=np.int64)
+        cumulative_true = np.cumsum(group_true, dtype=np.int64)
+        group_feature_index = np.repeat(np.arange(len(valid_columns), dtype=np.int64),
+                                        nonzero_groups_per_column)
+        cumulative_size -= np.repeat(np.r_[0, np.cumsum(nonzero_sizes[valid_columns])[:-1]],
+                                     nonzero_groups_per_column)
+        cumulative_true -= np.repeat(np.r_[0, np.cumsum(nonzero_true[valid_columns])[:-1]],
+                                     nonzero_groups_per_column)
+        # Segment positions are descending-score ranks. Their tie-adjusted
+        # bottom ranks provide the Mann-Whitney statistic for AUROC.
+        feature_n = n_rows
+        avg_rank = cumulative_size - group_sizes / 2.0 + 0.5
+        auc_weight = (feature_n + 1 - avg_rank) * group_true
+        auc_sum = np.bincount(group_feature_index, weights=auc_weight, minlength=len(valid_columns))
+        ap_increment = np.divide(cumulative_true, cumulative_size, out=np.zeros(group_count, dtype=float),
+                                 where=cumulative_size != 0) * np.divide(
+                                     group_true, np.repeat(valid_positives, nonzero_groups_per_column))
+        ap_sum = np.bincount(group_feature_index, weights=ap_increment, minlength=len(valid_columns))
+    else:
+        auc_sum = np.zeros(len(valid_columns), dtype=float)
+        ap_sum = np.zeros(len(valid_columns), dtype=float)
+
+    has_zero = zero_sizes > 0
+    zero_rank = nonzero_sizes[valid_columns] + (zero_sizes + 1) / 2.0
+    auc_sum += np.where(has_zero, (n_rows + 1 - zero_rank) * zero_true, 0.0)
+    cumulative_true_with_zero = valid_positives
+    cumulative_size_with_zero = n_rows
+    ap_sum += np.where(has_zero, (cumulative_true_with_zero / cumulative_size_with_zero) *
+                       (zero_true / valid_positives), 0.0)
+    auc_values = (auc_sum - valid_positives * (valid_positives + 1) / 2.0) / (valid_positives * valid_negatives)
+    average_precision[valid_columns] = ap_sum
+    auroc[valid_columns] = auc_values
+    return ([float(value) if np.isfinite(value) else None for value in average_precision],
+            [float(value) if np.isfinite(value) else None for value in auroc])
 
 
 def evaluate_modality(predicted_path, observed_path, *, evidence, block_features=64, memory_mib=512,
