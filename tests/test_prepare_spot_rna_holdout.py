@@ -1,4 +1,5 @@
 import json
+import time
 
 import anndata as ad
 import numpy as np
@@ -98,3 +99,14 @@ def test_spot_rna_holdout_is_registered_for_cli_python_and_mcp(tmp_path):
     report = mcp.call("inspect_operation", {"config_path": config_path.name,
         "operation": "spot_rna_holdout_prepare"})
     assert report["operation"] == "spot_rna_holdout_prepare"
+    submitted = mcp.call("submit_operation", {"config_path": config_path.name,
+        "operation": "spot_rna_holdout_prepare", "job_directory": "prepare_job", "execute": True})
+    assert submitted["state"] == "submitted"
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        status = mcp.call("get_job_status", {"job_directory": "prepare_job"})
+        if status.get("state") != "running":
+            break
+        time.sleep(0.1)
+    assert status["state"] == "completed", status
+    assert (tmp_path / "prepared/manifest.json").is_file()
