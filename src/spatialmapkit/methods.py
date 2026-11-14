@@ -5,7 +5,8 @@ from scipy import sparse
 from .errors import ContractError, InfeasibleMapping
 
 
-def require_candidate_rows(spatial, reference, *, metric, required_spatial=None):
+def require_candidate_rows(spatial, reference, *, metric, required_spatial=None,
+                          required_assignments=None):
     """Reject correlation inputs whose query rows cannot have any candidate."""
     if metric not in {"pearson", "cosine"}:
         raise ContractError("unknown reference comparator")
@@ -43,8 +44,16 @@ def require_candidate_rows(spatial, reference, *, metric, required_spatial=None)
     if unsupported:
         raise InfeasibleMapping(
             f"{unsupported} spatial cells have undefined {metric} scores and no supported reference")
-    if not reference_valid.any():
-        raise InfeasibleMapping(f"no reference cell has a defined {metric} score")
+    assignments = (int(required.sum()) if required_assignments is None
+                   else required_assignments)
+    if (not isinstance(assignments, (int, np.integer)) or isinstance(assignments, bool)
+            or assignments < 0):
+        raise ContractError("required assignment count must be a nonnegative integer")
+    supported_references = int(reference_valid.sum())
+    if supported_references < assignments:
+        raise InfeasibleMapping(
+            f"only {supported_references} reference cells have defined {metric} scores "
+            f"for {assignments} required assignments")
 
 
 def correlation_scores(spatial, reference, *, metric="pearson"):

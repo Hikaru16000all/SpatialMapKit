@@ -193,8 +193,11 @@ def execute(config):
             if config["method"] in {"pearson", "cosine"}:
                 required_spatial = (np.ones(spatial.n_obs, dtype=bool)
                     if config["task"] == "cell_unique" else np.asarray(config["capacities"]) > 0)
+                required_assignments = (spatial.n_obs if config["task"] == "cell_unique"
+                                        else sum(int(value) for value in config["capacities"]))
                 require_candidate_rows(left, right, metric=config["method"],
-                                       required_spatial=required_spatial)
+                                       required_spatial=required_spatial,
+                                       required_assignments=required_assignments)
         provenance = {"method": config["method"], "method_status": "reference_comparator",
                       "score_semantics": "similarity", "shared_features": genes,
                       "truth_read": False, "reference_pool_subsampled": False}
