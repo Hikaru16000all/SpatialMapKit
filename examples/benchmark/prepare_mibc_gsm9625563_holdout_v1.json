@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "query_accession": "GSM9625563",
+  "query": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625563/GSM9625563_A2R2_cell_feature_matrix.h5",
+  "query_metadata": {
+    "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625563/GSM9625563_A2R2_cells.csv.gz",
+    "id_column": "cell_id",
+    "coordinate_columns": ["x_centroid", "y_centroid"]
+  },
+  "reference_samples": [
+    {"accession": "GSM9625551", "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625551"},
+    {"accession": "GSM9625552", "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625552"},
+    {"accession": "GSM9625553", "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625553"},
+    {"accession": "GSM9625554", "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625554"},
+    {"accession": "GSM9625555", "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625555"},
+    {"accession": "GSM9625556", "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625556"},
+    {"accession": "GSM9625557", "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625557"},
+    {"accession": "GSM9625558", "path": "/data/linzishu/spatialmapkit/data/mibc_geo_gse326225_gse326226_v1/source/GSM9625558"}
+  ],
+  "output": "/data/linzishu/spatialmapkit/outputs/mibc_gsm9625563_rna_holdout_v1/prepared",
+  "feature_seed": 20261114,
+  "holdout_fraction": 0.2,
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 4,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 4
+  }
+}
