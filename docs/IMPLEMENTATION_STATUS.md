@@ -23,6 +23,8 @@ Updated 2026-11-15. The internal SpatialMapKit 0.1.0 release remains incomplete.
 
 GSE311609 is unresolved at the study level: GSM9509147 is individually infeasible for the complete-axis query, while the interrupted reference screen and absent per-sample screen do not support excluding all study samples. Reopen that screen only with a materially faster official source or a bounded intake plan that evaluates complete donors and query axes before selecting a case.
 
+A02677B5 paired-reference audit/preparation and Pearson/Tangram run configs record package `0.1.0.dev1`, source commit `556c86ccffc53bb49353ae1a56347a5ec04b4d89`, and `worktree_dirty: true`. Preserve their scores as exploratory results, but do not count them as clean-source release evidence. First reconcile and commit the relevant remote code; then declare a bounded replay budget and repeat only the affected checks from a clean worktree.
+
 1. Keep all four feasible MIBC query samples stopped under the frozen split because 15–191 cells per sample have no input on matching features. Continue independent-source admission for the missing study and modality cases; reopen MIBC only if a source-supported correction or validated full-axis support contract restores eligibility.
 2. Qualify at least two complementary methods per task on admissible, fixed evaluation domains; report failures and permit no clear winner.
 3. Close remaining platform, reconstruction, segmentation, and durable-job acceptance gaps without repeating unchanged evidence.

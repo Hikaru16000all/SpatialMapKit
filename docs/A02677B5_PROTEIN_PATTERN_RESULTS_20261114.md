@@ -68,6 +68,8 @@ The intervals overlap substantially and Pearson's median is close to the single 
 - The three evaluator operations each completed with worker exit code 0, one enforced CPU, about 3.1–3.4 seconds and about 180–187 MB sampled peak process-tree RSS. Every target was defined; the same 82 bins were used for all routes.
 - The first Pearson evaluator attempt stopped while serializing a NumPy boolean in mapping provenance; the next attempt exposed that the operation lacked the standard `result.json` expected by the job supervisor. Both failed job records are retained. The JSON scalar conversion and standard result record were added and tested before the successful retry; the frozen metric calculation was unchanged.
 
+The paired-reference audit/preparation outputs and Pearson/Tangram mapping configs record package `0.1.0.dev1`, source commit `556c86ccffc53bb49353ae1a56347a5ec04b4d89`, and `worktree_dirty: true`. These runs remain exploratory evidence and do not qualify as clean-checkout or release acceptance. Reconcile and commit the relevant source changes before repeating only the affected checks under a clean worktree; declare the replay budget before submitting any mapping run.
+
 Machine-readable reports:
 
 - Pearson: `/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/pearson_spatial_protein_evaluation_retry2_v1/evaluation.json`
