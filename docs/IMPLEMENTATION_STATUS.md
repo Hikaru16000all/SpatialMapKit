@@ -2,6 +2,8 @@
 
 Updated 2026-11-14. The complete internal release remains **in progress and incomplete**. Acceptance requirements are in `REQUIREMENTS.md`; previous work and superseded conclusions are retained in `IMPLEMENTATION_HISTORY.md`.
 
+Remote recheck on 2026-11-14: /data/linzishu/spatialmapkit/source is at commit 556c86ccf with modified tracked files and untracked files. No P22 evaluator process is active. P22 v3 supervisor record confirms exit -9, a 14,400.17-second wall limit, and zero output bytes. The v3 operation config points to the already-used outputs/gse205055_p22_atac_evaluation_v3 path and retains the same 14,400-second timeout; its manifest changes do not address the recorded timeout. Do not run from or clean the dirty remote source tree; any retry requires a concrete evaluator/runtime fix and a fresh output path.
+
 | Requirement | Current state and evidence | Next necessary action |
 |---|---|---|
 | Unique cell and spot assignment contracts | Implemented and exercised on known-answer and real technical cases; see `REQUIREMENTS.md` and `METHOD_DEVELOPER_GUIDE.md`. | Validate qualified methods and task-admissible biological cases; retain explicit capacity and feasibility failures. |
