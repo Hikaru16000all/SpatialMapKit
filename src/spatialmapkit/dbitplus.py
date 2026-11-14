@@ -1,4 +1,4 @@
-"""Prepare an existing DBiTplus RNA/CODEX spot-capacity benchmark case."""
+"""Prepare an existing DBiTplus RNA/mxIF spot-capacity benchmark case."""
 import csv
 import gzip
 import json
@@ -14,10 +14,10 @@ from .matching import checked_ids
 from .resources import Budget, preflight
 from .workflow import code_identity, write_json
 
-_CODEX_COLUMNS = {"cellLabelInImage", "spotname", "majorCT"}
+_REGISTERED_CELL_COLUMNS = {"cellLabelInImage", "spotname", "majorCT"}
 _CAPACITY_COLUMNS = ["dataset_id", "slice_id", "split_id", "spot_id", "cell_count",
                      "capacity_source", "mean_cell_numbers", "pipeline_version"]
-_CAPACITY_SOURCE = "same_section_CODEX_registered_cell_count"
+_CAPACITY_SOURCE = "same_section_registered_mxif_cell_count"
 _PIPELINE_VERSION = "spatialmapkit-dbitplus-v1"
 
 
@@ -42,14 +42,19 @@ def load_dbitplus_config(path):
         config = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
         raise ContractError(f"invalid DBiTplus preparation config: {exc}") from exc
-    required = {"schema_version", "source_matrix", "spot_catalogue", "reference", "codex_cells",
+    required = {"schema_version", "source_matrix", "spot_catalogue", "reference",
                 "output", "dataset_id", "slice_id", "split_id", "chunk_rows", "budget"}
-    if not isinstance(config, dict) or set(config) != required or config.get("schema_version") != 1:
+    allowed = required | {"registered_cells", "codex_cells"}
+    if (not isinstance(config, dict) or not required <= set(config) or set(config) - allowed
+            or config.get("schema_version") != 1
+            or len({"registered_cells", "codex_cells"} & set(config)) != 1):
         raise ContractError("DBiTplus config has missing or unknown fields")
-    for key in ("source_matrix", "spot_catalogue", "reference", "codex_cells", "output"):
+    cell_table_key = "registered_cells" if "registered_cells" in config else "codex_cells"
+    for key in ("source_matrix", "spot_catalogue", "reference", cell_table_key, "output"):
         if not isinstance(config[key], str) or not config[key].strip():
             raise ContractError(f"DBiTplus {key} path must be a nonempty string")
         config[key] = str((path.parent / config[key]).resolve())
+    config["registered_cells"] = config.pop(cell_table_key)
     for key in ("dataset_id", "slice_id", "split_id"):
         if not isinstance(config[key], str) or not config[key].strip():
             raise ContractError(f"DBiTplus {key} must be a nonempty string")
@@ -67,9 +72,9 @@ def _read_sources(config):
     source = Path(config["source_matrix"])
     catalogue = Path(config["spot_catalogue"])
     reference_path = Path(config["reference"])
-    codex_path = Path(config["codex_cells"])
-    if not all(path.is_file() for path in (source, catalogue, reference_path, codex_path)):
-        raise ContractError("DBiTplus source matrix, spot catalogue, reference and evaluator table must exist")
+    registered_cells_path = Path(config["registered_cells"])
+    if not all(path.is_file() for path in (source, catalogue, reference_path, registered_cells_path)):
+        raise ContractError("DBiTplus source matrix, spot catalogue, reference and registered-cell table must exist")
 
     header, spot_column, source_spot_ids = _read_spot_axis(source)
     if not spot_column:
@@ -113,33 +118,33 @@ def _read_sources(config):
     if len(shared_features) < 2:
         raise ContractError("DBiTplus query and reference have fewer than two exact shared gene symbols")
 
-    codex = pd.read_csv(codex_path, compression="infer", usecols=sorted(_CODEX_COLUMNS),
+    cell_table = pd.read_csv(registered_cells_path, compression="infer", usecols=sorted(_REGISTERED_CELL_COLUMNS),
                         dtype={"cellLabelInImage": "string", "spotname": "string", "majorCT": "string"})
-    if codex[list(_CODEX_COLUMNS)].isna().any().any():
-        raise ContractError("DBiTplus CODEX cell ID, spot ID and majorCT labels must be complete")
-    codex["cellLabelInImage"] = codex["cellLabelInImage"].astype(str)
-    codex["spotname"] = codex["spotname"].astype(str)
-    codex["majorCT"] = codex["majorCT"].astype(str)
-    cell_ids = checked_ids(codex["cellLabelInImage"].tolist(), "DBiTplus CODEX cell IDs")
-    codex_spots = checked_ids(codex["spotname"].drop_duplicates().tolist(), "DBiTplus CODEX spot IDs")
-    if not set(codex_spots) <= set(source_spot_ids):
-        raise ContractError("CODEX spot IDs fall outside the raw DBiTplus RNA spot axis")
-    if set(codex["majorCT"].unique()) - {"Other B cells", "Large B cells", "T cells", "NK cells",
+    if cell_table[list(_REGISTERED_CELL_COLUMNS)].isna().any().any():
+        raise ContractError("DBiTplus registered cell ID, spot ID and majorCT labels must be complete")
+    cell_table["cellLabelInImage"] = cell_table["cellLabelInImage"].astype(str)
+    cell_table["spotname"] = cell_table["spotname"].astype(str)
+    cell_table["majorCT"] = cell_table["majorCT"].astype(str)
+    cell_ids = checked_ids(cell_table["cellLabelInImage"].tolist(), "DBiTplus registered imaging cell IDs")
+    cell_table_spots = checked_ids(cell_table["spotname"].drop_duplicates().tolist(), "DBiTplus registered cell spot IDs")
+    if not set(cell_table_spots) <= set(source_spot_ids):
+        raise ContractError("registered imaging spot IDs fall outside the raw DBiTplus RNA spot axis")
+    if set(cell_table["majorCT"].unique()) - {"Other B cells", "Large B cells", "T cells", "NK cells",
             "Dendritic cells", "Endothelial cells", "Monocytes", "ILC", "NKT cells", "VSMC", "Macrophages"}:
-        raise ContractError("DBiTplus CODEX majorCT vocabulary differs from the reviewed source set")
-    capacities = codex.groupby("spotname", sort=False)["cellLabelInImage"].nunique().astype(int)
+        raise ContractError("DBiTplus registered-cell majorCT vocabulary differs from the reviewed source set")
+    capacities = cell_table.groupby("spotname", sort=False)["cellLabelInImage"].nunique().astype(int)
     if (capacities <= 0).any() or int(capacities.sum()) != len(cell_ids):
-        raise ContractError("DBiTplus CODEX segmented-cell capacities are inconsistent")
+        raise ContractError("DBiTplus registered-imaging-cell capacities are inconsistent")
     if not capacities.index.is_unique:
-        raise ContractError("DBiTplus CODEX capacity spot IDs must be unique")
+        raise ContractError("DBiTplus registered-imaging capacity spot IDs must be unique")
     return {"spot_column": spot_column, "source_features": source_features,
             "source_header": header,
             "feature_ids": feature_ids, "catalogue_ids": catalogue_ids,
             "source_spot_ids": source_spot_ids,
             "reference_ids": reference_ids, "reference_features": reference_features,
             "reference_labels": reference_labels, "reference_shape": reference_shape,
-            "shared_features": shared_features, "codex": codex, "capacities": capacities,
-            "n_codex_cells": len(cell_ids)}
+            "shared_features": shared_features, "registered_cells": cell_table,
+            "capacities": capacities, "n_registered_cells": len(cell_ids)}
 
 
 def inspect_dbitplus(config):
@@ -150,7 +155,7 @@ def inspect_dbitplus(config):
     n_catalogue = len(metadata["source_spot_ids"])
     n_mapped_spots = len(metadata["capacities"])
     if n_mapped_spots >= n_catalogue:
-        raise ContractError("DBiTplus evaluator coverage subset is expected to be a strict subset of the RNA grid")
+        raise ContractError("DBiTplus registered-imaging coverage is expected to be a strict subset of the RNA grid")
     if metadata["capacities"].index.size != n_mapped_spots:
         raise ContractError("DBiTplus capacity axis is invalid")
     feature_count = len(metadata["source_features"])
@@ -164,16 +169,17 @@ def inspect_dbitplus(config):
         raise ResourceLimit("DBiTplus output estimate exceeds the declared maximum output size")
     return {"status": "passed", "operation": "dbitplus_prepare", **resources,
             "source_spots": n_catalogue, "position_catalogue_spots": len(metadata["catalogue_ids"]),
-            "codex_registered_spots": n_mapped_spots,
-            "rna_spots_without_codex_cell_records": n_catalogue - n_mapped_spots,
+            "registered_imaging_spots": n_mapped_spots,
+            "rna_spots_without_registered_imaging_cell_records": n_catalogue - n_mapped_spots,
             "source_transcript_features": feature_count,
             "exact_shared_gene_symbols": len(metadata["shared_features"]),
             "reference_shape": list(metadata["reference_shape"]),
-            "codex_registered_cells": metadata["n_codex_cells"],
+            "registered_imaging_cells": metadata["n_registered_cells"],
+            "spatial_imaging_platform": "CellScape mxIF",
             "capacity_sum": int(metadata["capacities"].sum()),
             "capacity_mean": float(metadata["capacities"].mean()),
             "estimated_output_bytes": max_output_estimate,
-            "truth_separation": "CODEX count-only capacities feed mapping; cell-type labels go only to evaluator truth",
+            "truth_separation": "CellScape mxIF count-only capacities feed mapping; cell-type labels go only to evaluator truth",
             "identity_truth": False,
             "claim": "resource and source-alignment preflight only; no mapping or accuracy result"}
 
@@ -234,7 +240,7 @@ def execute_dbitplus(config):
     if set(source_ids) != set(metadata["source_spot_ids"]):
         raise ContractError("DBiTplus RNA spot IDs changed between preflight and import")
     if set(query_ids) != selected_ids or len(query_ids) != len(selected_ids):
-        raise ContractError("DBiTplus RNA/CODEX overlap does not form a complete unique query axis")
+        raise ContractError("DBiTplus RNA/registered-imaging overlap does not form a complete unique query axis")
     query_matrix = sparse.vstack(matrix_blocks, format="csr")
     if query_matrix.shape != (len(query_ids), len(source_features)):
         raise ContractError("DBiTplus sparse expression dimensions do not match source axes")
@@ -262,7 +268,7 @@ def execute_dbitplus(config):
         "dataset_id": config["dataset_id"], "source": "GSE308167 GSM9239734 raw expmat",
         "feature_policy": "retain only source __transcript columns; expose base source gene symbol as var_names; preserve original source column in var.source_feature_id",
         "coordinate_policy": "parse source spot ID XxY into one-based source grid indices; no micron calibration or image transform claimed",
-        "query_domain": "exact spot-ID intersection with registered CODEX cells; unmatched RNA-only spots remain outside this mapping case",
+        "query_domain": "exact spot-ID intersection with registered CellScape mxIF cells; unmatched RNA-only spots remain outside this mapping case",
         "evaluator_truth_access": False}
     spatial_path = output / "mapping_inputs" / "spatial.h5ad"
     spatial.write_h5ad(spatial_path, compression="gzip")
@@ -277,17 +283,17 @@ def execute_dbitplus(config):
                 "cell_count": int(capacities.loc[spot_id]), "capacity_source": _CAPACITY_SOURCE,
                 "mean_cell_numbers": f"{mean_capacity:.12g}", "pipeline_version": _PIPELINE_VERSION})
 
-    codex = metadata["codex"].copy()
+    registered_cells = metadata["registered_cells"].copy()
     reference_labels = {cell_id: _reference_major_label(label)
                         for cell_id, label in zip(metadata["reference_ids"], metadata["reference_labels"])
                         if _reference_major_label(label) is not None}
-    common_labels = set(reference_labels.values()) & set(codex["majorCT"].unique())
-    excluded_major = sorted(set(codex["majorCT"]) - common_labels)
+    common_labels = set(reference_labels.values()) & set(registered_cells["majorCT"].unique())
+    excluded_major = sorted(set(registered_cells["majorCT"]) - common_labels)
     if not common_labels:
         raise ContractError("DBiTplus has no shared broad cell-type labels for auxiliary evaluation")
-    codex = codex[codex["majorCT"].isin(common_labels)]
+    registered_cells = registered_cells[registered_cells["majorCT"].isin(common_labels)]
     proportions = {}
-    for spot_id, labels in codex.groupby("spotname", sort=False)["majorCT"]:
+    for spot_id, labels in registered_cells.groupby("spotname", sort=False)["majorCT"]:
         counts = labels.value_counts().sort_index()
         total = int(counts.sum())
         if total:
@@ -315,30 +321,33 @@ def execute_dbitplus(config):
             raise ContractError("DBiTplus mapping H5AD failed exact source count/axis roundtrip")
     finally:
         written.file.close()
-    source_common_cells = int(metadata["codex"]["majorCT"].isin(common_labels).sum())
+    source_common_cells = int(metadata["registered_cells"]["majorCT"].isin(common_labels).sum())
     report = {"status": "completed", "operation": "dbitplus_prepare",
         "dataset_id": config["dataset_id"], "slice_id": config["slice_id"],
         "source_rna_spots": len(source_ids), "position_catalogue_spots": len(metadata["catalogue_ids"]),
         "mapping_query_spots": len(query_ids),
-        "rna_spots_without_codex_registered_cells": len(source_ids) - len(query_ids),
+        "rna_spots_without_registered_imaging_cells": len(source_ids) - len(query_ids),
         "source_transcript_features": len(symbols), "exact_shared_gene_symbols": len(metadata["shared_features"]),
         "reference_cells": len(metadata["reference_ids"]), "reference_features": len(metadata["reference_features"]),
-        "codex_registered_cells": metadata["n_codex_cells"], "capacity_sum": int(capacities.sum()),
+        "registered_imaging_cells": metadata["n_registered_cells"],
+        "spatial_imaging_platform": "CellScape mxIF",
+        "registered_cell_table_source_filename": Path(config["registered_cells"]).name,
+        "capacity_sum": int(capacities.sum()),
         "capacity_mean": mean_capacity, "capacity_min": int(capacities.min()),
         "capacity_max": int(capacities.max()), "label_truth_spots": len(proportions),
         "label_truth_common_categories": sorted(common_labels),
-        "codex_cells_in_common_category_domain": source_common_cells,
-        "codex_cells_excluded_from_label_composition": metadata["n_codex_cells"] - source_common_cells,
-        "excluded_codex_majorCT_categories": excluded_major,
+        "registered_cells_in_common_category_domain": source_common_cells,
+        "registered_cells_excluded_from_label_composition": metadata["n_registered_cells"] - source_common_cells,
+        "excluded_registered_cell_majorCT_categories": excluded_major,
         "mapping_h5ad_exact_source_roundtrip": True,
         "mapping_input_contains_cell_type_labels": False,
         "capacity_provenance": _CAPACITY_SOURCE,
         "label_crosswalk": {"B_*": "Other B cells", "T_*": "T cells", "NK or NK *": "NK cells",
             "NKT": "NKT cells", "DC_*": "Dendritic cells", "Endo_*": "Endothelial cells",
             "Macrophages_*": "Macrophages", "Monocytes": "Monocytes", "ILC": "ILC", "VSMC": "VSMC"},
-        "truth_separation": "cell-count capacities are mapping inputs; CODEX labels are stored only in evaluator_only/label_truth.json",
-        "limitations": ["no direct spatial cell identity truth", "label evaluation uses broad crosswalk from reference Subset_Broad to CODEX majorCT",
-            "unmatched CODEX categories are omitted from JSD and reported", "RNA spots without CODEX cell records are not mapped",
+        "truth_separation": "cell-count capacities are mapping inputs; registered CellScape labels are stored only in evaluator_only/label_truth.json",
+        "limitations": ["no direct spatial cell identity truth", "label evaluation uses broad crosswalk from reference Subset_Broad to CellScape majorCT",
+            "unmatched registered-cell categories are omitted from JSD and reported", "RNA spots without registered imaging cells are not mapped",
             "coordinates are source grid indices without micrometer calibration", "no reference paired protein matrix is provided"],
         "estimated_working_bytes": inspection["estimated_working_bytes"],
         "code_version": code_identity()}

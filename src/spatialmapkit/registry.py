@@ -266,7 +266,7 @@ DATASETS = [
      "evidence": "exact_self_control_transfer", "identity_truth": False,
      "limitations": "query cells are copied from the reference pool; expected self-control only"},
     {"id": "gse308167_gsm9239734_dbitplus_spot_capacity_v1",
-     "path": "data/gse308167_dbitplus_gsm9239734_v1", "platform": "DBiT-Plus spatial RNA with same-section CODEX",
+     "path": "data/gse308167_dbitplus_gsm9239734_v1", "platform": "DBiT-Plus spatial RNA with same-section CellScape mxIF",
      "availability": "existing_gs150",
      "inputs": {"spatial": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/spatial.h5ad",
                 "reference": "data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
@@ -279,9 +279,9 @@ DATASETS = [
      "evidence": "clean_preparation_and_truth_free_Pearson_Cosine_runs_completed; evaluator_only_label_JSD_completed_on_common_domain",
      "identity_truth": False, "capacity_truth": True,
      "label_truth_independent_of_mapping_reference": False,
-     "label_truth_provenance": "CODEX labels were transferred using the same scRNA reference via MaxFuse and a classifier; large-B label uses marker and size thresholds",
+     "label_truth_provenance": "CellScape mxIF labels were transferred using the same scRNA reference via MaxFuse and a classifier; large-B label uses marker and size thresholds",
      "evaluator_truth": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/evaluator_only/label_truth_with_provenance_v1.json",
-     "limitations": "1,991 registered spots and 9,814 measured CODEX capacities; CODEX cell-type labels were transferred from the same scRNA reference used for mapping and are not independent accuracy truth; no direct spatial cell identity truth; broad label crosswalk covers 8,326/9,814 cells and excludes Large B cells; 509 RNA-only spots omitted; coordinates are grid indices without micron calibration; reference paired protein matrix unavailable"},
+     "limitations": "1,991 registered spots and 9,814 measured CellScape mxIF cell-count capacities; labels were transferred from the same scRNA reference used for mapping and are not independent accuracy truth; no direct spatial cell identity truth; broad label crosswalk covers 8,326/9,814 cells and excludes Large B cells; 509 RNA-only spots omitted; coordinates are grid indices without micron calibration; paired reference protein matrix unavailable; GEO uses a CODEXfeature filename while the paper describes CellScape for this sample; CD56 is present in the cell table but absent from the published 30-marker panel list"},
 ]
 
 TASKS = {

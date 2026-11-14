@@ -3,7 +3,7 @@
   "source_matrix": "../../../data/gse308167_dbitplus_gsm9239734_v1/source/GSM9239734_Human_lymphoma_2_expmat.tsv.gz",
   "spot_catalogue": "../../../data/gse308167_dbitplus_gsm9239734_v1/source/GSM9239734_position_Human_lymphoma_2.txt.gz",
   "reference": "../../../data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
-  "codex_cells": "../../../data/gse308167_dbitplus_gsm9239734_v1/evaluator/codex_cells.csv.gz",
+  "registered_cells": "../../../data/gse308167_dbitplus_gsm9239734_v1/evaluator/codex_cells.csv.gz",
   "output": "../../../data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6",
   "dataset_id": "GSE308167_GSM9239734",
   "slice_id": "GSM9239734",

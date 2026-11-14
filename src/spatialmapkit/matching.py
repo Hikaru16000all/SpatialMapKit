@@ -88,6 +88,7 @@ def assign_spots(scores, support, spatial_ids, reference_ids, capacities, *, cap
         raise ContractError("capacities must be nonnegative integers, one per spot")
     if capacity_source not in {"user", "image_estimate", "independent_estimate", "benchmark_truth",
                                "cytospace_rna_training_panel_mcn5",
+                               "same_section_registered_mxif_cell_count",
                                "same_section_CODEX_registered_cell_count"}:
         raise ContractError("explicit capacity source required")
     total = sum(int(x) for x in sizes)

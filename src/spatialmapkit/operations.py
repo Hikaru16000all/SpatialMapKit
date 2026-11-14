@@ -166,7 +166,7 @@ def declared_paths(kind, config):
     if kind == "spatial_atac_truth_prepare":
         return [config[key] for key in ("source_fragments", "spatial_query", "peak_registry", "output")]
     if kind == "dbitplus_prepare":
-        return [config[key] for key in ("source_matrix", "spot_catalogue", "reference", "codex_cells", "output")]
+        return [config[key] for key in ("source_matrix", "spot_catalogue", "reference", "registered_cells", "output")]
     paths = [config["output"]]
     if kind == "snare_control":
         from .snare_control import source_paths

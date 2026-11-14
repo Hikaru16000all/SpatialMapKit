@@ -41,7 +41,7 @@ def tools():
         {"name": "get_job_status", "description": "Query detached job outcome and verify any live process by PID, creation time and command.",
          "inputSchema": {"type": "object", "properties": {"job_directory": {"type": "string"}},
              "required": ["job_directory"], "additionalProperties": False}},
-        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, LabelMe annotation preparation, explicit feature-link, frozen RNA-only spatial subquery with separate evaluator modality, post-assignment paired measurement transfer, seeded random unique-assignment control, frozen-grid spatial protein-pattern evaluator, paired-reference cohort, paired 10x RNA+ATAC reference, evaluator-only spatial ATAC truth, DBiTplus RNA/CODEX spot-capacity preparation, paired-assay control, truth-free benchmark campaign or separate evaluator config without running it.",
+        {"name": "inspect_operation", "description": "Inspect a registered mapping, platform, reconstruction, segmentation, LabelMe annotation preparation, explicit feature-link, frozen RNA-only spatial subquery with separate evaluator modality, post-assignment paired measurement transfer, seeded random unique-assignment control, frozen-grid spatial protein-pattern evaluator, paired-reference cohort, paired 10x RNA+ATAC reference, evaluator-only spatial ATAC truth, DBiTplus RNA/CellScape mxIF spot-capacity preparation, paired-assay control, truth-free benchmark campaign or separate evaluator config without running it.",
          "inputSchema": {"type": "object", "properties": {"config_path": {"type": "string"},
              "operation": {"type": "string", "enum": list(OPERATIONS)}},
              "required": ["config_path", "operation"], "additionalProperties": False}},
@@ -154,7 +154,7 @@ def serve(root, *, source=None, sink=None):
                 initialized = True
                 result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {"listChanged": False}},
                           "serverInfo": {"name": "spatialmapkit", "version": __version__},
-                          "instructions": "All operation configs and declared paths must remain inside the configured root. Benchmark runs and evaluator campaigns are separate registered jobs; spatial_atac_truth_prepare is evaluator-only and its output must never be passed to mapping. dbitplus_prepare places CODEX cell-type labels in evaluator_only/ while exposing only count-derived capacities to mapping. benchmark_evaluation reads evaluator truth. Query detached job status to verify completion. Native training may require long tool-call timeouts."}
+                          "instructions": "All operation configs and declared paths must remain inside the configured root. Benchmark runs and evaluator campaigns are separate registered jobs; spatial_atac_truth_prepare is evaluator-only and its output must never be passed to mapping. dbitplus_prepare places CellScape mxIF cell-type labels in evaluator_only/ while exposing only count-derived capacities to mapping. The legacy codex_cells config key remains accepted; new configs may use registered_cells. benchmark_evaluation reads evaluator truth. Query detached job status to verify completion. Native training may require long tool-call timeouts."}
             elif not initialized:
                 raise ContractError("initialize must precede tool use")
             elif method == "ping":

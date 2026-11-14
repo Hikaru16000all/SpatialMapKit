@@ -58,6 +58,13 @@ def test_capacity_slots_use_references_once():
     assert result.provenance["capacity_source"] == "image_estimate"
 
 
+def test_same_section_registered_mxif_capacity_provenance_is_accepted():
+    result = assign_spots([[3, 2]], np.ones((1, 2), dtype=bool),
+                          ["s"], ["r1", "r2"], [1],
+                          capacity_source="same_section_registered_mxif_cell_count")
+    assert result.provenance["capacity_source"] == "same_section_registered_mxif_cell_count"
+
+
 @pytest.mark.parametrize("capacities", [[-1], [1.2], [True]])
 def test_invalid_capacities_fail(capacities):
     with pytest.raises(ContractError):

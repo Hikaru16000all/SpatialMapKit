@@ -53,6 +53,12 @@ def test_sparse_spot_capacity_exactly_fills_slots_without_reusing_references():
     assert result.provenance["candidate_pruning_applied"] is False
 
 
+def test_sparse_spot_capacity_accepts_registered_mxif_provenance():
+    result = assign_sparse_spots([0], [0], [1], ["s"], ["r"], [1],
+                                 capacity_source="same_section_registered_mxif_cell_count")
+    assert result.provenance["capacity_source"] == "same_section_registered_mxif_cell_count"
+
+
 def test_sparse_spot_capacity_rejects_impossible_or_invalid_inputs():
     with pytest.raises(InfeasibleMapping, match="exceeds"):
         assign_sparse_spots([0], [0], [1], ["s"], ["r"], [2], capacity_source="user")
