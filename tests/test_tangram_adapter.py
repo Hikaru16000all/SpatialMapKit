@@ -7,7 +7,8 @@ import pytest
 
 from spatialmapkit.errors import ContractError
 from spatialmapkit.matching import assign_cells
-from spatialmapkit.tangram_adapter import checked_parameters, native_scores
+from spatialmapkit.tangram_adapter import (
+    checked_parameters, native_scores, _decoder_probability_support, _native_probability_support)
 
 
 @pytest.mark.parametrize("parameters", [{"num_epochs": 0}, {"seed": -1}, {"lambda_g1": 9}, {"learning_rate": float("nan")}])
@@ -39,3 +40,18 @@ def test_actual_pinned_native_training_and_unique_decode():
     assert result.provenance["native_version"] == "1.0.4"
     assert "经改编" in result.provenance["adaptation"]
     np.testing.assert_array_equal(reference.X, before)
+
+
+def test_flat_positive_rows_require_explicit_policy_and_keep_native_support():
+    values = np.array([[0.5, 0.5, 0.5], [0.6, 0.4, 0.0], [0.0, 0.0, 0.0]])
+    native_support, flat_ids = _native_probability_support(values, ["flat", "variable", "zero"])
+    assert native_support.tolist() == [[True, True, True], [True, True, False], [False, False, False]]
+    assert flat_ids == ["flat"]
+    rejected = _decoder_probability_support(values, native_support, "reject")
+    assert rejected.tolist() == [
+        [False, False, False], [True, True, False], [False, False, False]]
+    assert _decoder_probability_support(values, native_support, "retain").tolist() == native_support.tolist()
+    assert checked_parameters({})["flat_tie_policy"] == "reject"
+    assert checked_parameters({"flat_tie_policy": "retain"})["flat_tie_policy"] == "retain"
+    with pytest.raises(ContractError, match="flat_tie_policy"):
+        checked_parameters({"flat_tie_policy": "arbitrary"})

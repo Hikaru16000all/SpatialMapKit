@@ -34,6 +34,27 @@ def make_case(tmp_path):
     return path
 
 
+
+def test_tangram_flat_tie_policy_requires_explicit_schema_version(tmp_path):
+    path = make_case(tmp_path)
+    config = json.loads(path.read_text())
+    config["method"] = "tangram"
+    config["method_parameters"] = {"flat_tie_policy": "retain"}
+    path.write_text(json.dumps(config))
+    with pytest.raises(ContractError, match="schema_version 2"):
+        load_config(path)
+    config["schema_version"] = 2
+    path.write_text(json.dumps(config))
+    assert load_config(path)["method_parameters"]["flat_tie_policy"] == "retain"
+    config["method_parameters"] = {}
+    path.write_text(json.dumps(config))
+    with pytest.raises(ContractError, match="explicit Tangram flat_tie_policy retain"):
+        load_config(path)
+    config["method"] = "pearson"
+    path.write_text(json.dumps(config))
+    with pytest.raises(ContractError, match="defined only for Tangram"):
+        load_config(path)
+
 def test_run_preserves_original_values_and_coordinates(tmp_path):
     path = make_case(tmp_path)
     config = load_config(path)

@@ -35,8 +35,8 @@ def load_config(path):
                "paired_modalities", "method_parameters", "score_graph"}
     if set(config) - allowed:
         raise ContractError(f"unknown/method-forbidden configuration fields: {sorted(set(config) - allowed)}")
-    if config.get("schema_version") != 1:
-        raise ContractError("schema_version must be 1")
+    if type(config.get("schema_version")) is not int or config["schema_version"] not in {1, 2}:
+        raise ContractError("schema_version must be 1 or 2")
     if config.get("task") not in {"cell_unique", "spot_capacity"}:
         raise ContractError("unknown task")
     from .registry import METHODS
@@ -50,11 +50,21 @@ def load_config(path):
     if config["method"] == "tangram":
         from .tangram_adapter import checked_parameters
         checked_parameters(parameters)
+        policy = parameters.get("flat_tie_policy", "reject")
+        if config["schema_version"] == 1 and policy != "reject":
+            raise ContractError("retaining Tangram tied rows requires schema_version 2")
+        if config["schema_version"] == 2 and parameters.get("flat_tie_policy") != "retain":
+            raise ContractError("schema_version 2 requires explicit Tangram flat_tie_policy retain")
     elif config["method"] == "scvi_latent":
+        if config["schema_version"] != 1:
+            raise ContractError("schema_version 2 is currently defined only for Tangram")
         from .scvi_adapter import checked_parameters
         checked_parameters(parameters)
-    elif parameters:
-        raise ContractError("reference comparators accept no method_parameters")
+    else:
+        if config["schema_version"] != 1:
+            raise ContractError("schema_version 2 is currently defined only for Tangram")
+        if parameters:
+            raise ContractError("reference comparators accept no method_parameters")
     for key in ("spatial", "reference", "output"):
         if not isinstance(config.get(key), str) or not config[key]:
             raise ContractError(f"{key} path required")

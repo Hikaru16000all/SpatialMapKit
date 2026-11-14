@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "task": "cell_unique",
+  "method": "tangram",
+  "spatial": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/prepared_v1/query_rna.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/outputs/a02677b5_gse186078_paired_reference_v1/reference_rna.h5ad",
+  "method_parameters": {
+    "num_epochs": 20,
+    "seed": 0,
+    "learning_rate": 0.1,
+    "flat_tie_policy": "retain"
+  },
+  "output": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/tangram20_v1",
+  "budget": {
+    "memory_gib": 96,
+    "disk_gib": 4,
+    "threads": 1,
+    "timeout_seconds": 14400,
+    "max_output_gib": 16
+  }
+}
