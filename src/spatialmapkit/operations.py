@@ -5,7 +5,7 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "xenium_image_audit", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare", "random_unique_control",
+              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare", "paired_assignment_transfer", "random_unique_control", "spatial_protein_pattern_evaluation",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
@@ -40,9 +40,15 @@ def operation_api(kind):
     if kind == "paired_spatial_subquery_prepare":
         from .paired_spatial_subquery import load_subquery_config, inspect_spatial_subquery
         return load_subquery_config, inspect_spatial_subquery, "spatialmapkit.paired_spatial_subquery_worker"
+    if kind == "paired_assignment_transfer":
+        from .paired_assignment_transfer import load_assignment_transfer_config, inspect_assignment_transfer
+        return load_assignment_transfer_config, inspect_assignment_transfer, "spatialmapkit.paired_assignment_transfer_worker"
     if kind == "random_unique_control":
         from .random_unique_control import load_random_control_config, inspect_random_control
         return load_random_control_config, inspect_random_control, "spatialmapkit.random_unique_control_worker"
+    if kind == "spatial_protein_pattern_evaluation":
+        from .spatial_protein_pattern_evaluation import load_pattern_evaluation_config, inspect_pattern_evaluation
+        return load_pattern_evaluation_config, inspect_pattern_evaluation, "spatialmapkit.spatial_protein_pattern_evaluation_worker"
     if kind == "slidetags_split_prepare":
         from .slidetags_split import load_split_config, inspect_split
         return load_split_config, inspect_split, "spatialmapkit.slidetags_split_worker"
@@ -141,8 +147,12 @@ def declared_paths(kind, config):
         return paths
     if kind == "paired_spatial_subquery_prepare":
         return [config[key] for key in ("rna_source", "protein_source", "query_manifest", "output")]
+    if kind == "paired_assignment_transfer":
+        return [config[key] for key in ("mapping", "query_manifest", "paired_modality", "output")]
     if kind == "random_unique_control":
         return [config[key] for key in ("query_manifest", "reference_protein", "output")]
+    if kind == "spatial_protein_pattern_evaluation":
+        return [config[key] for key in ("predicted", "observed", "query_manifest", "output")]
     if kind == "slidetags_split_prepare":
         from .slidetags_split import source_files
         return [config["source"], config["output"], *(str(x) for x in source_files(Path(config["source"]))) ]

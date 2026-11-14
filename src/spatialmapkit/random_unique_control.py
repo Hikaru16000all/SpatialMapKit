@@ -92,6 +92,7 @@ def prepare_random_control(config):
         selected_reference = reference[[reference_lookup[name] for name in result.reference_ids], :].to_memory()
         predicted = transfer_paired(result, selected_reference, modality_name="protein",
                                     paired_reference_ids=result.reference_ids)
+        predicted.uns["spatialmapkit_assignment"] = dict(result.provenance)
     finally:
         reference.file.close()
     output = Path(config["output"])
