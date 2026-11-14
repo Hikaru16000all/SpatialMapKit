@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "gse308167_spot_rna_holdout_evaluator_v1.json",
+  "output": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v1/evaluation_v1",
+  "budget": {
+    "memory_gib": 2,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 1
+  }
+}

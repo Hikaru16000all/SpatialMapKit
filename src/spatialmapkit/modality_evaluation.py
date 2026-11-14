@@ -267,8 +267,8 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                     if not set(group_rows).issubset(pred_ids):
                         raise ContractError("assigned spot IDs are absent from declared spot axis")
                     groups = [group_rows.get(spatial_id, []) for spatial_id in pred_ids]
-                if evidence != "generated_auxiliary":
-                    raise ContractError("spot sums are generated auxiliary predictions; declare generated_auxiliary evidence")
+                if evidence not in {"generated_auxiliary", "heldout_features"}:
+                    raise ContractError("spot sums require generated_auxiliary evidence or a frozen heldout_features evaluation")
                 if (not transfer or bool(transfer.get("generated_values", True))
                         or transfer.get("value_semantics") != "selected_original_measurements"):
                     raise ContractError("spot aggregation requires disclosed original measured reference rows")

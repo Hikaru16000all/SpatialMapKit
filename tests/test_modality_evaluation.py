@@ -146,6 +146,10 @@ def test_spot_capacity_transfer_is_summed_by_spot_for_auxiliary_evaluation(tmp_p
     assert report["prediction_rows"] == 3 and report["spatial_units"] == 3
     assert report["prediction_aggregation"] == "sum selected reference measurements by spatial_id"
     assert report["mse"] == 0
+    heldout_report = evaluate_modality(predicted_path, observed_path, evidence="heldout_features", block_features=2)
+    assert heldout_report["evidence"] == "heldout_features"
+    assert heldout_report["prediction_value_semantics"] == "sum_selected_original_measurements_by_spatial_id"
+    assert heldout_report["prediction_generated_values_declared"] is True
     with pytest.raises(ContractError, match="generated_auxiliary"):
         evaluate_modality(predicted_path, observed_path, evidence="paired_measured_modality")
 

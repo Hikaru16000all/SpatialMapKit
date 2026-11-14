@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "total_timeout_seconds": 15000,
+  "cases": [
+    {
+      "case_id": "pearson",
+      "dataset_id": "gse308167_gsm9239734_dbitplus_spot_capacity_v1",
+      "config": "gse308167_spot_rna_holdout_pearson_v1.json"
+    },
+    {
+      "case_id": "cosine",
+      "dataset_id": "gse308167_gsm9239734_dbitplus_spot_capacity_v1",
+      "config": "gse308167_spot_rna_holdout_cosine_v1.json"
+    }
+  ]
+}
