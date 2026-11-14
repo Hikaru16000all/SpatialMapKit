@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "rna_source": "/data/linzishu/spatialmapkit/data/stomics_a02677b5_stereo_cite_v1/subquery_source_v1/rna.coordinate.h5ad",
+  "protein_source": "/data/linzishu/spatialmapkit/data/stomics_a02677b5_stereo_cite_v1/subquery_source_v1/protein.coordinate.h5ad",
+  "query_manifest": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/query_manifest.json",
+  "protein_feature_ids": [
+    "CD24", "CD25", "CD62L", "CD54", "CD83", "CD68", "CX3CR1", "CD4", "CD5", "CD8a",
+    "CD23", "CD29", "CD38", "CD45", "CD49d", "CD69", "CD86", "CD106", "CD19", "CD11c",
+    "CD73", "FceRIa", "IgD", "CD36", "XCR1", "CD48", "CD102", "CD137", "CD43", "CD49f",
+    "CD63", "CD11a", "IgM", "CD103", "CD20", "CD71", "CD41"
+  ],
+  "output": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/prepared_v1",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 2
+  }
+}
