@@ -1,0 +1,31 @@
+# MIBC GEO held-out RNA transfer design
+
+Status: input preparation implemented and unit-checked. Mapping runs have not started.
+
+## Claim and scope
+
+This case evaluates recovery of measured Xenium RNA features that mapping methods do not receive. The query is the complete Xenium matrix GSM9625559 (A1R2). The reference contains the complete scRNA matrices GSM9625551–GSM9625558. The case uses the first feasible Xenium accession in the frozen GEO intake order, before any mapping outcome is observed. The other feasible Xenium samples remain available for a later replication decision; the infeasible GSM9625561 query must not be cropped.
+
+The case represents the exact deposited GEO matrices. The five deposited Xenium matrices contain 131,875 cells, while the paper reports 185,149 cells. The difference remains unexplained. The paper describes the scRNA and Xenium tumors as additional cohorts, but the released sample accessions are not linked one-to-one to donors. The result can support held-out measured-RNA transfer on this GEO release. It cannot support complete-paper-cohort coverage or cell-identity accuracy. Four samples from one study do not count as four independent dataset sources.
+
+## Frozen preparation
+
+`examples/benchmark/prepare_mibc_geo_rna_holdout.py` reads the complete query H5AD and the eight complete 10x MTX reference directories. It checks unique, nonempty sample axes; nonnegative finite values; integer Matrix Market input; declared matrix dimensions and stored-entry counts; and complete sample membership. It namespaces each cell ID with its GEO accession so repeated local barcodes cannot collide.
+
+The script intersects stable feature IDs across all nine matrices, sorts that shared axis, and uses NumPy `default_rng(20261114)` to permute it. The first 20% of the permuted IDs form evaluator-only held-out RNA; the remaining 80% form the method input. The script writes the full query and reference cell axes to the matching domain, plus separate query and reference held-out matrices under `truth/`. It reopens each written H5AD and checks every saved value in 1,024-row blocks against the selected source matrix. It records exact feature lists, source paths and accessions, code/dependency identity, resource preflight and claim limits in the output manifest. Mapping configuration must reference only `inputs/`; evaluator configuration may read `truth/` after mapping completes.
+
+The preparation script does not pick cells, features, methods, or budgets based on mapping or evaluation results. No data, generated matrix or run output belongs in Git.
+
+## Evaluation and comparisons
+
+Mapping methods receive the same complete 29,816-cell query axis, complete 35,853-cell reference pool, and frozen matching-feature list. Each method must retain its native support and scores, use the declared `cell_unique` decoder, and report the decoder as an adaptation when applicable. No reference cell may be reused.
+
+After mapping, transfer the held-out measured RNA from the selected reference cells using namespaced reference IDs. The evaluator compares the transferred reference values with the query's separate held-out measured RNA artifact. Report per-feature Pearson correlation, detection AUROC and average precision where defined, feature-scale MSE, the number of defined features, and cell/feature coverage. Preserve undefined features and failed methods. Compare each method with the same fixed-seed random unique-assignment control. Do not combine metrics into one score.
+
+The study can qualify only this narrow RNA-transfer case. It does not establish direct identity, spatial location accuracy, or broad method superiority. Pearson and cosine remain transparent comparators. Tangram and scVI remain experimental until source, dependency, resource, native-support and cross-source evidence gates pass.
+
+## Resource gate and stop rule
+
+Preparation uses one thread, an 8 GiB memory ceiling, a 4 GiB output ceiling, and at least 4 GiB free disk reserve. The script performs a conservative memory and disk preflight; it does not assert measured peak usage. Before mapping, inspect the prepared axes and current server resources, estimate dense score/support/decoder storage for the full 29,816 × 35,853 pair domain, then declare method-specific memory, disk, thread, wall-time and output caps. Do not begin a method whose full input cannot fit the declared budget. A failed preflight closes this experiment until the implementation or available resource envelope changes; do not crop the query or increase budgets without measured evidence.
+
+If the first method fails because of an input or implementation defect, fix and document that root cause before a retry. If a method completes but provides no interpretable transfer signal, audit the split, feature mapping, source value semantics and evaluator before extending to the other Xenium samples.
