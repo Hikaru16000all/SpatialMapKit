@@ -59,6 +59,7 @@ def test_merscope_table_only_import_reorders_metadata_and_audits_source(tmp_path
     assert imported.obs_names.tolist() == ["example:c2", "example:c1"]
     np.testing.assert_array_equal(imported.obsm["spatial"], [[20.5, 40.5], [10.5, 30.5]])
     assert report["source_audit"]["status"] == "passed"
+    assert report["source_adapter"]["reordered_metadata_to_counts_axis"] is True
     assert audit_merscope_csv(load_import_config(config_path), tmp_path / "imported/spatial.h5ad",
                               memory_mib=512, block_rows=1)["exact_counts"] is True
 

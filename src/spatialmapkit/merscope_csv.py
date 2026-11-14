@@ -49,6 +49,7 @@ def _read_source(config):
     metadata_ids = metadata[id_column].astype(str)
     if metadata[id_column].isna().any() or not metadata_ids.is_unique or set(ids) != set(metadata_ids):
         raise ContractError("MERSCOPE counts and metadata must have the same unique cell IDs")
+    reordered_metadata = metadata_ids.tolist() != ids.tolist()
     metadata = metadata.set_index(metadata_ids, drop=False).loc[ids].copy()
     metadata.index = pd.Index(ids)
     metadata[id_column] = metadata[id_column].astype(str).astype(object)
@@ -63,18 +64,18 @@ def _read_source(config):
     table = ad.AnnData(sparse.csr_matrix(values), obs=obs,
                        var=pd.DataFrame(index=pd.Index(counts.columns.astype(str))))
     table.obsm["spatial"] = coordinates
-    return table, counts_path, metadata_path, (id_column, x_column, y_column)
+    return table, counts_path, metadata_path, (id_column, x_column, y_column), reordered_metadata
 
 
 def read_merscope_cell_table(config):
     """Import source counts and micrometer centroids without geometry/image inference."""
-    table, counts_path, metadata_path, columns = _read_source(config)
+    table, counts_path, metadata_path, columns, reordered_metadata = _read_source(config)
     provenance = {
         "adapter": "spatialmapkit_merscope_cell_csv_v1",
         "counts_file": str(counts_path), "metadata_file": str(metadata_path),
         "source_cells": table.n_obs, "features": table.n_vars,
         "cell_id_column": columns[0], "coordinate_columns": list(columns[1:]),
-        "coordinate_unit": "micrometer", "reordered_metadata_to_counts_axis": True,
+        "coordinate_unit": "micrometer", "reordered_metadata_to_counts_axis": reordered_metadata,
         "geometry_scope": "source cell table, metadata and centroids only; no boundaries, transcripts, masks or images imported",
     }
     table.uns["spatialmapkit_merscope_csv"] = provenance
@@ -86,7 +87,7 @@ def audit_merscope_csv(config, imported_path, *, memory_mib=8192, block_rows=256
     if (not isinstance(memory_mib, int) or isinstance(memory_mib, bool) or memory_mib <= 0
             or not isinstance(block_rows, int) or isinstance(block_rows, bool) or block_rows <= 0):
         raise ContractError("memory_mib and block_rows must be positive integers")
-    expected, _, _, columns = _read_source(config)
+    expected, _, _, columns, _ = _read_source(config)
     estimate = expected.n_obs * expected.n_vars * 24 + 256 * 1024**2
     if estimate > memory_mib * 1024**2:
         raise ResourceLimit("MERSCOPE source audit estimate exceeds declared memory_mib")
