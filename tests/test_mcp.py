@@ -91,6 +91,12 @@ def test_platform_catalog_is_consistent_across_python_cli_and_mcp(capsys):
     assert {profile["profile_id"] for profile in combined_assay["limited_profiles"]} == {
         "allen_m067_cell_by_gene_csv", "jeffries_4320_region0_cellpose_polygons",
         "gsm8253800_cell_tables"}
+    visium_hd = next(platform for platform in python_catalog["platforms"] if platform["id"] == "visium_hd")
+    assert visium_hd["qualification_state"] == "qualified_named_profile_with_bounded_reconstruction"
+    spatch_profile = next(profile for profile in visium_hd["qualified_profiles"]
+                          if profile["export_version"] == "Space Ranger 3.0.0")
+    assert "tile-level workflow only" in spatch_profile["scope"]
+    assert "no model-image duplicate search" in spatch_profile["scope"]
     cosmx = next(platform for platform in python_catalog["platforms"] if platform["id"] == "cosmx")
     assert cosmx["qualification_state"] == "qualified_named_profile"
     assert cosmx["qualified_profiles"][0]["export_version"] == "CosMx Beta12 dev20230404114719"
@@ -127,3 +133,13 @@ def test_dataset_catalog_exposes_audited_bruker_cosmx_fov():
     assert dataset["inputs"]["imported"].endswith("cosmx_bruker_halfbrain_fov001_import_v3/spatial.h5ad")
     assert "53 cells and 950 endogenous targets" in dataset["limitations"]
     assert "FOV-local pixels without global calibration" in dataset["limitations"]
+
+
+def test_dataset_catalog_exposes_bounded_spatch_bin2cell_workflow():
+    catalog = list_datasets()
+    dataset = next(item for item in catalog["datasets"] if item["id"] == "spatch_visium_hd_coad_tile1")
+    assert "tile_bin2cell_reconstruction" in dataset["use"]
+    assert dataset["inputs"]["bin2cell_reconstruction"].endswith(
+        "spatch_visium_hd_coad_tile1_bin2cell_v1/spatial.h5ad")
+    assert "895 nuclear regions from 8,320 assigned bins and retained 54,219 unassigned bins" in dataset["limitations"]
+    assert "no whole-slide calibration" in dataset["limitations"]
