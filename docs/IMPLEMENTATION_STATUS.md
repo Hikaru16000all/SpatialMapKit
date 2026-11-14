@@ -1,6 +1,12 @@
 # Implementation evidence and remaining work
 
-Updated 2026-11-13. The full first-release objective is **active and incomplete**. This file records working increments, not a reduced release scope.
+Updated 2026-11-15. The full first-release objective is **active and incomplete**. This file records working increments, not a reduced release scope.
+
+## Current reconciliation
+
+- The core Linux lock now explicitly includes `threadpoolctl==3.5.0`, required by the paired-cohort preparation module; the package requirement and lock were committed as `8788d0d`. A fresh Python 3.12 environment installed from that lock passed `uv pip check`.
+- Paired-cohort source preparation and audit core modules were committed as `42782e2`. Their focused tests pass 3/3 in the fresh locked environment with pytest added as a test-only tool. A regression test covers conflicting shared protein display names.
+- The CLI/MCP registration, worker wrappers, broader paired transfer/evaluation modules, and unrelated platform/method changes remain uncommitted in the remote worktree. Do not count their dirty-worktree outputs as release acceptance; split and review those changes before a clean-source replay.
 
 ## Active work in progress
 
