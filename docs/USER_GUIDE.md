@@ -12,10 +12,11 @@ Before selecting a method, inspect the capabilities and current local data catal
 spatialmapkit methods
 spatialmapkit tasks
 spatialmapkit datasets
+spatialmapkit platforms
 spatialmapkit audit-dataset-paths DATASET_ID --data-root DATA_ROOT
 ```
 
-The path audit checks only registered paths. It does not read data, check matrix contents or admit a dataset scientifically. Follow the dataset's source audit and task limitations before using it.
+The platform catalogue reports the exact export versions and input layers covered by current audits, along with evidence scope and remaining qualification gaps. A version entered in an import configuration is provenance supplied by the user; it does not certify reader compatibility. The path audit checks only registered paths. It does not read data, check matrix contents or admit a dataset scientifically. Follow the dataset's source audit and task limitations before using it.
 
 ## 2. Choose the task
 
