@@ -205,6 +205,7 @@ def evaluate_spatial_protein_pattern(config):
     output = Path(config["output"])
     output.mkdir()
     write_json(output / "evaluation.json", result)
+    write_json(output / "result.json", result)
     write_json(output / "preflight.json", inspection)
     write_json(output / "run_config.json", dict(config, code_version=result["code_version"]))
     return result

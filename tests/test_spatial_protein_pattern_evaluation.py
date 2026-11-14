@@ -67,3 +67,5 @@ def test_frozen_grid_evaluator_aligns_ids_and_reports_each_target(tmp_path):
     assert result["median_spearman"] == 1.0
     assert result["transform"].startswith("per-cell CLR of log1p counts")
     assert result["assignment_provenance"]["native_objective_preserved"] is True
+    assert json.loads((output / "result.json").read_text())["status"] == "completed"
+    assert json.loads((output / "evaluation.json").read_text())["defined_feature_count"] == 37
