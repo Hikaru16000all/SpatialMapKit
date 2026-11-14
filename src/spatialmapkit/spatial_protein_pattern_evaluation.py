@@ -58,6 +58,19 @@ def _manifest(path):
     return query_ids, x_edges, y_edges, minimum, coverage
 
 
+def _json_safe(value):
+    """Convert HDF5/NumPy-backed provenance scalars to standard JSON values."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return _json_safe(value.tolist())
+    if isinstance(value, np.generic):
+        return _json_safe(value.item())
+    return value
+
+
 def _inspect_inputs(config):
     predicted_path, observed_path, manifest_path = (Path(config[key]) for key in
         ("predicted", "observed", "query_manifest"))
@@ -111,7 +124,7 @@ def evaluate_spatial_protein_pattern(config):
     predicted = ad.read_h5ad(config["predicted"])
     observed = ad.read_h5ad(config["observed"])
     try:
-        assignment_provenance = dict(predicted.uns.get("spatialmapkit_assignment", {}))
+        assignment_provenance = _json_safe(dict(predicted.uns.get("spatialmapkit_assignment", {})))
         pred_ids = predicted.obs["spatial_id"].astype(str).tolist()
         observed_lookup = {str(value): index for index, value in enumerate(observed.obs_names)}
         prediction_lookup = {value: index for index, value in enumerate(pred_ids)}

@@ -34,6 +34,7 @@ def test_frozen_grid_evaluator_aligns_ids_and_reports_each_target(tmp_path):
     predicted.uns["spatialmapkit_transfer"] = {"modality": "protein",
         "value_semantics": "selected_original_measurements", "generated_values": False,
         "task": "cell_unique"}
+    predicted.uns["spatialmapkit_assignment"] = {"native_objective_preserved": np.bool_(True)}
     predicted_path = tmp_path / "predicted.h5ad"
     predicted.write_h5ad(predicted_path)
     counts = np.zeros((10, 10), dtype=int)
@@ -65,3 +66,4 @@ def test_frozen_grid_evaluator_aligns_ids_and_reports_each_target(tmp_path):
     assert result["undefined_feature_count"] == 0
     assert result["median_spearman"] == 1.0
     assert result["transform"].startswith("per-cell CLR of log1p counts")
+    assert result["assignment_provenance"]["native_objective_preserved"] is True
