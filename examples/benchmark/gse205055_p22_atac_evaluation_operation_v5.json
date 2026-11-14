@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "gse205055_p22_atac_evaluator_v5.json",
+  "output": "../../../outputs/gse205055_p22_atac_evaluation_v5",
+  "budget": {
+    "memory_gib": 16,
+    "disk_gib": 4,
+    "threads": 1,
+    "timeout_seconds": 14400,
+    "max_output_gib": 4
+  }
+}

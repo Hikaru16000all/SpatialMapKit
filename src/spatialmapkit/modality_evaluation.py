@@ -73,6 +73,22 @@ def _csr_cache_estimate(path):
         return int(stored_bytes * 4 + (n_features + 1) * 16)
 
 
+def _csc_cache_estimate(path):
+    """Conservatively estimate one selected matrix materialized for repeated feature slicing."""
+    with h5py.File(path, "r") as handle:
+        matrix = handle["X"]
+        encoding = matrix.attrs.get("encoding-type", "array")
+        if isinstance(encoding, bytes):
+            encoding = encoding.decode("utf-8")
+        if encoding not in {"csr_matrix", "csc_matrix"}:
+            return None
+        stored_bytes = sum(matrix[key].size * matrix[key].dtype.itemsize
+                           for key in ("data", "indices", "indptr"))
+        n_features = int(matrix.attrs["shape"][1])
+        multiplier = 2 if encoding == "csc_matrix" else 4
+        return int(stored_bytes * multiplier + (n_features + 1) * 16)
+
+
 def _detection_metrics(observed, predicted):
     """Per-feature binary detection AP/AUROC using measured values as scores."""
     average_precision, auroc = [], []
@@ -313,12 +329,25 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 estimated += truth_cache_estimate
             else:
                 truth_cache = None
+            prediction_cache_estimate = _csc_cache_estimate(predicted_path)
+            use_prediction_cache = (prediction_cache_estimate is not None and len(features) > feature_block
+                                    and estimated + prediction_cache_estimate <= memory_mib * 1024**2)
+            if use_prediction_cache:
+                # Materialize the selected predictions once. Reopening the CSC
+                # H5AD for every feature block repeatedly decodes/indexes its
+                # compressed arrays and rebuilds row lookup tables.
+                prediction_cache = sparse.csc_matrix(predicted.X[sorted_prediction_rows, :])
+                prediction_cache.sum_duplicates()
+                estimated += prediction_cache_estimate
+            else:
+                prediction_cache = None
             pearson, spearman, mse, average_precision, auroc = [], [], [], [], []
             for start in range(0, len(features), block_features):
                 stop = min(start + block_features, len(features))
                 prediction_columns = np.arange(start, stop, dtype=np.int64)
                 truth_columns = np.asarray(col_order[start:stop], dtype=np.int64)
-                sparse_x = _read_h5ad_feature_block(predicted_path, sorted_prediction_rows, prediction_columns)
+                sparse_x = (prediction_cache[:, prediction_columns] if prediction_cache is not None else
+                            _read_h5ad_feature_block(predicted_path, sorted_prediction_rows, prediction_columns))
                 sparse_x = sparse_x[prediction_restore_order]
                 sparse_y = (truth_cache[:, truth_columns] if truth_cache is not None else
                             _read_h5ad_feature_block(observed_path, sorted_truth_rows, truth_columns))
@@ -379,6 +408,8 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 "provenance_verified_against_reference": False,
                 "memory_mib": memory_mib, "estimated_working_bytes": estimated, "block_features": block_features,
                 "truth_read_strategy": "selected_csr_rows_cached_as_csc" if use_truth_cache else "bounded_feature_blocks",
+                "prediction_read_strategy": ("selected_matrix_cached_as_csc" if use_prediction_cache
+                                              else "bounded_feature_blocks"),
                 "claim": "feature recovery on declared evidence; not reference identity accuracy or independent biological replication"}
         finally:
             observed.file.close()

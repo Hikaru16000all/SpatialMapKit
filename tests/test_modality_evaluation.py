@@ -36,6 +36,7 @@ def test_both_axes_align_by_ids_and_constants_remain_undefined(tmp_path):
     assert report["auroc"] == [pytest.approx(1), None, pytest.approx(1)]
     assert report["detection_valid"] == 2 and report["detection_undefined"] == 1
     assert report["truth_read_strategy"] == "selected_csr_rows_cached_as_csc"
+    assert report["prediction_read_strategy"] == "selected_matrix_cached_as_csc"
     assert report["provenance_verified_against_reference"] is False
 
 
@@ -46,12 +47,25 @@ def test_csr_truth_cache_matches_bounded_reads_with_reordered_axes(tmp_path, mon
     cached = evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad",
                                evidence="paired_measured_modality", block_features=1)
     monkeypatch.setattr(evaluator, "_csr_cache_estimate", lambda path: None)
+    monkeypatch.setattr(evaluator, "_csc_cache_estimate", lambda path: None)
     fallback = evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad",
                                  evidence="paired_measured_modality", block_features=1)
     assert cached["truth_read_strategy"] == "selected_csr_rows_cached_as_csc"
+    assert cached["prediction_read_strategy"] == "selected_matrix_cached_as_csc"
     assert fallback["truth_read_strategy"] == "bounded_feature_blocks"
+    assert fallback["prediction_read_strategy"] == "bounded_feature_blocks"
     for key in ("pearson", "spearman", "feature_mse", "average_precision", "auroc"):
         assert cached[key] == fallback[key]
+
+
+def test_prediction_cache_is_skipped_when_memory_budget_does_not_fit(tmp_path, monkeypatch):
+    import spatialmapkit.modality_evaluation as evaluator
+
+    make_pair(tmp_path)
+    monkeypatch.setattr(evaluator, "_csc_cache_estimate", lambda path: 100 * 1024**2)
+    report = evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad",
+                               evidence="paired_measured_modality", block_features=1, memory_mib=100)
+    assert report["prediction_read_strategy"] == "bounded_feature_blocks"
 
 
 def test_detection_metrics_handle_ranking_ties_and_undefined_classes():
