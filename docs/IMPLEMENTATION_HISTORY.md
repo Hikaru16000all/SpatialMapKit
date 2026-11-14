@@ -2,6 +2,10 @@
 
 Snapshot through 2026-11-14. This file preserves prior decisions, runs and their evidence. Its status statements are historical and may be superseded; use `IMPLEMENTATION_STATUS.md` for current release decisions and next actions.
 
+## 2026-11-14 A02677B5 spatial protein subquery: current continuation
+
+The paired spatial subquery preparation operation now writes a 10,000-cell RNA-only mapping input and a separate evaluator-only 37-target protein artifact, with exact source-value and coordinate checks. Pearson completed 10,000 unique assignments with full reference support; the selected reference RNA transfer passed an independent exact-value audit. Shared spatial/reference RNA support is 25,778 stable IDs. A supervised adapted Tangram 20-epoch run is still pending under its declared four-hour budget; do not infer convergence or biological validity from completion alone. The fixed-seed uniform random injection control is implemented as a registered, budgeted operation and has focused tests, but has not yet run on this case. The spatial protein evaluator and random-control metrics remain pending. All results remain one-source target-label transfer evidence, not identity truth or a recommendation. See `A02677B5_SUBQUERY_DESIGN.md` and current actions in `IMPLEMENTATION_STATUS.md`.
+
 ## 2026-11-14 P21/P22 and evaluator status correction
 
 The P22 v3 ATAC evaluator submission was rechecked after the prior snapshot. Its supervisor record is terminal: worker exit `-9` at the declared 14,400-second wall limit, sampled peak process-tree RSS 731,365,376 bytes, zero output bytes, and no report. The failure does not support an ATAC metric. No subsequent P22 evaluation job exists, and no process remains active. The current P22 Pearson and Cosine run configurations explicitly declare `task: cell_unique` and return 9,215 distinct reference assignments, but their spatial units are mixed 20 μm units without a source-supported integer capacity. Treat those outputs only as exploratory row-wise assignment and paired-value transfer checks; they do not validate cell identity or spot-capacity mapping.

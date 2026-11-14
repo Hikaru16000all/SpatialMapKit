@@ -5,7 +5,7 @@ from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "xenium_image_audit", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare",
+              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare", "random_unique_control",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
@@ -40,6 +40,9 @@ def operation_api(kind):
     if kind == "paired_spatial_subquery_prepare":
         from .paired_spatial_subquery import load_subquery_config, inspect_spatial_subquery
         return load_subquery_config, inspect_spatial_subquery, "spatialmapkit.paired_spatial_subquery_worker"
+    if kind == "random_unique_control":
+        from .random_unique_control import load_random_control_config, inspect_random_control
+        return load_random_control_config, inspect_random_control, "spatialmapkit.random_unique_control_worker"
     if kind == "slidetags_split_prepare":
         from .slidetags_split import load_split_config, inspect_split
         return load_split_config, inspect_split, "spatialmapkit.slidetags_split_worker"
@@ -138,6 +141,8 @@ def declared_paths(kind, config):
         return paths
     if kind == "paired_spatial_subquery_prepare":
         return [config[key] for key in ("rna_source", "protein_source", "query_manifest", "output")]
+    if kind == "random_unique_control":
+        return [config[key] for key in ("query_manifest", "reference_protein", "output")]
     if kind == "slidetags_split_prepare":
         from .slidetags_split import source_files
         return [config["source"], config["output"], *(str(x) for x in source_files(Path(config["source"]))) ]
