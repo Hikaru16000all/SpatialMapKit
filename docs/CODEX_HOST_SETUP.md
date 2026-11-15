@@ -30,12 +30,12 @@ command = "wsl.exe"
 startup_timeout_sec = 30
 args = [
   "--",
-  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v2/env/bin/python",
+  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v3/env/bin/python",
   "-m",
   "spatialmapkit",
   "serve-mcp",
   "--root",
-  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v2/mcp-root"
+  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v3/mcp-root"
 ]
 ```
 
@@ -57,5 +57,5 @@ Codex 桌面应用仍未重启验证。桌面验收需在重启后的对话中�
 
 ### WSL wheel runtime interoperability check (2026-11-15)
 
-Using the official MCP Python SDK from the isolated WSL client environment, the configured wheel interpreter initialized successfully, advertised 12 tools, and returned list_methods successfully with 5 method records. This verifies the configured package runtime and MCP root independently of Codex desktop discovery. It does not verify desktop Skill discovery, an end-to-end user mapping example, or clean-environment installation. The first client check had a result-field naming error after the successful tool call; a corrected read confirmed the structured result. No mapping job was submitted.
+The Codex configuration now points to the isolated `package-wheel-wsl-py312-v3` runtime. It was built from the clean source at commit `10abb2e`, installed from the hash-locked core dependencies, and passed `uv pip check` for all 15 installed packages. A direct stdio JSON-RPC check initialized the v3 service, listed 12 tools, confirmed all 34 registered operations (including `spot_rna_holdout_prepare` and `spatial_feature_holdout_prepare`), and called `list_methods` successfully with 5 method records. An inventory comparison found that the former configured v2 wheel had only 32 operations; it remains intact for rollback and was not modified. This verifies the current packaged service independently of Codex desktop discovery. The desktop has not yet restarted after the v3 configuration change, so desktop Skill/MCP discovery and an end-to-end desktop tool call remain unverified. No mapping job was submitted through MCP.
 
