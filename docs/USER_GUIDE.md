@@ -16,6 +16,8 @@ spatialmapkit platforms
 spatialmapkit audit-dataset-paths DATASET_ID --data-root DATA_ROOT
 ```
 
+The method catalog separates core-executable methods from `external_method_candidates`. An external candidate may have a pinned producer and technical evidence while remaining experimental and unavailable as a core `method` value. Check its task scope, evidence and limitations before using the producer.
+
 The platform catalogue reports the exact export versions and input layers covered by current audits, along with evidence scope and remaining qualification gaps. A version entered in an import configuration is provenance supplied by the user; it does not certify reader compatibility. The path audit checks only registered paths. It does not read data, check matrix contents or admit a dataset scientifically. Follow the dataset's source audit and task limitations before using it.
 
 ## 2. Choose the task

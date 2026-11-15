@@ -36,3 +36,16 @@ def test_a02677b5_is_exposed_as_exploratory_paired_protein_evidence():
     assert dataset["identity_truth"] is False
     assert dataset["spatial_protein_truth"] == "evaluator-only measured spatial panel"
     assert "dirty worktree" in dataset["limitations"]
+
+
+def test_swot_is_visible_as_an_unqualified_external_candidate():
+    catalog = list_methods()
+    candidates = {item["id"]: item for item in catalog["external_method_candidates"]}
+    swot = candidates["SWOTscsm"]
+    assert swot["status"] == "experimental_external_producer"
+    assert swot["task"] == "spot_capacity"
+    assert swot["supported_route"] == "native_score_graph"
+    assert swot["can_execute_from_core_config"] is False
+    assert swot["recommended"] is False
+    assert swot["resource_evidence"]["positive_native_edges"] == 535608
+    assert "no independent identity" in " ".join(swot["limitations"])
