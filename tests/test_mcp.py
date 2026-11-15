@@ -150,8 +150,9 @@ def test_spatial_citeseq_candidate_path_audit_checks_registered_files(tmp_path):
     dataset = next(item for item in list_datasets()["datasets"]
                    if item["id"] == "gse213264_human_tonsil_spatial_citeseq_candidate")
     assert dataset["inputs"]["rna_source_audit"].endswith("rna_audit_v1/result.json")
-    assert dataset["inputs"]["staged_protein"].endswith("tonsil_protein_stage_v1/spatial.h5ad")
-    assert dataset["inputs"]["protein_source_audit"].endswith("tonsil_protein_audit_v1/result.json")
+    assert dataset["inputs"]["staged_protein"].endswith("tonsil_protein_stage_clean_v1/spatial.h5ad")
+    assert dataset["inputs"]["protein_source_audit"].endswith("tonsil_protein_audit_clean_v1/result.json")
+    assert "clean commit 7dbf60e" in dataset["evidence"]
     for relative_path in dataset["inputs"].values():
         path = tmp_path / relative_path
         path.parent.mkdir(parents=True, exist_ok=True)
