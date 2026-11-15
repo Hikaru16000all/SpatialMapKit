@@ -19,14 +19,14 @@ Pearson and cosine are transparent reference comparators, **not certified best-p
 
 ## Run from source
 
-The Linux Python 3.12 core set is pinned in `environments/core-linux-py312.lock` and was installed into a fresh isolated WSL2 environment on 2026-11-13; `uv pip check` passed. The environment was rechecked on 2026-11-14. The lock targets x86_64 manylinux_2_28, including h5py 3.15.1. Platform readers and segmentation have separate environments. The platform environment has its own hash-locked dependency set; the segmentation and Bin2cell runtimes remain separate.
+The Linux Python 3.12 core set is pinned with package hashes in `environments/core-linux-py312.lock` and targets x86_64 manylinux_2_28, including h5py 3.15.1. Platform readers and segmentation have separate environments with their own hash-locked dependency sets; the Bin2cell/segmentation runtime remains separate from the core.
 
 Install the locked core on Linux:
 
 ```bash
 python3.12 -m venv .venv
 . .venv/bin/activate
-python -m pip install --only-binary=:all: -r environments/core-linux-py312.lock
+python -m pip install --require-hashes --only-binary=:all: -r environments/core-linux-py312.lock
 python -m pip install --no-deps --no-build-isolation -e .
 python -m pip check
 python -m spatialmapkit methods
@@ -59,8 +59,10 @@ The current Linux core lock was installed into a fresh isolated WSL2 CPython 3.1
 ```bash
 uv python install 3.12
 uv venv --python 3.12 runtime/core-wsl-py312
-uv pip install --python runtime/core-wsl-py312/bin/python --no-cache \
-  -r environments/core-linux-py312.lock -e .
+uv pip sync --python runtime/core-wsl-py312/bin/python --require-hashes \
+  environments/core-linux-py312.lock
+uv pip install --python runtime/core-wsl-py312/bin/python \
+  --no-deps --no-build-isolation -e .
 uv pip check --python runtime/core-wsl-py312/bin/python
 runtime/core-wsl-py312/bin/spatialmapkit methods
 ```
