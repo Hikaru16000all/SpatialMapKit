@@ -85,3 +85,7 @@ In the same isolated hash-locked WSL2 core environment, `spatialmapkit.inspect_o
 ### Tangram live-job recheck (2026-11-15)
 
 At 14:57 UTC, a fresh remote process check confirmed that the supervisor, campaign worker and Tangram worker (PIDs 49175, 49315 and 49723) were still running after about 8 hours 8 minutes. The Tangram process used 90.3% CPU and 10.2 GiB RSS. Its worker log still ended at `Begin training with 7722 genes and rna_count_based density_prior in cells mode...`; no training completion, campaign outcome or evaluator result existed. The bounded run remains active and unresolved. Preserve the job without a duplicate or code synchronization. After a terminal outcome, inspect the effective feature list before running the frozen held-out evaluation once.
+
+### NMSC supplement access recheck (2026-11-15)
+
+The publisher-linked PMC article identifies NIHMS2203300 Supplement 1 as the methodology-sorted clinical sample table and Supplement 7 as the Xenium TMA-core table. Direct requests to both official PMC attachment URLs returned browser-check HTML in place of XLSX files. The Europe PMC supplementary-file endpoint returned an explicit `Article with id PMC13637808 is not open access` response. No supplement workbook or Xenium matrix was retained or acquired, and no sample crosswalk was asserted. The NMSC sample-pairing gate remains open pending an openly accessible authoritative crosswalk or author-provided evidence.
