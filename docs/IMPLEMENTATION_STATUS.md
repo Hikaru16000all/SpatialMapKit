@@ -4,6 +4,8 @@ Updated 2026-11-15. The full first-release objective is **active and incomplete*
 
 ## Current reconciliation
 
+- The Slide-tags RDS parser now has a resolved Python 3.12 Linux dependency lock derived from the core lock plus biocutils 0.5.1 and rds2py 0.10.6. Installation into the optional runtime remains unverified: the bounded sync attempt transferred about 5.3 MB in ten minutes, was stopped, and the runtime still reports zero installed packages. Local RDS inspection/export evidence does not establish server-side RDS parsing. The existing prepared assay files remain usable; this optional parser is not counted as a qualified platform or method route.
+
 - The core Linux lock now explicitly includes `threadpoolctl==3.5.0`, required by the paired-cohort preparation module; the package requirement and lock were committed as `8788d0d`. A fresh Python 3.12 environment installed from that lock passed `uv pip check`.
 - Paired-cohort source preparation and audit core modules were committed as `42782e2`. Their focused tests pass 3/3 in the fresh locked environment with pytest added as a test-only tool. A regression test covers conflicting shared protein display names.
 - The shared Python, CLI, MCP and worker operation routing is committed through `45f335c`; paired spatial modality transfer/evaluation is committed through `412d88d`; score-graph spot-capacity support and its tests are committed through `39a5f28`. These commits establish interface and operation mechanics. Biological qualification, clean-checkout replay across the full release surface, and platform/method work remain open.
