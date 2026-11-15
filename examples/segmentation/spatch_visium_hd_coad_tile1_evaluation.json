@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "prediction": "../../../outputs/spatch_visium_hd_coad_tile1_stardist_v1/labels.npz",
+  "truth": "../../../data/spatch_visium_hd_coad_v1/tile1_annotation_v2/reference_labels.tif",
+  "ambiguous_mask": "../../../data/spatch_visium_hd_coad_v1/tile1_annotation_v2/ambiguous.png",
+  "output": "../../../outputs/spatch_visium_hd_coad_tile1_evaluation_v3",
+  "truth_provenance": "SPATCH COAD Visium HD tile1 manually annotated nuclear polygons, rasterized from the supplied LabelMe annotation; https://doi.org/10.1038/s41467-025-64292-3",
+  "coordinate_system": "same 1908 x 1908 manual_segmentation/tile1.png pixel grid",
+  "iou_threshold": 0.5,
+  "memory_mib": 1024,
+  "budget": {
+    "memory_gib": 2,
+    "disk_gib": 0.1,
+    "threads": 1,
+    "timeout_seconds": 600,
+    "max_output_gib": 1
+  }
+}
