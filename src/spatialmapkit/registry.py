@@ -321,7 +321,7 @@ DATASETS = [
                 "staged_rna": "outputs/spatial_citeseq_tonsil_rna_stage_v1/spatial.h5ad",
                 "rna_source_audit": "outputs/spatial_citeseq_tonsil_rna_audit_v1"},
      "use": ["spot_capacity_candidate", "paired_protein_candidate_evaluation"],
-     "evidence": "RNA source values ordered axes and grid IDs audited; protein source staged but pairing not established",
+     "evidence": "RNA and protein source tables audited; pixel IDs are the join key, but capacity and biological cross-assay qualification are not established",
      "identity_truth": False, "capacity_truth": False,
      "qualification": "unadmitted_candidate_not_for_recommendation",
      "limitations": "grid pixels are not cells; 20 vs 25 micrometre pitch and image-to-GEO registration remain unresolved; no source-derived integer capacities, spatial RNA/protein crosswalk, or independent mapping truth; do not use for formal mapping recommendation or spot_capacity acceptance"},
