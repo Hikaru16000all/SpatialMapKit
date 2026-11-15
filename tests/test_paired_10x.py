@@ -4,8 +4,53 @@ import pytest
 from scipy import sparse
 
 from spatialmapkit.errors import ContractError, ResourceLimit
-from spatialmapkit.paired_10x import read_paired_10x, prepare_assay_control
+from spatialmapkit.paired_10x import read_paired_10x, prepare_assay_control, prepare_assay_holdout, prepare_paired_reference
 from spatialmapkit.data import import_10x_reference
+
+
+def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
+    import gzip
+    import json
+    from scipy import io
+    from spatialmapkit.mcp_server import MappingTools
+    from spatialmapkit.paired_reference_audit import audit_paired_reference
+
+    source = tmp_path / "matrix"
+    source.mkdir()
+    with gzip.open(source / "barcodes.tsv.gz", "wt") as stream:
+        stream.write("c2\nc1\n")
+    with gzip.open(source / "features.tsv.gz", "wt") as stream:
+        stream.write("g1\tG1\tGene Expression\np1\tCD1\tAntibody Capture\ng2\tG2\tGene Expression\n")
+    with gzip.open(source / "matrix.mtx.gz", "wb") as stream:
+        io.mmwrite(stream, sparse.coo_matrix([[1, 2], [9, 8], [3, 4]], dtype=np.int32))
+    assays, info = read_paired_10x(source)
+    assert assays["rna"].obs_names.tolist() == assays["protein"].obs_names.tolist() == ["c2", "c1"]
+    np.testing.assert_array_equal(assays["rna"].X.toarray(), [[1, 3], [2, 4]])
+    np.testing.assert_array_equal(assays["protein"].X.toarray(), [[9], [8]])
+    assert info["rna_features"] == 2 and info["protein_features"] == 1
+    result = prepare_paired_reference(source, tmp_path / "full_reference")
+    assert result["complete_value_and_axis_roundtrip"] and result["spatial_or_donor_pairing_verified"] is False
+    audit = audit_paired_reference(source, tmp_path / "full_reference", tmp_path / "audit.json")
+    assert audit["assays"]["protein"]["all_values_exact"]
+    audit_config = {"schema_version": 1, "source": "matrix", "reference": "full_reference",
+                    "output": "bounded_audit", "budget": {"memory_gib": 2}}
+    (tmp_path / "audit_config.json").write_text(json.dumps(audit_config))
+    assert MappingTools(tmp_path).call("inspect_operation", {"config_path": "audit_config.json", "operation": "paired_reference_audit"})["source_cells"] == 2
+    import anndata as ad
+    protein_path = tmp_path / "full_reference/reference_protein.h5ad"
+    altered = ad.read_h5ad(protein_path)
+    altered.X.data[0] += 1
+    altered.write_h5ad(protein_path)
+    with pytest.raises(ContractError, match="values differ"):
+        audit_paired_reference(source, tmp_path / "full_reference", tmp_path / "bad_audit.json")
+    config = {"schema_version": 1, "source": "matrix", "output": "bounded_reference", "budget": {"memory_gib": 2}}
+    (tmp_path / "paired.json").write_text(json.dumps(config))
+    inspection = MappingTools(tmp_path).call("inspect_operation", {"config_path": "paired.json", "operation": "paired_reference_prepare"})
+    assert inspection["source_cells"] == 2 and inspection["source_features"] == 3
+    with pytest.raises(ContractError, match="explicit dataset_id"):
+        prepare_assay_holdout(source, tmp_path / "holdout")
+    with pytest.raises(ResourceLimit):
+        read_paired_10x(source, memory_gib=.01)
 
 
 def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "reports": {
+    "pearson": "../../../outputs/slidetags_melanoma_pearson_v1/atac_evaluation.json",
+    "tangram_adapted": "../../../outputs/slidetags_melanoma_tangram_v1/atac_evaluation.json"
+  },
+  "output": "../../../outputs/slidetags_melanoma_atac_comparison_v1",
+  "budget": {"memory_gib": 1, "disk_gib": 1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 1}
+}

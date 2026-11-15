@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "source_image": "../../../data/xenium_breast_sample2_focus_v1/morphology_focus.ome.tif",
+  "source_metadata": "../../../data/xenium_breast_sample2_focus_v1/experiment.xenium",
+  "spatialdata": "../../../outputs/xenium_breast_preview_focus_v1/spatialdata.zarr",
+  "output": "../../../outputs/xenium_breast_preview_focus_audit_v1",
+  "budget": {"memory_gib": 8, "disk_gib": 1, "threads": 1, "timeout_seconds": 1800, "max_output_gib": 1}
+}

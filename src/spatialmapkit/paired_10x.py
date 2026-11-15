@@ -1,11 +1,14 @@
 """Read original 10x paired RNA/antibody counts without replacing measured values."""
 from pathlib import Path
+import gzip
+import re
 
 import anndata as ad
 import h5py
 import numpy as np
 import pandas as pd
-from scipy import sparse
+from scipy import io, sparse
+from threadpoolctl import threadpool_limits
 
 from .errors import ContractError, ResourceLimit
 from .matching import checked_ids
@@ -16,23 +19,60 @@ def read_paired_10x(path, *, memory_gib=2):
     """Return full RNA and antibody matrices sharing their original barcode order."""
     if not isinstance(memory_gib, (int, float)) or isinstance(memory_gib, bool) or not np.isfinite(memory_gib) or memory_gib <= 0:
         raise ContractError("memory_gib must be finite and positive")
-    with h5py.File(Path(path), "r") as handle:
-        matrix = handle["matrix"]
-        shape = tuple(int(x) for x in matrix["shape"][:])
-        estimate = int(matrix["data"].size) * 64 + sum(shape) * 256 + 256 * 1024**2
+    path = Path(path)
+    if path.is_dir():
+        paths = [path / name for name in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")]
+        if any(not p.is_file() for p in paths):
+            raise ContractError("10x directory must contain matrix.mtx.gz, features.tsv.gz and barcodes.tsv.gz")
+        with gzip.open(paths[0], "rt", encoding="utf-8") as stream:
+            header = stream.readline().strip().lower()
+            if header != "%%matrixmarket matrix coordinate integer general":
+                raise ContractError("10x matrix must use integer coordinate Matrix Market format")
+            size_line = next((line for line in stream if not line.startswith("%")), "")
+            try:
+                n_features, n_cells, n_entries = map(int, size_line.split())
+            except ValueError as exc:
+                raise ContractError("invalid Matrix Market dimensions") from exc
+        if min(n_features, n_cells) <= 0 or n_entries < 0:
+            raise ContractError("invalid Matrix Market dimensions")
+        estimate = n_entries * 64 + (n_features + n_cells) * 256 + 256 * 1024**2
         if estimate > memory_gib * 1024**3:
             raise ResourceLimit("paired 10x input exceeds declared memory estimate")
-        cells = checked_ids(matrix["barcodes"].asstr()[:].tolist(), "original barcodes")
-        features = matrix["features"]
-        ids = features["id"].asstr()[:].tolist()
-        names = features["name"].asstr()[:].tolist()
-        kinds = features["feature_type"].asstr()[:].tolist()
-        if shape != (len(ids), len(cells)) or len(ids) != len(names) or len(ids) != len(kinds):
-            raise ContractError("10x source matrix and axes disagree")
-        data = matrix["data"][:]
-        if not np.isfinite(data).all() or (data < 0).any():
-            raise ContractError("10x source measurements must be finite and nonnegative")
-        values = sparse.csc_matrix((data, matrix["indices"][:], matrix["indptr"][:]), shape=shape).T.tocsr()
+        with gzip.open(paths[2], "rt", encoding="utf-8") as stream:
+            cells = checked_ids([line.rstrip("\r\n") for line in stream], "original barcodes")
+        with gzip.open(paths[1], "rt", encoding="utf-8") as stream:
+            rows = [line.rstrip("\r\n").split("\t") for line in stream]
+        if any(len(row) != 3 for row in rows) or len(rows) != n_features or len(cells) != n_cells:
+            raise ContractError("10x feature/barcode files do not match matrix dimensions")
+        ids, names, kinds = map(list, zip(*rows))
+        with gzip.open(paths[0], "rb") as stream:
+            with threadpool_limits(limits=1):
+                values = sparse.coo_matrix(io.mmread(stream))
+        if values.shape != (n_features, n_cells) or values.nnz != n_entries:
+            raise ContractError("Matrix Market content disagrees with declared dimensions")
+        if not np.isfinite(values.data).all() or (values.data < 0).any() or not np.equal(values.data, np.floor(values.data)).all():
+            raise ContractError("10x source measurements must be finite nonnegative integers")
+        values = values.T.tocsr()
+        if values.nnz != n_entries:
+            raise ContractError("duplicate matrix entries are not supported")
+    else:
+        with h5py.File(path, "r") as handle:
+            matrix = handle["matrix"]
+            shape = tuple(int(x) for x in matrix["shape"][:])
+            estimate = int(matrix["data"].size) * 64 + sum(shape) * 256 + 256 * 1024**2
+            if estimate > memory_gib * 1024**3:
+                raise ResourceLimit("paired 10x input exceeds declared memory estimate")
+            cells = checked_ids(matrix["barcodes"].asstr()[:].tolist(), "original barcodes")
+            features = matrix["features"]
+            ids = features["id"].asstr()[:].tolist()
+            names = features["name"].asstr()[:].tolist()
+            kinds = features["feature_type"].asstr()[:].tolist()
+            if shape != (len(ids), len(cells)) or len(ids) != len(names) or len(ids) != len(kinds):
+                raise ContractError("10x source matrix and axes disagree")
+            data = matrix["data"][:]
+            if not np.isfinite(data).all() or (data < 0).any():
+                raise ContractError("10x source measurements must be finite and nonnegative")
+            values = sparse.csc_matrix((data, matrix["indices"][:], matrix["indptr"][:]), shape=shape).T.tocsr()
     assays = {}
     for output, feature_type in (("rna", "Gene Expression"), ("protein", "Antibody Capture")):
         positions = [i for i, value in enumerate(kinds) if value == feature_type]
@@ -44,6 +84,33 @@ def read_paired_10x(path, *, memory_gib=2):
         "other_feature_types": sorted(set(kinds) - {"Gene Expression", "Antibody Capture"}),
         "estimated_working_bytes": estimate, "pairing": "same original 10x barcode axis",
         "claim": "original measured counts; no independent spatial or biological accuracy claim"}
+
+
+def prepare_paired_reference(source, output, *, memory_gib=2):
+    """Write complete RNA/protein reference axes and check every stored value."""
+    from .workflow import code_identity, write_json
+    root = Path(output).resolve()
+    if root.exists() or not root.parent.is_dir():
+        raise ContractError("reference output must be new and have an existing parent")
+    assays, info = read_paired_10x(source, memory_gib=memory_gib)
+    root.mkdir()
+    try:
+        for name, original in assays.items():
+            path = root / f"reference_{name}.h5ad"
+            original.write_h5ad(path)
+            written = ad.read_h5ad(path)
+            if (written.obs_names.tolist() != original.obs_names.tolist() or
+                    written.var_names.tolist() != original.var_names.tolist() or
+                    (written.X != original.X).nnz):
+                raise ContractError(f"written {name} differs from source values or axes")
+        result = dict(info, status="completed", operation="prepare_paired_reference",
+                      code_version=code_identity(), complete_value_and_axis_roundtrip=True,
+                      spatial_or_donor_pairing_verified=False)
+        write_json(root / "result.json", result)
+        return result
+    except Exception as exc:
+        write_json(root / "failure.json", {"status": "failed", "error_type": type(exc).__name__, "message": str(exc)})
+        raise
 
 
 def inspect_10x_multiome_source(source):
@@ -219,7 +286,7 @@ def prepare_assay_control(source, output, *, query_cells, memory_gib=4):
         raise
 
 
-def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, memory_gib=4):
+def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, memory_gib=4, dataset_id=None):
     """Prepare an RNA-to-protein cell holdout with test cells absent from reference."""
     from .workflow import write_json
     if (not isinstance(test_fraction, (int, float)) or isinstance(test_fraction, bool)
@@ -227,6 +294,10 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
         raise ContractError("test_fraction must be finite and strictly between zero and one")
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
         raise ContractError("seed must be a nonnegative integer")
+    if dataset_id is not None and (not isinstance(dataset_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", dataset_id)):
+        raise ContractError("dataset_id must contain only letters, numbers, underscores or hyphens")
+    if Path(source).is_dir() and dataset_id is None:
+        raise ContractError("matrix-directory holdout requires an explicit dataset_id")
     root = Path(output).resolve()
     if root.exists() or not root.parent.is_dir():
         raise ContractError("holdout output must be new and have an existing parent")
@@ -270,9 +341,13 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
             raise ContractError("written evaluator protein differs from original held-out assay")
         check.file.close()
         split_version = root.name.removeprefix("pbmc_protein_holdout_")
-        dataset_id = f"pbmc_10k_protein_random_cell_holdout_{split_version}"
-        campaign_name = f"pbmc_protein_holdout_campaign_{split_version}"
-        evaluation_name = f"pbmc_protein_holdout_evaluation_{split_version}"
+        if dataset_id is None:
+            dataset_id = f"pbmc_10k_protein_random_cell_holdout_{split_version}"
+            campaign_name = f"pbmc_protein_holdout_campaign_{split_version}"
+            evaluation_name = f"pbmc_protein_holdout_evaluation_{split_version}"
+        else:
+            campaign_name = f"{dataset_id}_campaign"
+            evaluation_name = f"{dataset_id}_evaluation"
         for method in ("cosine", "pearson"):
             config = {"schema_version": 1, "task": "cell_unique", "method": method,
                 "spatial": "query_rna.h5ad", "reference": "train_rna.h5ad",

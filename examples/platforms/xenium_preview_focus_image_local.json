@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "archive": "E:/Benchmarking/reference/visium/10x_xenium_preview_xenium/Xenium_V1_FFPE_Preview_Human_Breast_Cancer_Sample_2_outs.zip",
+  "output": "E:/SpatialMapKit/xenium_preview_focus_image_v1",
+  "image": "morphology_focus.ome.tif",
+  "budget": {"memory_gib": 1, "disk_gib": 1, "threads": 1, "timeout_seconds": 1200, "max_output_gib": 1}
+}

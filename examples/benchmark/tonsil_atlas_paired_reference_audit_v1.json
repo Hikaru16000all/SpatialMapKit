@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "source": "../../../data/tonsil_atlas_cite_v1/selected_sample/CITE-seq/BCLLATLAS_33/ifZOgenn_TpMNTvBa/count/sample_feature_bc_matrix",
+  "reference": "../../../outputs/tonsil_atlas_bcllatlas33_paired_reference_v1",
+  "output": "../../../outputs/tonsil_atlas_bcllatlas33_paired_audit_v1",
+  "budget": {"memory_gib": 2, "disk_gib": 1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 1}
+}
