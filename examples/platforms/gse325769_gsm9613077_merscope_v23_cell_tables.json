@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "platform": "merscope",
+  "source": "../../../data/gse325769_gsm9613077_merscope_v23_v1/source",
+  "output": "../../../outputs/gse325769_gsm9613077_merscope_v23_cell_tables_v2",
+  "dataset_id": "gse325769_gsm9613077_viz1_b1_2",
+  "export_version": "MERSCOPE Vizualizer 2.3 (GEO-declared)",
+  "spatial_unit": "cell",
+  "coordinate_unit": "micrometer",
+  "coordinate_system": "MERSCOPE source center_x and center_y in global micrometer coordinates",
+  "estimated_memory_gib": 4,
+  "reader_options": {
+    "cell_table_only": true,
+    "counts_file": "GSM9613077_VIZ1_B1_2_cell_by_gene.csv.gz",
+    "metadata_file": "GSM9613077_VIZ1_B1_2_cell_metadata.csv.gz",
+    "cell_id_column": "Unnamed: 0",
+    "coordinate_x_column": "center_x",
+    "coordinate_y_column": "center_y",
+    "cells_table": true,
+    "transcripts": false,
+    "cells_boundaries": false,
+    "mosaic_images": false
+  },
+  "save_spatialdata": false,
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 4
+  }
+}

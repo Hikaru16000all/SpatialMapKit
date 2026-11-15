@@ -8,6 +8,7 @@ import pytest
 from spatialmapkit.errors import ContractError
 from spatialmapkit.platforms import canonical_table, execute_import, load_import_config, link_xenium_boundaries
 from spatialmapkit.source_audit import audit_h5ad_import
+from spatialmapkit.merscope_csv import audit_merscope_csv
 
 
 def config_for(tmp_path, **updates):
@@ -38,6 +39,27 @@ def test_generic_import_preserves_values_stable_ids_and_units(tmp_path):
     assert result.uns["spatialmapkit_input"]["coordinate_unit"] == "micrometer"
     assert report["coordinate_calibration_verified"] is False
 
+
+
+def test_merscope_table_only_import_reorders_metadata_and_audits_source(tmp_path):
+    source_dir = tmp_path / "merscope"
+    source_dir.mkdir()
+    pd.DataFrame({"cell": ["c2", "c1"], "GeneA": [4, 1], "GeneB": [0, 2]}).set_index("cell").to_csv(source_dir / "counts.csv")
+    pd.DataFrame({"EntityID": ["c1", "c2"], "center_x": [10.5, 20.5], "center_y": [30.5, 40.5],
+                  "volume": [3, 4]}).to_csv(source_dir / "metadata.csv", index=False)
+    options = {"cell_table_only": True, "cells_table": True, "transcripts": False,
+        "cells_boundaries": False, "mosaic_images": False, "counts_file": "counts.csv",
+        "metadata_file": "metadata.csv", "cell_id_column": "EntityID"}
+    config_path = config_for(tmp_path, platform="merscope", source="merscope", export_version="Vizualizer 2.3",
+        spatial_unit="cell", coordinate_unit="micrometer", coordinate_system="MERSCOPE global micrometer centers",
+        reader_options=options)
+    report = execute_import(load_import_config(config_path))
+    imported = ad.read_h5ad(tmp_path / "imported/spatial.h5ad")
+    assert imported.obs_names.tolist() == ["example:c2", "example:c1"]
+    np.testing.assert_array_equal(imported.obsm["spatial"], [[20.5, 40.5], [10.5, 30.5]])
+    assert report["source_audit"]["status"] == "passed"
+    assert audit_merscope_csv(load_import_config(config_path), tmp_path / "imported/spatial.h5ad",
+                              memory_mib=512, block_rows=1)["exact_counts"] is True
 
 def test_generic_h5ad_import_source_audit_checks_full_axes_values_and_coordinates(tmp_path):
     source = table()

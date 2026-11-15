@@ -62,6 +62,15 @@ METHODS = {
 }
 
 DATASETS = [
+    {"id": "gse325769_gsm9613077_merscope_v23_cell_tables", "path": "data/gse325769_gsm9613077_merscope_v23_v1",
+     "platform": "MERSCOPE Vizualizer 2.3 GEO-declared cell tables",
+     "inputs": {"source": "data/gse325769_gsm9613077_merscope_v23_v1/source",
+                "imported": "outputs/gse325769_gsm9613077_merscope_v23_cell_tables_v2/spatial.h5ad",
+                "source_audit": "outputs/gse325769_gsm9613077_merscope_v23_cell_tables_v2/source_audit.json"},
+     "availability": "existing_gs150", "use": ["versioned_cell_table_import"],
+     "evidence": "exact_source_count_ordered_axis_centroid_and_metadata_audit",
+     "identity_truth": False,
+     "limitations": "GEO declares Vizualizer 2.3; cell-table layer only; no boundaries, transcripts, masks, images, independent coordinate calibration, segmentation quality or biological mapping validation"},
     {"id": "native_method_scale_10k_100k_v1", "path": "data/native_method_scale_10k_100k_v1",
      "platform": "synthetic H5AD positive control", "availability": "existing_gs150",
      "inputs": {"spatial": "data/native_method_scale_10k_100k_v1/spatial.h5ad",
