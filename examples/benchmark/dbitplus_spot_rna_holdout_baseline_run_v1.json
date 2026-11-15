@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "dbitplus_spot_rna_holdout_baseline_campaign_v1.json",
+  "output": "../../../outputs/dbitplus_spot_rna_holdout_baseline_campaign_v1",
+  "budget": {
+    "memory_gib": 49,
+    "disk_gib": 15.5,
+    "threads": 1,
+    "timeout_seconds": 18060,
+    "max_output_gib": 10.5
+  }
+}

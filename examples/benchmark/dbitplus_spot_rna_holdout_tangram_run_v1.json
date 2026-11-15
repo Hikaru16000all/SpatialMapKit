@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "dbitplus_spot_rna_holdout_tangram_campaign_v1.json",
+  "output": "../../../outputs/dbitplus_spot_rna_holdout_tangram_campaign_v1",
+  "budget": {
+    "memory_gib": 80.5,
+    "disk_gib": 15.5,
+    "threads": 1,
+    "timeout_seconds": 90060,
+    "max_output_gib": 5.1
+  }
+}

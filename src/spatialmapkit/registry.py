@@ -299,6 +299,19 @@ DATASETS = [
      "label_truth_provenance": "CODEX labels were transferred using the same scRNA reference via MaxFuse and a classifier; large-B label uses marker and size thresholds",
      "evaluator_truth": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/evaluator_only/label_truth_with_provenance_v1.json",
      "limitations": "1,991 registered spots and 9,814 measured CODEX capacities; CODEX cell-type labels were transferred from the same scRNA reference used for mapping and are not independent accuracy truth; no direct spatial cell identity truth; broad label crosswalk covers 8,326/9,814 cells and excludes Large B cells; 509 RNA-only spots omitted; coordinates are grid indices without micron calibration; reference paired protein matrix unavailable"},
+    {"id": "gse308167_gsm9239734_spot_rna_feature_holdout_v1",
+     "path": "outputs/dbitplus_rna_feature_holdout_v3",
+     "platform": "DBiT-Plus spatial RNA with same-section CODEX measured capacities",
+     "availability": "existing_gs150",
+     "inputs": {"spatial_training": "outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad",
+                "reference_training": "outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad",
+                "evaluator_only_spatial_features": "outputs/dbitplus_rna_feature_holdout_v3/evaluator_only/spatial_heldout_features.h5ad",
+                "feature_split_manifest": "outputs/dbitplus_rna_feature_holdout_v3/manifest.json",
+                "capacity_file": "data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/capacity.csv"},
+     "use": ["spot_capacity_mapping", "heldout_RNA_feature_recovery"],
+     "evidence": "seeded_7768_training_and_1942_evaluator_gene_split_prepared_and_source_audited; method campaigns_pending",
+     "identity_truth": False, "capacity_truth": True,
+     "limitations": "one section with 1,991 registered spots and 9,814 measured CODEX capacities; heldout-gene recovery is spot-level RNA evidence only; CODEX labels are reference-derived and not independent accuracy truth; no direct spatial cell identity truth or independent donor replication; 509 RNA-only spots are outside the case"},
 ]
 
 TASKS = {
