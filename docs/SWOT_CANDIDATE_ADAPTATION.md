@@ -1,6 +1,6 @@
 # SWOT candidate runtime and adaptation review
 
-Updated 2026-11-15. SWOT remains unqualified for the spot-capacity task. Its isolated CPU runtime is installed and verified; the native HER2ST A1 run and scientific qualification remain pending.
+Updated 2026-11-15. SWOT remains unqualified for recommendation on the spot-capacity task. Its isolated CPU runtime and one technical HER2ST A1 capacity run are verified; the case does not establish mapping accuracy or broader biological qualification.
 
 ## Source and license
 
@@ -26,8 +26,8 @@ HER2ST A1 has 346 spots, 1,548 reference cells and 14,908 shared genes. The froz
 
 1. Completed: isolated runtime installed, all 59 locked packages pass dependency checks, and SWOT 1.0.1 imports from the pinned source in CPU mode.
 2. Completed the native `compute_transportplan` run without evaluation truth: native shape 1,548 references × 346 spots; the spatial-by-reference graph preserves the complete axes and all 535,608 positive scores, with 0 exact-zero entries and finite values ranging from 7.800094461716045e-11 to 0.0002012328885352947. The SpatialMapKit graph inspector passed. Producer time was 68.37 seconds and sampled process peak RSS was 1,009,590,272 bytes on one enforced CPU.
-3. The fixed-capacity mapping was submitted under job `jobs/her2st-a1-spot-swot-v1` with one CPU, 16 GiB memory, 4 GiB disk, 7,200-second timeout and 4 GiB output ceiling. It was still running at the latest check; no assignment or evaluation claim is made until its supervisor reaches a terminal state.
-4. Verify exact spot capacities, globally distinct references, retained native scores, explicit support and source/adaptation provenance. Separately audit paired RNA transfer if that output is requested.
-5. Evaluate only using a separate evaluator process and report the actual truth type, domain and coverage. Keep SWOT experimental unless independent biological evidence and the broader route qualification requirements are met.
+3. The first fixed-capacity job jobs/her2st-a1-spot-swot-v1 used the generic sparse decoder on the complete graph and was cancelled after 36 minutes 39 seconds without a mapping output. The exact-decoder optimization is committed as 5093283: complete score graphs use SciPy dense rectangular assignment; incomplete graphs retain the exact sparse solver. The change does not prune candidates, perturb scores, or alter objective semantics. Its focused mapping tests pass 6/6.
+4. The reproducible optimized config is examples/mapping/her2st_a1_spot_swot_native_dense_v1.json, committed as 149e7f9. Job jobs/her2st-a1-spot-swot-dense-v1 completed under the same one-CPU, 16 GiB memory, 4 GiB disk, 7,200-second and 4 GiB output budgets. The supervisor reports 1,548 assignments, 1,548 distinct references and truth_read=false; worker mapping time was 2.059 seconds, supervisor wall time 3.191 seconds, sampled peak tree RSS 272,023,552 bytes and output size 49,858,085 bytes. Independent audit confirmed all 346 capacities exactly, all references unique, no candidate pruning, exact native graph copy, and every selected score equal to its original SWOT score. The separate RNA transfer audit passed for 1,548 selected cells x 14,908 features with exact original values and full ID/feature alignment; its estimate was 818,272,768 bytes under a declared 16 GiB ceiling.
+5. This case is technical capacity and RNA-transfer evidence only. No independent biological truth evaluation has been completed, so mapping accuracy and recommendation qualification remain pending.
 
 If the runtime cannot be installed, the native plan is incompatible, support is infeasible, or the budget is exceeded, retain the failure and mark this candidate unqualified. Do not modify upstream algorithm logic or replace missing evidence with a different task claim.
