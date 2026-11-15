@@ -132,6 +132,19 @@ def test_dataset_catalog_reports_current_cellscape_cd56_evidence(capsys):
     assert MappingTools(".").call("list_datasets", {}) == python_catalog
 
 
+def test_dataset_catalog_exposes_unadmitted_spatial_citeseq_candidate():
+    catalog = list_datasets()
+    dataset = next(item for item in catalog["datasets"]
+                   if item["id"] == "gse213264_human_tonsil_spatial_citeseq_candidate")
+    assert dataset["availability"] == "existing_gs150"
+    assert dataset["identity_truth"] is False
+    assert dataset["capacity_truth"] is False
+    assert dataset["qualification"] == "unadmitted_candidate_not_for_recommendation"
+    assert "20 vs 25 micrometre pitch" in dataset["limitations"]
+    assert "no source-derived integer capacities" in dataset["limitations"]
+    assert "spot_capacity acceptance" in dataset["limitations"]
+
+
 def test_dataset_catalog_exposes_audited_bruker_cosmx_fov():
     catalog = list_datasets()
     dataset = next(item for item in catalog["datasets"]
