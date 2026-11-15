@@ -51,3 +51,66 @@ def assign_sparse_cells(row_indices, column_indices, scores, spatial_ids, refere
                     sparse_weight_offset=offset, candidate_pruning_applied=False,
                     objective_score_sum=float(sum(original)), tie_policy="fixed axes; no score perturbation")
     return MappingResult(spatial, tuple(reference[j] for j in selected_columns), original, "cell_unique", metadata)
+
+
+def assign_sparse_spots(row_indices, column_indices, scores, spatial_ids, reference_ids, capacities, *,
+                        capacity_source, provenance=None):
+    """Fill source-declared spot capacities over explicit sparse score edges."""
+    spots = checked_ids(spatial_ids, "spots")
+    references = checked_ids(reference_ids, "reference pool")
+    sizes = np.asarray(capacities)
+    if sizes.shape != (len(spots),) or sizes.dtype.kind not in "iu" or (sizes < 0).any():
+        raise ContractError("capacities must be nonnegative integers, one per spot")
+    if capacity_source not in {"user", "image_estimate", "independent_estimate", "benchmark_truth",
+                               "cytospace_rna_training_panel_mcn5",
+                               "same_section_CODEX_registered_cell_count"}:
+        raise ContractError("explicit capacity source required")
+    total = sum(int(value) for value in sizes)
+    if total == 0:
+        raise ContractError("at least one nonzero capacity required")
+    if total > len(references):
+        raise InfeasibleMapping("spot capacity exceeds available distinct references")
+
+    rows = np.asarray(row_indices)
+    columns = np.asarray(column_indices)
+    values = np.asarray(scores, dtype=float)
+    if rows.size == 0 and columns.size == 0:
+        rows = rows.astype(np.int64)
+        columns = columns.astype(np.int64)
+    if rows.ndim != 1 or columns.shape != rows.shape or values.shape != rows.shape:
+        raise ContractError("sparse edge arrays must be aligned vectors")
+    if rows.dtype.kind not in "iu" or columns.dtype.kind not in "iu":
+        raise ContractError("edge indices must be integers")
+    if ((rows < 0).any() or (rows >= len(spots)).any()
+            or (columns < 0).any() or (columns >= len(references)).any()):
+        raise ContractError("edge index outside frozen axes")
+    if not np.isfinite(values).all():
+        raise ContractError("sparse candidate scores must be finite")
+    keys = rows.astype(np.int64) * len(references) + columns
+    if len(np.unique(keys)) != len(keys):
+        raise ContractError("duplicate sparse candidate edges must not be silently summed")
+
+    repeats = sizes[rows].astype(np.int64, copy=False)
+    expanded_edge_count = int(repeats.sum())
+    if expanded_edge_count == 0:
+        raise InfeasibleMapping("positive-capacity spots have no supported reference")
+    edge_indices = np.repeat(np.arange(len(rows), dtype=np.int64), repeats)
+    edge_starts = np.repeat(np.cumsum(repeats, dtype=np.int64) - repeats, repeats)
+    slot_offsets = np.arange(expanded_edge_count, dtype=np.int64) - edge_starts
+    slot_starts = np.concatenate((np.zeros(1, dtype=np.int64),
+                                  np.cumsum(sizes[:-1], dtype=np.int64)))
+    expanded_rows = slot_starts[rows[edge_indices]] + slot_offsets
+    expanded_columns = columns[edge_indices]
+    expanded_scores = values[edge_indices]
+    slot_spots = np.repeat(np.arange(len(spots), dtype=np.int64), sizes.astype(np.int64))
+    slot_ids = [f"__spatialmapkit_slot_{index}" for index in range(total)]
+    result = assign_sparse_cells(expanded_rows, expanded_columns, expanded_scores,
+                                 slot_ids, references, provenance=provenance)
+
+    metadata = dict(result.provenance)
+    metadata.update(capacity_source=capacity_source,
+                    capacities={spot: int(size) for spot, size in zip(spots, sizes)},
+                    supported_edges=len(values), expanded_assignment_edges=expanded_edge_count,
+                    candidate_pruning_applied=False, adapted_capacity_decoder=True)
+    return MappingResult(tuple(spots[index] for index in slot_spots), result.reference_ids,
+                         result.scores, "spot_capacity", metadata)

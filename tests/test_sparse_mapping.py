@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from spatialmapkit.errors import ContractError, InfeasibleMapping
-from spatialmapkit.sparse_matching import assign_sparse_cells
+from spatialmapkit.sparse_matching import assign_sparse_cells, assign_sparse_spots
 
 
 def test_sparse_signed_zero_scores_match_exhaustive_optimum():
@@ -35,3 +35,28 @@ def test_duplicate_edges_and_hall_deficiency_fail():
 def test_zero_weight_shift_refuses_lost_distinctions():
     with pytest.raises(ContractError, match="distinctions"):
         assign_sparse_cells([0, 0, 0], [0, 1, 2], [0, 1e-200, 1e200], ["a"], ["x", "y", "z"])
+
+
+def test_sparse_spot_capacity_exactly_fills_slots_without_reusing_references():
+    result = assign_sparse_spots(
+        [0, 0, 0, 1, 2, 2, 2], [0, 1, 2, 0, 1, 2, 3], [9, 8, 1, 4, 2, 7, 6],
+        ["s1", "s0", "s2"], ["r1", "r2", "r3", "r4"], [2, 0, 1],
+        capacity_source="image_estimate")
+
+    assert result.task == "spot_capacity"
+    assert result.spatial_ids == ("s1", "s1", "s2")
+    assert result.reference_ids == ("r1", "r2", "r3")
+    assert len(set(result.reference_ids)) == 3
+    assert result.provenance["capacities"] == {"s1": 2, "s0": 0, "s2": 1}
+    assert result.provenance["supported_edges"] == 7
+    assert result.provenance["expanded_assignment_edges"] == 9
+    assert result.provenance["candidate_pruning_applied"] is False
+
+
+def test_sparse_spot_capacity_rejects_impossible_or_invalid_inputs():
+    with pytest.raises(InfeasibleMapping, match="exceeds"):
+        assign_sparse_spots([0], [0], [1], ["s"], ["r"], [2], capacity_source="user")
+    with pytest.raises(InfeasibleMapping, match="no supported"):
+        assign_sparse_spots([], [], [], ["s"], ["r1", "r2"], [1], capacity_source="user")
+    with pytest.raises(ContractError, match="nonnegative integers"):
+        assign_sparse_spots([0], [0], [1], ["s"], ["r"], [-1], capacity_source="user")

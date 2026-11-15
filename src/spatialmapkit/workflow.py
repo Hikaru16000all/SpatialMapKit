@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import subprocess
 import time
-import zipfile
 
 import numpy as np
 
@@ -130,9 +129,28 @@ def inspect_run(config):
         raise ContractError("not enough distinct reference cells for complete mapping")
     if config["method"] == "native_score_graph":
         graph = Path(config["score_graph"])
-        with zipfile.ZipFile(graph / "edges.npz") as archive:
-            edge_bytes = sum(item.file_size for item in archive.infolist())
-        estimated = edge_bytes * 24 + (ns + nr) * max(gs, gr) * 32 + 256 * 1024**2
+        with np.load(graph / "edges.npz", allow_pickle=False) as archive:
+            if set(archive.files) != {"row_indices", "column_indices", "scores"}:
+                raise ContractError("unexpected sparse edge fields")
+            edge_rows = archive["row_indices"]
+            edge_columns = archive["column_indices"]
+            edge_scores = archive["scores"]
+        if (edge_rows.ndim != 1 or edge_columns.shape != edge_rows.shape
+                or edge_scores.shape != edge_rows.shape
+                or edge_rows.dtype.kind not in "iu" or edge_columns.dtype.kind not in "iu"
+                or (edge_rows < 0).any() or (edge_rows >= ns).any()
+                or (edge_columns < 0).any() or (edge_columns >= nr).any()):
+            raise ContractError("sparse edge arrays do not match the frozen input axes")
+        storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
+        if config["task"] == "spot_capacity":
+            expanded_edges = int(np.asarray(config["capacities"])[edge_rows].sum())
+            assignments = slots
+        else:
+            expanded_edges = len(edge_rows)
+            assignments = ns
+        estimated = (sum(item["working_bytes"] for item in storage)
+                     + len(edge_rows) * 24 + expanded_edges * 48
+                     + (ns + nr + assignments) * 512 + 256 * 1024**2)
     elif config["method"] == "cosine" or (config["method"] == "pearson"
             and all(matrix_storage(config[key])["sparse"] for key in ("spatial", "reference"))):
         storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
@@ -192,13 +210,21 @@ def execute(config):
                       "truth_read": False, "reference_pool_subsampled": False}
         if config["method"] == "native_score_graph":
             from .score_io import read_score_graph
-            from .sparse_matching import assign_sparse_cells
+            from .sparse_matching import assign_sparse_cells, assign_sparse_spots
             row_edges, column_edges, edge_scores, graph_manifest = read_score_graph(
                 config["score_graph"], spatial.obs_names.tolist(), reference.obs_names.tolist())
             provenance.update(native_score_manifest=graph_manifest, method_status="developer_interchange",
                               score_semantics=graph_manifest["score_semantics"])
-            result = assign_sparse_cells(row_edges, column_edges, edge_scores,
-                spatial.obs_names.tolist(), reference.obs_names.tolist(), provenance=provenance)
+            if config["task"] == "cell_unique":
+                result = assign_sparse_cells(row_edges, column_edges, edge_scores,
+                    spatial.obs_names.tolist(), reference.obs_names.tolist(), provenance=provenance)
+            else:
+                capacity_provenance = config.get("capacity_provenance")
+                if capacity_provenance:
+                    provenance["capacity_input"] = capacity_provenance
+                result = assign_sparse_spots(row_edges, column_edges, edge_scores,
+                    spatial.obs_names.tolist(), reference.obs_names.tolist(), config["capacities"],
+                    capacity_source=config["capacity_source"], provenance=provenance)
             np.savez_compressed(output / "native_scores.npz", row_indices=row_edges,
                 column_indices=column_edges, scores=edge_scores,
                 spatial_ids=np.asarray(spatial.obs_names, dtype=str),
@@ -216,6 +242,13 @@ def execute(config):
             scores, support = correlation_scores(left, right, metric=config["method"])
         if config["method"] != "native_score_graph":
             args = (scores, support, spatial.obs_names.tolist(), reference.obs_names.tolist())
+            if config["method"] == "tangram":
+                # Keep native positive-probability support distinct from any
+                # legacy decoding restriction, including on failed matching.
+                np.savez_compressed(output / "native_scores.npz", scores=scores, support=support,
+                                    native_support=scores > 0,
+                                    spatial_ids=np.asarray(spatial.obs_names, dtype=str),
+                                    reference_ids=np.asarray(reference.obs_names, dtype=str))
             if config["task"] == "cell_unique":
                 result = assign_cells(*args, provenance=provenance)
             else:
@@ -225,9 +258,10 @@ def execute(config):
                 result = assign_spots(*args, config["capacities"], capacity_source=config["capacity_source"],
                                       provenance=provenance)
             # Native scores and explicit support remain available for audit.
-            np.savez_compressed(output / "native_scores.npz", scores=scores, support=support,
-                                spatial_ids=np.asarray(spatial.obs_names, dtype=str),
-                                reference_ids=np.asarray(reference.obs_names, dtype=str))
+            if config["method"] != "tangram":
+                np.savez_compressed(output / "native_scores.npz", scores=scores, support=support,
+                                    spatial_ids=np.asarray(spatial.obs_names, dtype=str),
+                                    reference_ids=np.asarray(reference.obs_names, dtype=str))
         write_json(output / "mapping.json", result.as_dict())
         reconstruction = transfer_paired(result, reference, modality_name="rna")
         if "spatial" in spatial.obsm:

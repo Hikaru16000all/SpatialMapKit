@@ -9,10 +9,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from spatialmapkit.errors import ContractError, ResourceLimit
+from spatialmapkit.errors import ContractError, InfeasibleMapping, ResourceLimit
 from spatialmapkit.resources import Budget, preflight
 from spatialmapkit.workflow import execute, inspect_run, load_config
 from spatialmapkit.data import matrix_storage
+from spatialmapkit.score_io import write_score_graph
 from scipy import sparse
 
 
@@ -89,6 +90,28 @@ def test_preflight_blocks_budget_before_output_creation(tmp_path):
     assert not (tmp_path / "run").exists()
 
 
+def test_tangram_native_scores_survive_unique_decoder_failure(tmp_path, monkeypatch):
+    path = make_case(tmp_path)
+    config = json.loads(path.read_text())
+    config.update(method="tangram", schema_version=2,
+                  method_parameters={"flat_tie_policy": "retain"})
+    path.write_text(json.dumps(config))
+
+    native_values = np.asarray([[0.4, 0.3, 0.3], [0.2, 0.2, 0.2]])
+    decoder_support = np.asarray([[True, False, False], [False, False, False]])
+    monkeypatch.setattr("spatialmapkit.tangram_adapter.native_scores",
+        lambda *args, **kwargs: (native_values, decoder_support, {"method": "tangram_test"}))
+    with pytest.raises(InfeasibleMapping):
+        execute(load_config(path))
+
+    with np.load(tmp_path / "run/native_scores.npz", allow_pickle=False) as archive:
+        np.testing.assert_array_equal(archive["scores"], native_values)
+        np.testing.assert_array_equal(archive["support"], decoder_support)
+        np.testing.assert_array_equal(archive["native_support"], native_values > 0)
+    assert (tmp_path / "run/failure.json").is_file()
+    assert not (tmp_path / "run/mapping.json").exists()
+
+
 def test_storage_estimate_reads_sparse_entries_and_full_axes(tmp_path):
     matrix = sparse.csr_matrix(([3., 4.], ([0, 2], [10, 20])), shape=(3, 100))
     ad.AnnData(matrix).write_h5ad(tmp_path / "sparse.h5ad")
@@ -124,6 +147,33 @@ def test_spot_capacity_csv_aligns_by_id_and_preserves_source_provenance(tmp_path
     mapping = json.loads((tmp_path / "run/mapping.json").read_text())
     assert {row["spatial_id"] for row in mapping["assignments"]} == {"s1", "s2"}
     assert mapping["provenance"]["capacity_input"]["pipeline_version"] == "cytospace_v1.1.0_training_panel"
+
+
+def test_external_score_graph_spot_capacity_transfers_original_paired_values(tmp_path):
+    path = make_case(tmp_path)
+    write_score_graph(tmp_path / "score_graph", row_indices=[0, 0, 0, 1, 1, 1],
+        column_indices=[0, 1, 2, 0, 1, 2], scores=[8, 7, 0, 0, 6, 9],
+        spatial_ids=["s1", "s2"], reference_ids=["r1", "r2", "r3"],
+        method_id="external_capacity_test", source_version="1.0", score_semantics="similarity",
+        adaptation="none", environment={"python": "test"})
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", method="native_score_graph", score_graph="score_graph",
+                  capacities=[1, 2], capacity_source="image_estimate")
+    path.write_text(json.dumps(config))
+
+    result = execute(load_config(path))
+    mapping = json.loads((tmp_path / "run/mapping.json").read_text())
+    protein = ad.read_h5ad(tmp_path / "run/transferred_protein.h5ad")
+    assert result["status"] == "completed" and result["assignments"] == 3
+    assert mapping["task"] == "spot_capacity"
+    assert {spot: sum(item["spatial_id"] == spot for item in mapping["assignments"])
+            for spot in ("s1", "s2")} == {"s1": 1, "s2": 2}
+    assert len({item["reference_id"] for item in mapping["assignments"]}) == 3
+    assert mapping["provenance"]["capacity_source"] == "image_estimate"
+    assert mapping["provenance"]["native_score_manifest"]["method_id"] == "external_capacity_test"
+    expected_protein = {"r1": [10, 11], "r2": [20, 21], "r3": [30, 31]}
+    np.testing.assert_array_equal(protein.X,
+        [expected_protein[item["reference_id"]] for item in mapping["assignments"]])
 
 
 def test_spot_capacity_csv_requires_exact_spot_coverage(tmp_path):
