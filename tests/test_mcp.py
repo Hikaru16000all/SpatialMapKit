@@ -8,6 +8,7 @@ from spatialmapkit import list_platforms
 from spatialmapkit.api import list_datasets, list_methods, list_tasks
 from spatialmapkit.cli import main as cli_main
 from spatialmapkit.mcp_server import MappingTools, serve
+from spatialmapkit.registry import audit_dataset_paths
 
 
 def test_protocol_handshake_and_tools(tmp_path):
@@ -143,6 +144,22 @@ def test_dataset_catalog_exposes_unadmitted_spatial_citeseq_candidate():
     assert "20 vs 25 micrometre pitch" in dataset["limitations"]
     assert "no source-derived integer capacities" in dataset["limitations"]
     assert "spot_capacity acceptance" in dataset["limitations"]
+
+
+def test_spatial_citeseq_candidate_path_audit_checks_registered_files(tmp_path):
+    dataset = next(item for item in list_datasets()["datasets"]
+                   if item["id"] == "gse213264_human_tonsil_spatial_citeseq_candidate")
+    assert dataset["inputs"]["rna_source_audit"].endswith("rna_audit_v1/result.json")
+    for relative_path in dataset["inputs"].values():
+        path = tmp_path / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}", encoding="utf-8")
+
+    result = audit_dataset_paths(dataset["id"], tmp_path, project_root=tmp_path)
+    assert result["state"] == "registered_paths_present"
+    assert all(item["state"] == "present" for item in result["checked_inputs"].values())
+    assert result["filesystem_scan"] is False
+    assert result["content_read"] is False
 
 
 def test_dataset_catalog_returns_isolated_nested_records():

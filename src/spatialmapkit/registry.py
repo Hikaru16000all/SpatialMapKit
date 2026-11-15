@@ -320,7 +320,7 @@ DATASETS = [
      "inputs": {"spatial_rna_source": "data/spatial_citeseq_gse213264_v1/selected/GSM6578062_humantonsil_RNA.tsv.gz",
                 "protein_source_candidate": "data/spatial_citeseq_gse213264_v1/selected/GSM6578071_humantonsil_protein.tsv.gz",
                 "staged_rna": "outputs/spatial_citeseq_tonsil_rna_stage_v1/spatial.h5ad",
-                "rna_source_audit": "outputs/spatial_citeseq_tonsil_rna_audit_v1"},
+                "rna_source_audit": "outputs/spatial_citeseq_tonsil_rna_audit_v1/result.json"},
      "use": ["spot_capacity_candidate", "paired_protein_candidate_evaluation"],
      "evidence": "RNA and protein source tables audited; pixel IDs are the join key, but capacity and biological cross-assay qualification are not established",
      "identity_truth": False, "capacity_truth": False,
