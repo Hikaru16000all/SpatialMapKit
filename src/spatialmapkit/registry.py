@@ -54,11 +54,27 @@ METHODS = {
                 "tasks": ["cell_unique", "spot_capacity"], "license": "BSD-3-Clause",
                 "environment_locks": {"linux": "environments/tangram-linux-py312.lock"},
                 "adaptation": "native cells-mode scores followed by independent exact unique decoding",
-                "resource_evidence": [{"dataset_id": "xenium_breast_region_vs_flex", "query_cells": 7860,
-                    "reference_cells": 30365, "training_genes": 283, "epochs": 20, "threads": 1,
-                    "wall_seconds": 468.36, "sampled_peak_tree_rss_gib_approx": 7.52,
-                    "supported_score_edges": 238668900,
-                    "scope": "engineering run only; 1000-epoch default timed out at 3600 seconds; no independent identity truth"}]},
+                "resource_evidence": [
+                    {"dataset_id": "xenium_breast_region_vs_flex", "query_cells": 7860,
+                     "reference_cells": 30365, "training_genes": 283, "epochs": 20, "threads": 1,
+                     "wall_seconds": 468.36, "sampled_peak_tree_rss_gib_approx": 7.52,
+                     "supported_score_edges": 238668900,
+                     "scope": "20-epoch engineering run; the 1000-epoch run on this Xenium pair timed out at 3600 seconds; no identity truth or convergence evidence"},
+                    {"dataset_id": "M068_animal12_animal_held_out", "query_cells": 5787,
+                     "reference_cells": 14284, "epochs": 1000, "threads": 1,
+                     "worker_wall_seconds": 6432.16, "supervisor_wall_seconds": 6437.66,
+                     "sampled_peak_tree_rss_bytes": 3187458048, "output_bytes": 404593295,
+                     "budget_timeout_seconds": 7200,
+                     "source_commit": "123ec190f2e2681e06d31fc4ec184a4012abaa0d",
+                     "scope": "one held-out animal MERFISH run; unique assignments completed, with no independent cell-identity truth"}],
+                "auxiliary_evaluation_evidence": [
+                    {"dataset_id": "M068_animal12_animal_held_out", "metric": "adjusted_rand_index",
+                     "label_kind": "cell_type", "common_query_cells": 5787, "label_source_independence": "unknown",
+                     "value": 0.13757442874745573,
+                     "same_domain_comparators": {"pearson": 0.16273848768409857,
+                                                 "cosine": 0.1566313773665111},
+                     "claim": "auxiliary categorical label agreement only; not identity accuracy; does not support recommending Tangram"}]},
+
 }
 
 DATASETS = [
