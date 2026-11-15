@@ -170,7 +170,7 @@ def main():
     write_json(graph/"manifest.json", {
         "schema_version": 1, "method_id": "SWOTscsm", "source_version": SWOT_COMMIT,
         "score_semantics": "transport", "orientation": "spatial_by_reference",
-        "spatial_ids": spatial_ids, "reference_ids": reference_ids,
+        "spatial_ids": spatial_ids, "reference_ids": reference_ids, "feature_ids": features,
         "adaptation": adaptation, "truth_input_used": False,
         "candidate_policy": "explicit_native_support",
         "environment": {"python": platform.python_version(), "packages": packages,

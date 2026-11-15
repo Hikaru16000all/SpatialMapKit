@@ -14,6 +14,7 @@ Call spatialmapkit.score_io.write_score_graph with:
 
 - row_indices, column_indices and finite scores for supported spatial-reference edges;
 - complete ordered spatial and reference ID axes;
+- the ordered `feature_ids` used to produce the graph when the method depends on an explicit feature panel. Held-out feature evaluation requires this field to equal the frozen training feature axis exactly;
 - method ID, source version and a plain-language adaptation description;
 - score semantics: similarity, probability, transport or negative_distance;
 - environment versions, method parameters and model-asset identifiers.

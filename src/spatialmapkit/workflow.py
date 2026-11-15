@@ -260,8 +260,18 @@ def execute(config):
             heldout_features = list(feature_holdout.get("heldout_feature_ids", ()))
             if (feature_holdout.get("operation") != "spatial_feature_holdout_prepare"
                     or feature_holdout.get("role") != "mapping_input_spatial_training_features"
-                    or training_features != genes
                     or set(training_features).intersection(heldout_features)):
+                raise ContractError("mapping input feature holdout metadata does not match its exact scoring feature axis")
+            if config["method"] == "native_score_graph":
+                spatial_features = list(map(str, spatial.var_names))
+                reference_features = list(map(str, reference.var_names))
+                if (training_features != genes and genes
+                        or training_features != spatial_features
+                        or training_features != reference_features):
+                    raise ContractError("external method training features must exactly match both frozen mapping input axes")
+                genes = training_features
+                provenance["shared_features"] = genes
+            elif training_features != genes:
                 raise ContractError("mapping input feature holdout metadata does not match its exact scoring feature axis")
             provenance["feature_holdout"] = {
                 "operation": str(feature_holdout["operation"]),
@@ -278,7 +288,8 @@ def execute(config):
             from .score_io import read_score_graph
             from .sparse_matching import assign_sparse_cells, assign_sparse_spots
             row_edges, column_edges, edge_scores, graph_manifest = read_score_graph(
-                config["score_graph"], spatial.obs_names.tolist(), reference.obs_names.tolist())
+                config["score_graph"], spatial.obs_names.tolist(), reference.obs_names.tolist(),
+                expected_feature_ids=genes if feature_holdout is not None else None)
             provenance.update(native_score_manifest=graph_manifest, method_status="developer_interchange",
                               score_semantics=graph_manifest["score_semantics"])
             if config["task"] == "cell_unique":

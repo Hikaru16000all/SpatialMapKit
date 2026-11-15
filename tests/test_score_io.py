@@ -24,3 +24,16 @@ def test_zero_transport_is_not_supported_edge(tmp_path):
         score_semantics="transport", adaptation="none")
     with pytest.raises(ContractError, match="zero"):
         read_score_graph(target, ["a"], ["x"])
+
+
+def test_feature_axis_is_preserved_and_checked_when_declared(tmp_path):
+    target = tmp_path / "graph"
+    write_score_graph(target, row_indices=[0], column_indices=[0], scores=[0.8],
+        spatial_ids=["a"], reference_ids=["x"], feature_ids=["g2", "g1"],
+        method_id="my_method", source_version="v1", score_semantics="similarity",
+        adaptation="native output, no preprocessing")
+    _, _, _, manifest = read_score_graph(target, ["a"], ["x"],
+                                         expected_feature_ids=["g2", "g1"])
+    assert manifest["feature_ids"] == ["g2", "g1"]
+    with pytest.raises(ContractError, match="feature IDs"):
+        read_score_graph(target, ["a"], ["x"], expected_feature_ids=["g1", "g2"])
