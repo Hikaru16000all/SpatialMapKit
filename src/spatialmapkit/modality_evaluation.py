@@ -46,7 +46,12 @@ def _read_h5ad_feature_block(path, rows, columns):
                 out_data.extend(values.tolist())
             return sparse.csr_matrix((np.asarray(out_data, dtype=data.dtype),
                 (out_rows, out_columns)), shape=(len(rows), len(columns)))
-        return np.asarray(matrix[np.ix_(rows, columns)])
+        unique_rows, row_inverse = np.unique(rows, return_inverse=True)
+        if not len(unique_rows):
+            return np.empty((0, len(columns)), dtype=matrix.dtype)
+        block = np.column_stack([np.asarray(matrix[unique_rows, int(column)])
+                                 for column in columns])
+        return block[row_inverse]
 
 
 def _detection_metrics(observed, predicted):
@@ -166,8 +171,8 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                     if not set(group_rows).issubset(pred_ids):
                         raise ContractError("assigned spot IDs are absent from declared spot axis")
                     groups = [group_rows.get(spatial_id, []) for spatial_id in pred_ids]
-                if evidence != "generated_auxiliary":
-                    raise ContractError("spot sums are generated auxiliary predictions; declare generated_auxiliary evidence")
+                if evidence not in {"generated_auxiliary", "heldout_features"}:
+                    raise ContractError("spot aggregation requires generated_auxiliary or verified heldout_features evidence")
                 if (not transfer or bool(transfer.get("generated_values", True))
                         or transfer.get("value_semantics") != "selected_original_measurements"):
                     raise ContractError("spot aggregation requires disclosed original measured reference rows")
@@ -176,12 +181,49 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             if coverage_policy == "observed_subset" and spot_task:
                 raise ContractError("observed_subset coverage applies only to cell mappings")
             truth_ids = checked_ids(observed.obs_names.tolist(), "observed spatial IDs")
-            features = checked_ids(predicted.var_names.tolist(), "predicted features")
+            prediction_features = checked_ids(predicted.var_names.tolist(), "predicted features")
             truth_features = checked_ids(observed.var_names.tolist(), "observed features")
-            if (not pred_ids or not truth_ids or not features or set(features) != set(truth_features)
+            if spot_task and evidence == "heldout_features":
+                feature_split = transfer.get("feature_holdout")
+                truth_split = observed.uns.get("spatialmapkit_feature_holdout", {})
+                if (not isinstance(feature_split, dict) or not isinstance(truth_split, dict)
+                        or feature_split.get("operation") != "spatial_feature_holdout_prepare"
+                        or truth_split.get("operation") != "spatial_feature_holdout_prepare"
+                        or feature_split.get("schema_version") != 1
+                        or truth_split.get("schema_version") != 1
+                        or feature_split.get("role") != "mapping_input_spatial_training_features"
+                        or truth_split.get("role") != "evaluator_only_spatial_features"
+                        or bool(feature_split.get("mapping_input_forbidden", True))
+                        or not bool(truth_split.get("mapping_input_forbidden", False))
+                        or feature_split.get("dataset_id") != truth_split.get("dataset_id")
+                        or feature_split.get("feature_seed") != truth_split.get("feature_seed")
+                        or feature_split.get("holdout_fraction") != truth_split.get("holdout_fraction")
+                        or list(feature_split.get("training_feature_ids", []))
+                        != list(truth_split.get("training_feature_ids", []))):
+                    raise ContractError("spot heldout_features evidence requires matching prepared split provenance")
+                train_ids = checked_ids(feature_split.get("training_feature_ids", []), "training feature IDs")
+                heldout_ids = checked_ids(feature_split.get("heldout_feature_ids", []), "heldout feature IDs")
+                truth_heldout_ids = checked_ids(truth_split.get("heldout_feature_ids", []),
+                                                "evaluator heldout feature IDs")
+                if (set(train_ids).intersection(heldout_ids)
+                        or set(heldout_ids) != set(truth_heldout_ids)
+                        or set(heldout_ids) != set(truth_features)
+                        or not set(heldout_ids).issubset(prediction_features)):
+                    raise ContractError("heldout feature axes overlap training features or differ from evaluator measurements")
+                assignment = predicted.uns.get("spatialmapkit_assignment", {})
+                method_features = list(assignment.get("training_features",
+                    assignment.get("shared_features", [])))
+                if not method_features or not set(method_features).issubset(train_ids):
+                    raise ContractError("method training features are missing or extend beyond the frozen training feature split")
+                features = truth_features
+            else:
+                features = prediction_features
+                if set(features) != set(truth_features):
+                    raise ContractError("no silent intersection: modality evaluation requires identical feature IDs unless a verified spot feature holdout is declared")
+            if (not pred_ids or not truth_ids or not features
                     or (coverage_policy == "exact" and set(pred_ids) != set(truth_ids))
                     or (coverage_policy == "observed_subset" and not set(truth_ids).issubset(pred_ids))):
-                raise ContractError("modality evaluation requires identical feature IDs and either exact cell IDs or an explicitly declared observed subset")
+                raise ContractError("modality evaluation requires exact spatial IDs or an explicitly declared cell subset")
             eval_ids = pred_ids if coverage_policy == "exact" else truth_ids
             if spot_task:
                 sorted_prediction_rows = np.arange(predicted.n_obs, dtype=np.int64)
@@ -194,8 +236,10 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 prediction_restore_order = np.argsort(prediction_order)
             rows = {value: i for i, value in enumerate(truth_ids)}
             columns = {value: i for i, value in enumerate(truth_features)}
+            prediction_columns_by_id = {value: i for i, value in enumerate(prediction_features)}
             row_order = [rows[value] for value in eval_ids]
             col_order = [columns[value] for value in features]
+            prediction_feature_order = [prediction_columns_by_id[value] for value in features]
             prediction_rows = predicted.n_obs if spot_task else len(eval_ids)
             block_rows = prediction_rows
             if spot_task:
@@ -218,7 +262,7 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
             pearson, spearman, mse, average_precision, auroc = [], [], [], [], []
             for start in range(0, len(features), block_features):
                 stop = min(start + block_features, len(features))
-                prediction_columns = np.arange(start, stop, dtype=np.int64)
+                prediction_columns = np.asarray(prediction_feature_order[start:stop], dtype=np.int64)
                 truth_columns = np.asarray(col_order[start:stop], dtype=np.int64)
                 sparse_x = _read_h5ad_feature_block(predicted_path, sorted_prediction_rows, prediction_columns)
                 sparse_x = sparse_x[prediction_restore_order]

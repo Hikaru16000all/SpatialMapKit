@@ -208,6 +208,28 @@ def execute(config):
         provenance = {"method": config["method"], "method_status": "reference_comparator",
                       "score_semantics": "similarity", "shared_features": genes,
                       "truth_read": False, "reference_pool_subsampled": False}
+        feature_holdout = spatial.uns.get("spatialmapkit_feature_holdout")
+        if feature_holdout is not None:
+            if not isinstance(feature_holdout, dict):
+                raise ContractError("mapping input feature holdout metadata is malformed")
+            training_features = list(feature_holdout.get("training_feature_ids", ()))
+            heldout_features = list(feature_holdout.get("heldout_feature_ids", ()))
+            if (feature_holdout.get("operation") != "spatial_feature_holdout_prepare"
+                    or feature_holdout.get("role") != "mapping_input_spatial_training_features"
+                    or training_features != genes
+                    or set(training_features).intersection(heldout_features)):
+                raise ContractError("mapping input feature holdout metadata does not match its exact scoring feature axis")
+            provenance["feature_holdout"] = {
+                "operation": str(feature_holdout["operation"]),
+                "schema_version": int(feature_holdout["schema_version"]),
+                "dataset_id": str(feature_holdout["dataset_id"]),
+                "role": str(feature_holdout["role"]),
+                "feature_seed": int(feature_holdout["feature_seed"]),
+                "holdout_fraction": float(feature_holdout["holdout_fraction"]),
+                "training_feature_ids": training_features,
+                "heldout_feature_ids": heldout_features,
+                "source_path": str(feature_holdout["source_path"]),
+                "mapping_input_forbidden": bool(feature_holdout["mapping_input_forbidden"])}
         if config["method"] == "native_score_graph":
             from .score_io import read_score_graph
             from .sparse_matching import assign_sparse_cells, assign_sparse_spots
