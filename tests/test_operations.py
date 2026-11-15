@@ -48,3 +48,18 @@ def test_mcp_native_override_paths_and_unknown_workers_cannot_escape(tmp_path):
         MappingTools(tmp_path).call("inspect_operation", {"operation": "platform_import", "config_path": "import.json"})
     with pytest.raises(ContractError, match="unknown"):
         operation_api("arbitrary_module")
+
+
+def test_mcp_coordinate_archive_cannot_escape_root(tmp_path):
+    config = {"schema_version": 1, "platform": "generic_spatial_tsv",
+        "source": "source.tsv", "output": "imported", "dataset_id": "example",
+        "export_version": "v1", "spatial_unit": "spot", "coordinate_unit": "pixel",
+        "coordinate_system": "image", "estimated_memory_gib": 0.01,
+        "coordinate_archive": "../outside.tar", "coordinate_member": "positions.csv",
+        "coordinate_id_column": "barcode",
+        "coordinate_columns": ["pxl_col_in_fullres", "pxl_row_in_fullres"],
+        "budget": {"memory_gib": 2, "disk_gib": 0.001, "timeout_seconds": 30}}
+    (tmp_path / "spatial-tsv.json").write_text(json.dumps(config))
+    with pytest.raises(ContractError, match="escapes"):
+        MappingTools(tmp_path).call("inspect_operation", {
+            "operation": "platform_import", "config_path": "spatial-tsv.json"})
