@@ -30,3 +30,8 @@ A02677B5 paired-reference audit/preparation and Pearson/Tangram run configs reco
 3. Close remaining platform, reconstruction, segmentation, and durable-job acceptance gaps without repeating unchanged evidence.
 4. Finish user and developer workflows in clean Linux and Windows WSL2 environments.
 5. Freeze version `0.1.0`, run release-scope acceptance once, and publish the internal artifact set with a complete limitations report.
+
+### User and developer workflow evidence update (2026-11-15)
+
+The configured WSL wheel runtime has now been exercised through the official MCP Python SDK: initialization succeeded, 12 tools were advertised, and list_methods returned 5 method records. The WSL2 MCP interoperability tests also passed (2 tests). This closes configured-runtime protocol discovery and read-only method listing only; Codex desktop discovery, clean-environment real-data workflows, and scientific recommendation gates remain incomplete.
+

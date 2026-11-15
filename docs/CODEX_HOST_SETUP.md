@@ -54,3 +54,8 @@ args = [
 成功调用返回 `scvi_latent` 与 `tangram` 为 `experimental`、`pearson` 与 `cosine` 为 `comparator_only`、`native_score_graph` 为 `interchange_only`，且没有正式推荐。调用未运行 shell 或 mapping。WSL stderr 的 UTF-8 解码警告仍出现，但本次没有阻止工具调用。`mcp_optional_startup_grace_ms` 是全局设置，会让 Codex 在构建初始工具目录时多等待最多 4 秒，以便其他可选 MCP 服务也完成初始化。
 
 Codex 桌面应用仍未重启验证。桌面验收需在重启后的对话中确认 Skill 和 MCP 工具发现，并完成一个只读检查及一个小型用户示例。
+
+### WSL wheel runtime interoperability check (2026-11-15)
+
+Using the official MCP Python SDK from the isolated WSL client environment, the configured wheel interpreter initialized successfully, advertised 12 tools, and returned list_methods successfully with 5 method records. This verifies the configured package runtime and MCP root independently of Codex desktop discovery. It does not verify desktop Skill discovery, an end-to-end user mapping example, or clean-environment installation. The first client check had a result-field naming error after the successful tool call; a corrected read confirmed the structured result. No mapping job was submitted.
+
