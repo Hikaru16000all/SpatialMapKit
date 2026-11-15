@@ -2,6 +2,12 @@
 
 Development-stage toolkit for unique reference-cell mapping and auditable paired-modality transfer. **Not yet a complete or validated first release.** Full agreed scope and pending acceptance evidence are tracked in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
+## Guides
+
+- [User guide](docs/USER_GUIDE.md)
+- [Developer guide](docs/DEVELOPER_GUIDE.md)
+- [Full requirements and evidence ledger](docs/REQUIREMENTS.md)
+
 ## Working core
 
 - Cell mapping: one distinct observed reference cell per spatial cell; unused references allowed.
