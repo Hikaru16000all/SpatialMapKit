@@ -21,6 +21,14 @@ Updated 2026-11-15. The internal SpatialMapKit 0.1.0 release remains incomplete.
 
 ## Immediate execution order
 
+### New cell-level external candidate: NMSC Xenium
+
+The official GEO sample records for GSE306130 list 14 Xenium uploads, including 12 individual sample ZIPs and two tissue-microarray ZIPs. The primary study reports a 350-gene targeted panel, 81 cSCC cores from 45 patients and 353,153 retained cells; the Xenium instrument produced cell-feature matrices, transcript tables and cell boundaries. A separate official GEO series, GSE316922, provides 36 processed 10x scRNA samples. A read-only in-memory count of the official barcode files found 265,761 reference cells across 30 patient IDs. This is a promising `cell_unique` RNA-transfer case and an independent study source for method evaluation; it does not provide true source-cell identity.
+
+The pairing gate remains open. Xenium sample titles use numeric specimen labels, while scRNA sample records use patient IDs such as `P136`; the sample-level crosswalk and any donor overlap have not been established. Before acquiring data, reconcile the article's Xenium sample table with both GEO sample manifests, select one complete Xenium sample with a disjoint eligible reference pool, confirm query/reference feasibility and nonzero frozen-feature support, then declare the bounded download and run budget. The individual Xenium archive GSM9193794 is 2.44 GB by official GEO response headers; no Xenium or reference count matrix was downloaded. The study's separate spatial-ATAC series GSE306129 has tixel units, so it is not ATAC transfer evidence for the Xenium cells without a verified sample crosswalk and unit-level registration.
+
+Evidence: [GSE306130 Xenium](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE306130), [GSE316922 scRNA](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE316922), [GSE306129 spatial ATAC](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE306129), and the [primary study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13637808/).
+
 GSE311609 is unresolved at the study level: GSM9509147 is individually infeasible for the complete-axis query, while the interrupted reference screen and absent per-sample screen do not support excluding all study samples. Reopen that screen only with a materially faster official source or a bounded intake plan that evaluates complete donors and query axes before selecting a case.
 
 A02677B5 paired-reference audit/preparation and Pearson/Tangram run configs record package `0.1.0.dev1`, source commit `556c86ccffc53bb49353ae1a56347a5ec04b4d89`, and `worktree_dirty: true`. Preserve their scores as exploratory results, but do not count them as clean-source release evidence. The relevant local source reconciliation is now committed as `909507c`; repeat an affected check only when clean-source provenance is necessary to support a release claim, and declare its budget before starting.
