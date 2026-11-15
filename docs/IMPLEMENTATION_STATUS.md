@@ -133,6 +133,12 @@ Memory monitoring is sampled, not a hard kernel limit. Worker CPU affinity is en
 
 Optional scVI Linux runtime: `environments/scvi-linux-py312.lock` installed into isolated `runtime/scvi-py312-v1`; `pip check` passed, scvi-tools 1.2.1 / CPU PyTorch 2.5.1 / NumPy 1.26.4 / JAX 0.4.38 imported, CUDA unavailable, and the two-test synthetic adapter file passed in 7.04 s. The existing Xenium/Flex engineering run measured real-input resource use; it is not convergence or biological accuracy validation.
 
+## A02677B5 paired RNA-to-protein exploratory evaluation
+
+The dataset catalog now exposes the existing Stereo-CITE spatial query and paired GSE186078 reference, including the evaluator-only measured protein panel. The frozen subquery contains 10,000 of 208,332 coordinate-paired spatial units; the mapping reference contains 34,581 paired RNA/protein cells. Tangram completed 10,000 unique assignments with exact RNA and protein transfer audits. The 20-epoch route used one enforced CPU, 7,856.86 supervisor seconds, 20,146,839,552 sampled peak process-tree RSS bytes, and 1,466,836,903 output bytes.
+
+On the frozen 10×10 coordinate-decile grid, 82/100 bins met the minimum cell count. Median target-wise Spearman correlation across 37 measured protein features was −0.0024 for Tangram, 0.0427 for Pearson, and 0.0232 for one uniform random unique control. Target-wise distributions overlap substantially. This is spatial pattern transfer evidence from one spatial sample, not per-cell identity accuracy, clone-equivalence validation, independent-source replication, or a recommendation. The evaluation records source commit 556c86ccffc53bb49353ae1a56347a5ec04b4d89 with worktree_dirty=true; treat the result as exploratory until reproduced from a clean committed source state. Full design, limitations, and machine-readable artifact paths are in [A02677B5 protein pattern results](A02677B5_PROTEIN_PATTERN_RESULTS.md).
+
 ## M068 animal-12 Tangram label evaluation
 
 The existing native Tangram mapping at `outputs/m068_animal12_tangram_native_default_v1` has a supervisor-verified completed outcome: 5,787 assignments and 5,787 unique reference cells, worker exit code 0, no termination reason, one enforced CPU, sampled peak process-tree RSS 3,187,458,048 bytes, and `truth_read=false` during mapping. Its run config records the held-out animal-12 spatial query, training-reference H5AD, Tangram 1,000 epochs/seed 0/learning rate 0.1, package version 0.1.0.dev1 and source commit `123ec190f2e2681e06d31fc4ec184a4012abaa0d`.
