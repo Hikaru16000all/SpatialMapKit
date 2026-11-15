@@ -25,8 +25,8 @@ HER2ST A1 has 346 spots, 1,548 reference cells and 14,908 shared genes. The froz
 ## Admission gates
 
 1. Completed: isolated runtime installed, all 59 locked packages pass dependency checks, and SWOT 1.0.1 imports from the pinned source in CPU mode.
-2. Pending native run: verify compute_transportplan output axes, finite-value behavior, zero support and positive score range without accessing evaluator-only truth.
-3. Run one budget-declared HER2ST A1 spot-capacity case only after the active Tangram job is terminal. Begin with one CPU, a 16 GiB memory limit and a 7,200 second timeout; stop if preflight exceeds the cap. Do not automatically retry a timeout.
+2. Completed the native `compute_transportplan` run without evaluation truth: native shape 1,548 references × 346 spots; the spatial-by-reference graph preserves the complete axes and all 535,608 positive scores, with 0 exact-zero entries and finite values ranging from 7.800094461716045e-11 to 0.0002012328885352947. The SpatialMapKit graph inspector passed. Producer time was 68.37 seconds and sampled process peak RSS was 1,009,590,272 bytes on one enforced CPU.
+3. The fixed-capacity mapping was submitted under job `jobs/her2st-a1-spot-swot-v1` with one CPU, 16 GiB memory, 4 GiB disk, 7,200-second timeout and 4 GiB output ceiling. It was still running at the latest check; no assignment or evaluation claim is made until its supervisor reaches a terminal state.
 4. Verify exact spot capacities, globally distinct references, retained native scores, explicit support and source/adaptation provenance. Separately audit paired RNA transfer if that output is requested.
 5. Evaluate only using a separate evaluator process and report the actual truth type, domain and coverage. Keep SWOT experimental unless independent biological evidence and the broader route qualification requirements are met.
 
