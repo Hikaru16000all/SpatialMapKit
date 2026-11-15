@@ -5,7 +5,7 @@ import pytest
 
 from spatialmapkit.errors import ContractError
 from spatialmapkit import list_platforms
-from spatialmapkit.api import list_datasets, list_methods
+from spatialmapkit.api import list_datasets, list_methods, list_tasks
 from spatialmapkit.cli import main as cli_main
 from spatialmapkit.mcp_server import MappingTools, serve
 
@@ -157,6 +157,29 @@ def test_dataset_catalog_returns_isolated_nested_records():
                  if item["id"] == "stomics_a02677b5_protein_subquery_v1")
     assert "caller_mutation" not in clean["use"]
     assert "caller_mutation" not in clean["inputs"]
+
+
+def test_method_task_and_platform_catalogs_return_isolated_nested_records():
+    methods = list_methods()
+    scvi = next(item for item in methods["methods"] if item["id"] == "scvi_latent")
+    scvi["eligibility_by_task"]["cell_unique"] = "caller_mutation"
+    fresh_scvi = next(item for item in list_methods()["methods"]
+                      if item["id"] == "scvi_latent")
+    assert fresh_scvi["eligibility_by_task"]["cell_unique"] == "experimental"
+
+    tasks = list_tasks()
+    cell_task = next(item for item in tasks["tasks"] if item["id"] == "cell_unique")
+    cell_task["auxiliary_evaluation"].append("caller_mutation")
+    fresh_task = next(item for item in list_tasks()["tasks"]
+                      if item["id"] == "cell_unique")
+    assert "caller_mutation" not in fresh_task["auxiliary_evaluation"]
+
+    platforms = list_platforms()
+    visium = next(item for item in platforms["platforms"] if item["id"] == "visium")
+    visium["qualified_profiles"][0]["input_layers"].append("caller_mutation")
+    fresh_visium = next(item for item in list_platforms()["platforms"]
+                        if item["id"] == "visium")
+    assert "caller_mutation" not in fresh_visium["qualified_profiles"][0]["input_layers"]
 
 
 def test_dataset_catalog_exposes_audited_bruker_cosmx_fov():

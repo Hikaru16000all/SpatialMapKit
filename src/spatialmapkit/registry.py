@@ -501,14 +501,14 @@ PLATFORMS = {
 
 
 def task_catalog():
-    return {"tasks": [dict(record, id=name) for name, record in TASKS.items()],
+    return {"tasks": [dict(deepcopy(record), id=name) for name, record in TASKS.items()],
             "recommendation_evidence": "task-specific cross-dataset validation pending; no universal best method"}
 
 
 def platform_catalog():
     """List exact platform/version/layer evidence without implying broad compatibility."""
     return {
-        "platforms": [dict(record, id=name) for name, record in PLATFORMS.items()],
+        "platforms": [dict(deepcopy(record), id=name) for name, record in PLATFORMS.items()],
         "qualification_legend": {
             "qualified_named_profile": "Source-audited support for the listed version and input layers only.",
             "qualified_named_profile_with_bounded_reconstruction": "A named biological tile-level reconstruction is source-audited and has a separate manual-boundary evaluation; whole-slide and full-cell conclusions remain unsupported.",
@@ -522,7 +522,7 @@ def platform_catalog():
 def method_catalog():
     items = []
     for name, record in METHODS.items():
-        item = dict(record, id=name, recommended_best=False)
+        item = dict(deepcopy(record), id=name, recommended_best=False)
         if record["source"] != "project":
             try:
                 installed = version(record["source"])
