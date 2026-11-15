@@ -53,6 +53,26 @@ def test_sparse_spot_capacity_exactly_fills_slots_without_reusing_references():
     assert result.provenance["candidate_pruning_applied"] is False
 
 
+def test_complete_spot_graph_uses_exact_dense_capacity_decoder():
+    scores = np.array([[9., 8., 1., 0.], [4., 3., 2., 1.], [2., 7., 6., 5.]])
+    capacities = [2, 0, 1]
+    rows, columns = np.nonzero(np.ones_like(scores, dtype=bool))
+    result = assign_sparse_spots(
+        rows, columns, scores[rows, columns],
+        ["s0", "s1", "s2"], ["r0", "r1", "r2", "r3"],
+        capacities, capacity_source="image_estimate")
+
+    slots = [0, 0, 2]
+    optimum = max(sum(scores[spot, ref] for spot, ref in zip(slots, refs))
+                  for refs in itertools.permutations(range(4), len(slots)))
+    assert sum(result.scores) == pytest.approx(optimum)
+    assert result.spatial_ids == ("s0", "s0", "s2")
+    assert len(set(result.reference_ids)) == sum(capacities)
+    assert result.provenance["capacity_decoder"] == "exact_dense_complete_graph"
+    assert result.provenance["candidate_pruning_applied"] is False
+    assert result.provenance["expanded_assignment_edges"] == 12
+
+
 def test_sparse_spot_capacity_rejects_impossible_or_invalid_inputs():
     with pytest.raises(InfeasibleMapping, match="exceeds"):
         assign_sparse_spots([0], [0], [1], ["s"], ["r"], [2], capacity_source="user")

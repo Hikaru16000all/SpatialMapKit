@@ -4,7 +4,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import min_weight_full_bipartite_matching
 
 from .errors import ContractError, InfeasibleMapping
-from .matching import MappingResult, checked_ids
+from .matching import MappingResult, assign_cells, checked_ids
 
 
 def assign_sparse_cells(row_indices, column_indices, scores, spatial_ids, reference_ids, *, provenance=None):
@@ -89,6 +89,32 @@ def assign_sparse_spots(row_indices, column_indices, scores, spatial_ids, refere
     keys = rows.astype(np.int64) * len(references) + columns
     if len(np.unique(keys)) != len(keys):
         raise ContractError("duplicate sparse candidate edges must not be silently summed")
+
+    total = int(sum(int(value) for value in sizes))
+    if len(values) == len(spots) * len(references):
+        # Unique in-range edges covering the full Cartesian product form a
+        # complete graph. Decode that case with the dense exact solver rather
+        # than expanding every edge and invoking the slower sparse solver.
+        dense_scores = np.empty((len(spots), len(references)), dtype=np.float64)
+        dense_scores[rows, columns] = values
+        slot_spots = np.repeat(np.arange(len(spots), dtype=np.int64), sizes.astype(np.int64))
+        slot_ids = ["__spatialmapkit_slot_" + str(index) for index in range(total)]
+        result = assign_cells(
+            dense_scores[slot_spots],
+            np.ones((total, len(references)), dtype=bool),
+            slot_ids,
+            references,
+            provenance=provenance,
+        )
+        metadata = dict(result.provenance)
+        metadata.update(capacity_source=capacity_source,
+                        capacities={spot: int(size) for spot, size in zip(spots, sizes)},
+                        supported_edges=len(values),
+                        expanded_assignment_edges=total * len(references),
+                        candidate_pruning_applied=False, adapted_capacity_decoder=True,
+                        capacity_decoder="exact_dense_complete_graph")
+        return MappingResult(tuple(spots[index] for index in slot_spots), result.reference_ids,
+                             result.scores, "spot_capacity", metadata)
 
     repeats = sizes[rows].astype(np.int64, copy=False)
     expanded_edge_count = int(repeats.sum())
