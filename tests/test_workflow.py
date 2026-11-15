@@ -178,6 +178,26 @@ def test_zero_profile_reference_rejected_before_native_method_runs(tmp_path):
     assert not (tmp_path / "run/mapping.json").exists()
 
 
+def test_sparse_zero_profile_rows_are_rejected_before_native_method_runs(tmp_path):
+    path = make_case(tmp_path)
+    spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
+    spatial.X = sparse.csr_matrix(spatial.X)
+    spatial.X[0, :] = 0
+    spatial.write_h5ad(tmp_path / "spatial.h5ad")
+    reference = ad.read_h5ad(tmp_path / "reference.h5ad")
+    reference.X = sparse.csr_matrix(reference.X)
+    reference.write_h5ad(tmp_path / "reference.h5ad")
+    config = json.loads(path.read_text())
+    config.update(method="tangram", method_parameters={})
+    path.write_text(json.dumps(config))
+
+    with pytest.raises(InfeasibleMapping, match="1 spatial unit requiring assignment"):
+        execute(load_config(path))
+    failure = json.loads((tmp_path / "run/failure.json").read_text())
+    assert "s1" in failure["message"]
+    assert not (tmp_path / "run/mapping.json").exists()
+
+
 def test_storage_estimate_reads_sparse_entries_and_full_axes(tmp_path):
     matrix = sparse.csr_matrix(([3., 4.], ([0, 2], [10, 20])), shape=(3, 100))
     ad.AnnData(matrix).write_h5ad(tmp_path / "sparse.h5ad")
