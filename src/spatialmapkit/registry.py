@@ -1,4 +1,5 @@
 """Capabilities distinguish implemented routes from unvalidated candidates."""
+from copy import deepcopy
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -564,7 +565,7 @@ def method_catalog():
 
 
 def dataset_catalog():
-    return {"datasets": [dict(item) for item in DATASETS],
+    return {"datasets": deepcopy(DATASETS),
             "data_root": "/data/linzishu/spatialmapkit",
             "external_read_only_roots": ["/data/linzishu/explore"],
             "policy": "existing data only; paths under data_root are relative and explicitly declared external assets use absolute paths; truth claims require independent evidence"}

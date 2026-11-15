@@ -145,6 +145,20 @@ def test_dataset_catalog_exposes_unadmitted_spatial_citeseq_candidate():
     assert "spot_capacity acceptance" in dataset["limitations"]
 
 
+def test_dataset_catalog_returns_isolated_nested_records():
+    first = list_datasets()
+    record = next(item for item in first["datasets"]
+                  if item["id"] == "stomics_a02677b5_protein_subquery_v1")
+    record["use"].append("caller_mutation")
+    record["inputs"]["caller_mutation"] = "unexpected"
+
+    second = list_datasets()
+    clean = next(item for item in second["datasets"]
+                 if item["id"] == "stomics_a02677b5_protein_subquery_v1")
+    assert "caller_mutation" not in clean["use"]
+    assert "caller_mutation" not in clean["inputs"]
+
+
 def test_dataset_catalog_exposes_audited_bruker_cosmx_fov():
     catalog = list_datasets()
     dataset = next(item for item in catalog["datasets"]
