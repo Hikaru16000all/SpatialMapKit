@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source": "../../../data/spatch_visium_hd_coad_v1/source/transcripts",
-  "output": "../../../outputs/spatch_visium_hd_coad_tile1_region_v3",
+  "output": "../../../outputs/spatch_visium_hd_coad_tile1_region_v4",
   "dataset_id": "spatch_visium_hd_coad_tile1",
   "bbox_xyxy": [20126, 10879, 22034, 12787],
   "budget": {
