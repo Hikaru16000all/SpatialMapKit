@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "pearson",
+  "spatial": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/prepared_v1/query_rna.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/outputs/a02677b5_gse186078_paired_reference_v1/reference_rna.h5ad",
+  "output": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/pearson_v1",
+  "budget": {
+    "memory_gib": 32,
+    "disk_gib": 2,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 8
+  }
+}

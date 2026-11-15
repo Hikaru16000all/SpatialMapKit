@@ -1,5 +1,10 @@
 import gzip
 import json
+import os
+from pathlib import Path as _Path
+import subprocess
+import sys
+import time
 
 import anndata as ad
 import numpy as np
@@ -7,6 +12,8 @@ import pytest
 from scipy import io, sparse
 
 from spatialmapkit.errors import ContractError
+from spatialmapkit.api import inspect_operation
+from spatialmapkit.mcp_server import MappingTools
 from spatialmapkit.paired_cohort import (audit_paired_cohort, inspect_cohort,
                                          load_cohort_config, prepare_paired_cohort)
 from spatialmapkit.paired_cohort_operation import (inspect_cohort_audit,
@@ -107,3 +114,65 @@ def test_paired_cohort_rejects_conflicting_shared_protein_names(tmp_path):
                          "timeout_seconds": 60, "max_output_gib": 1}}
     with pytest.raises(ContractError, match="shared protein feature IDs"):
         inspect_cohort(config)
+
+
+def test_paired_cohort_uses_shared_python_mcp_and_cli_operation(tmp_path):
+    first, second = tmp_path / "first", tmp_path / "second"
+    features = [("g", "Gene", "Gene Expression"), ("p", "Protein", "Antibody Capture")]
+    _source(first, ["a", "b"], features, [[1, 2], [3, 4]])
+    _source(second, ["c"], features, [[5], [6]])
+    config_path = tmp_path / "cohort.json"
+    config_path.write_text(json.dumps({
+        "schema_version": 1,
+        "samples": [{"sample_id": "S1", "source": "first"},
+                    {"sample_id": "S2", "source": "second"}],
+        "rna_feature_ids": ["g"], "protein_feature_ids": ["p"],
+        "output": "api-reference",
+        "budget": {"memory_gib": 2, "disk_gib": .01, "threads": 1,
+                   "timeout_seconds": 60, "max_output_gib": 1}}))
+    python_result = inspect_operation(config_path, operation="paired_cohort_prepare")
+    mcp_result = MappingTools(tmp_path).call("inspect_operation", {
+        "operation": "paired_cohort_prepare", "config_path": "cohort.json"})
+    assert {key: python_result[key] for key in ("operation", "cells", "rna_features", "protein_features")} == {
+        key: mcp_result[key] for key in ("operation", "cells", "rna_features", "protein_features")}
+    project = _Path(__file__).resolve().parents[1]
+    env = dict(os.environ, PYTHONPATH=str(project / "src"), PYTHONDONTWRITEBYTECODE="1")
+    completed = subprocess.run([
+        sys.executable, "-m", "spatialmapkit", "run-operation", str(config_path),
+        "--operation", "paired_cohort_prepare"], env=env, capture_output=True, text=True, timeout=60)
+    assert completed.returncode == 0, completed.stderr
+    outcome = json.loads(completed.stdout)
+    assert outcome["status"] == "completed"
+    assert outcome["cells"] == 3 and outcome["complete_axis_and_value_roundtrip"] is True
+    config = json.loads(config_path.read_text())
+    config["output"] = "mcp-reference"
+    config_path.write_text(json.dumps(config))
+    mcp = MappingTools(tmp_path)
+    submitted = mcp.call("submit_operation", {"operation": "paired_cohort_prepare",
+        "config_path": "cohort.json", "job_directory": "mcp-job", "execute": True})
+    assert submitted["state"] == "submitted"
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        status = mcp.call("get_job_status", {"job_directory": "mcp-job"})
+        if status["state"] != "running":
+            break
+        time.sleep(0.1)
+    assert status["state"] == "completed", status
+    assert status["result"]["cells"] == 3
+    audit_path = tmp_path / "cohort-audit.json"
+    audit_path.write_text(json.dumps({"schema_version": 1,
+        "samples": [{"sample_id": "S1", "source": "first"},
+                    {"sample_id": "S2", "source": "second"}],
+        "rna_feature_ids": ["g"], "protein_feature_ids": ["p"],
+        "reference": "mcp-reference", "output": "audit-output",
+        "budget": {"memory_gib": 2, "disk_gib": .01, "threads": 1, "timeout_seconds": 60, "max_output_gib": 1}}))
+    mcp.call("submit_operation", {"operation": "paired_cohort_audit",
+        "config_path": "cohort-audit.json", "job_directory": "audit-job", "execute": True})
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        audit_status = mcp.call("get_job_status", {"job_directory": "audit-job"})
+        if audit_status["state"] != "running":
+            break
+        time.sleep(0.1)
+    assert audit_status["state"] == "completed", audit_status
+    assert audit_status["result"]["source_axes_and_all_selected_values_exact"] is True

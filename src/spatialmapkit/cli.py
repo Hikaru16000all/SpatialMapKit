@@ -43,6 +43,8 @@ def main(argv=None):
     region.add_argument("--reason", required=True)
     example = commands.add_parser("example", help="create tiny synthetic paired-modality example")
     example.add_argument("directory", type=Path)
+    spot_example = commands.add_parser("example-spot", help="create tiny synthetic spot-capacity example")
+    spot_example.add_argument("directory", type=Path)
     reconstruction_example = commands.add_parser("example-reconstruction", help="construct tiny Bin2cell mask/grid example")
     reconstruction_example.add_argument("directory", type=Path)
     mcp = commands.add_parser("serve-mcp", help="stdio MCP tools confined to an explicit data root")
@@ -95,6 +97,24 @@ def main(argv=None):
     paired_holdout.add_argument("--test-fraction", type=float, default=0.1)
     paired_holdout.add_argument("--seed", type=int, default=20261113)
     paired_holdout.add_argument("--memory-gib", type=float, default=4)
+    paired_holdout.add_argument("--dataset-id", help="explicit source identifier; required for 10x matrix directories")
+    paired_reference = commands.add_parser("prepare-paired-reference", help="split complete native 10x RNA/antibody reference and audit values")
+    paired_reference.add_argument("source", type=Path)
+    paired_reference.add_argument("output", type=Path)
+    paired_reference.add_argument("--memory-gib", type=float, default=2)
+    paired_audit = commands.add_parser("audit-paired-reference", help="independently compare a paired 10x MTX reference to source")
+    paired_audit.add_argument("source", type=Path)
+    paired_audit.add_argument("output", type=Path)
+    paired_audit.add_argument("report", type=Path)
+    paired_audit.add_argument("--memory-mib", type=int, default=512)
+    for command_name in ("inspect-paired-cohort", "prepare-paired-cohort"):
+        cohort = commands.add_parser(command_name,
+            help="inspect or prepare a sample-namespaced paired RNA/protein cohort from explicit Matrix Market sources")
+        cohort.add_argument("config", type=Path)
+    for command_name in ("inspect-paired-cohort-audit", "audit-paired-cohort"):
+        cohort_audit = commands.add_parser(command_name,
+            help="inspect or independently audit a paired cohort against its ordered original sources")
+        cohort_audit.add_argument("config", type=Path)
     for name in ("inspect-feature-link", "prepare-feature-link"):
         feature_link = commands.add_parser(name,
             help="inspect or prepare an explicit source-feature link config under resource supervision")
@@ -107,6 +127,10 @@ def main(argv=None):
     submit.add_argument("config", type=Path)
     submit.add_argument("--job-directory", type=Path, required=True)
     submit.add_argument("--operation", choices=OPERATIONS, default="mapping")
+    for name in ("inspect-operation", "run-operation"):
+        command = commands.add_parser(name, help="inspect or run any registered bounded operation")
+        command.add_argument("config", type=Path)
+        command.add_argument("--operation", choices=OPERATIONS, required=True)
     for name in ("job-status", "job-cancel"):
         command = commands.add_parser(name)
         command.add_argument("job_directory", type=Path)
@@ -190,6 +214,22 @@ def main(argv=None):
     merfish_audit.add_argument("--output", type=Path, required=True)
     merfish_audit.add_argument("--memory-mib", type=int, default=512)
     merfish_audit.add_argument("--block-rows", type=int, default=256)
+    merscope_audit = commands.add_parser("audit-merscope-cell-tables", help="compare native MERSCOPE cell tables to the imported data")
+    merscope_audit.add_argument("--source", type=Path, required=True)
+    merscope_audit.add_argument("--imported", type=Path, required=True)
+    merscope_audit.add_argument("--output", type=Path, required=True)
+    merscope_audit.add_argument("--memory-mib", type=int, default=512)
+    merscope_audit.add_argument("--block-rows", type=int, default=2048)
+    hd_region_audit = commands.add_parser("audit-visium-hd-region", help="compare every imported regional count and coordinate to source")
+    hd_region_audit.add_argument("--source", type=Path, required=True)
+    hd_region_audit.add_argument("--imported", type=Path, required=True)
+    hd_region_audit.add_argument("--output", type=Path, required=True)
+    labelme = commands.add_parser("rasterize-labelme", help="convert explicit LabelMe polygons into independent instance-evaluation inputs")
+    labelme.add_argument("--image", type=Path, required=True)
+    labelme.add_argument("--annotation", type=Path, required=True)
+    labelme.add_argument("--label", required=True)
+    labelme.add_argument("--output", type=Path, required=True)
+    labelme.add_argument("--memory-mib", type=int, default=512)
     segmented_merfish = commands.add_parser("import-segmented-merfish", help="import source cell-by-gene counts with linked Cellpose multi-z polygons")
     segmented_merfish.add_argument("--source", type=Path, required=True)
     segmented_merfish.add_argument("--dataset-id", required=True)
@@ -222,6 +262,9 @@ def main(argv=None):
     modality.add_argument("--memory-mib", type=int, default=512)
     modality.add_argument("--coverage-policy", choices=["exact", "observed_subset"], default="exact")
     modality.add_argument("--output", type=Path, required=True)
+    compare_modality = commands.add_parser("compare-modality-reports", help="compare existing reports on their shared measured axes")
+    compare_modality.add_argument("--report", nargs=2, action="append", metavar=("NAME", "PATH"), required=True)
+    compare_modality.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "prepare-10x-multiome-reference":
@@ -327,6 +370,18 @@ def main(argv=None):
             from .workflow import write_json
             result = audit_merfish_csv(args.counts, args.genes, args.imported,
                 memory_mib=args.memory_mib, block_rows=args.block_rows)
+        elif args.command == "audit-merscope-cell-tables":
+            from .merscope_audit import audit_merscope_cell_tables
+            from .workflow import write_json
+            result = audit_merscope_cell_tables(args.source, args.imported,
+                memory_mib=args.memory_mib, block_rows=args.block_rows)
+            write_json(args.output, result)
+        elif args.command == "audit-visium-hd-region":
+            from .visium_hd_region_audit import audit_region
+            result = audit_region(args.source, args.imported, args.output)
+        elif args.command == "rasterize-labelme":
+            from .labelme_annotations import rasterize_labelme
+            result = rasterize_labelme(args.image, args.annotation, args.output, label=args.label, memory_mib=args.memory_mib)
         elif args.command == "import-segmented-merfish":
             from .merfish_segmentation import import_segmented_merfish
             result = import_segmented_merfish(args.source, args.output,
@@ -378,7 +433,29 @@ def main(argv=None):
         elif args.command == "prepare-paired-assay-holdout":
             from .paired_10x import prepare_assay_holdout
             result = prepare_assay_holdout(args.source, args.output,
-                test_fraction=args.test_fraction, seed=args.seed, memory_gib=args.memory_gib)
+                test_fraction=args.test_fraction, seed=args.seed, memory_gib=args.memory_gib, dataset_id=args.dataset_id)
+        elif args.command == "prepare-paired-reference":
+            from .paired_10x import prepare_paired_reference
+            result = prepare_paired_reference(args.source, args.output, memory_gib=args.memory_gib)
+        elif args.command == "audit-paired-reference":
+            from .paired_reference_audit import audit_paired_reference
+            result = audit_paired_reference(args.source, args.output, args.report, memory_mib=args.memory_mib)
+        elif args.command in {"inspect-paired-cohort", "prepare-paired-cohort"}:
+            from .paired_cohort_operation import load_cohort_config, inspect_cohort_config
+            from .runner import run_bounded
+            config = load_cohort_config(args.config)
+            inspection = inspect_cohort_config(config)
+            result = (inspection if args.command == "inspect-paired-cohort" else
+                run_bounded(args.config, config, worker_module="spatialmapkit.paired_cohort_worker",
+                            inspection=inspection))
+        elif args.command in {"inspect-paired-cohort-audit", "audit-paired-cohort"}:
+            from .paired_cohort_operation import load_cohort_audit_config, inspect_cohort_audit
+            from .runner import run_bounded
+            config = load_cohort_audit_config(args.config)
+            inspection = inspect_cohort_audit(config)
+            result = (inspection if args.command == "inspect-paired-cohort-audit" else
+                run_bounded(args.config, config, worker_module="spatialmapkit.paired_cohort_audit_worker",
+                            inspection=inspection))
         elif args.command in {"inspect-feature-link", "prepare-feature-link"}:
             from .feature_link import load_feature_link_config, inspect_feature_link
             from .runner import run_bounded
@@ -438,12 +515,25 @@ def main(argv=None):
                 block_features=args.block_features, memory_mib=args.memory_mib,
                 coverage_policy=args.coverage_policy)
             write_json(args.output, result)
+        elif args.command == "compare-modality-reports":
+            from .modality_comparison import compare_modality_reports
+            if len({name for name, _ in args.report}) != len(args.report):
+                raise ContractError("comparison report names must be unique")
+            result = compare_modality_reports(dict(args.report), args.output)
         elif args.command == "example-reconstruction":
             from .examples import create_reconstruction_example
             result = create_reconstruction_example(args.directory)
         elif args.command == "example":
             from .examples import create_example
             result = create_example(args.directory)
+        elif args.command == "example-spot":
+            from .examples import create_spot_example
+            result = create_spot_example(args.directory)
+        elif args.command in {"inspect-operation", "run-operation"}:
+            from .api import inspect_operation, run_operation
+            result = (inspect_operation(args.config, operation=args.operation)
+                      if args.command == "inspect-operation" else
+                      run_operation(args.config, operation=args.operation))
         elif args.command in {"inspect", "run"}:
             from .workflow import inspect_run, load_config
             config = load_config(args.config)

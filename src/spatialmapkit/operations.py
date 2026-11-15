@@ -4,12 +4,54 @@ from pathlib import Path
 from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
-              "segmentation_spot_evaluation", "scaled_he_prepare", "gex_grid_prepare",
-              "benchmark_run", "benchmark_evaluation", "feature_link_prepare",
+              "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "xenium_image_audit", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
+              "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare", "paired_assignment_transfer", "random_unique_control", "spatial_protein_pattern_evaluation",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare")
 
 
 def operation_api(kind):
+    if kind == "grid_tsv_audit":
+        from .grid_tsv_audit import load_grid_audit_config, inspect_grid_audit
+        return load_grid_audit_config, inspect_grid_audit, "spatialmapkit.grid_tsv_audit_worker"
+    if kind == "grid_tsv_stage":
+        from .grid_tsv_stage import load_grid_tsv_config, inspect_grid_tsv
+        return load_grid_tsv_config, inspect_grid_tsv, "spatialmapkit.grid_tsv_stage_worker"
+    if kind == "xenium_image_audit":
+        from .xenium_image_audit import load_image_audit_config, inspect_image_audit
+        return load_image_audit_config, inspect_image_audit, "spatialmapkit.xenium_image_audit_worker"
+    if kind == "xenium_image_stage":
+        from .xenium_image_stage import load_image_stage_config, inspect_image_stage
+        return load_image_stage_config, inspect_image_stage, "spatialmapkit.xenium_image_stage_worker"
+    if kind == "modality_comparison":
+        from .modality_comparison_operation import load_comparison_config, inspect_comparison
+        return load_comparison_config, inspect_comparison, "spatialmapkit.modality_comparison_worker"
+    if kind == "paired_reference_audit":
+        from .paired_audit_operation import load_paired_audit_config, inspect_paired_audit
+        return load_paired_audit_config, inspect_paired_audit, "spatialmapkit.paired_audit_worker"
+    if kind == "paired_reference_prepare":
+        from .paired_reference import load_paired_reference_config, inspect_paired_reference
+        return load_paired_reference_config, inspect_paired_reference, "spatialmapkit.paired_reference_worker"
+    if kind == "paired_cohort_prepare":
+        from .paired_cohort_operation import load_cohort_config, inspect_cohort_config
+        return load_cohort_config, inspect_cohort_config, "spatialmapkit.paired_cohort_worker"
+    if kind == "paired_cohort_audit":
+        from .paired_cohort_operation import load_cohort_audit_config, inspect_cohort_audit
+        return load_cohort_audit_config, inspect_cohort_audit, "spatialmapkit.paired_cohort_audit_worker"
+    if kind == "paired_spatial_subquery_prepare":
+        from .paired_spatial_subquery import load_subquery_config, inspect_spatial_subquery
+        return load_subquery_config, inspect_spatial_subquery, "spatialmapkit.paired_spatial_subquery_worker"
+    if kind == "paired_assignment_transfer":
+        from .paired_assignment_transfer import load_assignment_transfer_config, inspect_assignment_transfer
+        return load_assignment_transfer_config, inspect_assignment_transfer, "spatialmapkit.paired_assignment_transfer_worker"
+    if kind == "random_unique_control":
+        from .random_unique_control import load_random_control_config, inspect_random_control
+        return load_random_control_config, inspect_random_control, "spatialmapkit.random_unique_control_worker"
+    if kind == "spatial_protein_pattern_evaluation":
+        from .spatial_protein_pattern_evaluation import load_pattern_evaluation_config, inspect_pattern_evaluation
+        return load_pattern_evaluation_config, inspect_pattern_evaluation, "spatialmapkit.spatial_protein_pattern_evaluation_worker"
+    if kind == "slidetags_split_prepare":
+        from .slidetags_split import load_split_config, inspect_split
+        return load_split_config, inspect_split, "spatialmapkit.slidetags_split_worker"
     if kind == "snare_control":
         from .snare_control import load_control_config, inspect_control
         return load_control_config, inspect_control, "spatialmapkit.snare_control_worker"
@@ -52,10 +94,68 @@ def operation_api(kind):
     if kind == "segmentation_spot_evaluation":
         from .spot_evaluation import load_spot_evaluation_config, inspect_spot_evaluation
         return load_spot_evaluation_config, inspect_spot_evaluation, "spatialmapkit.segmentation_spot_worker"
+    if kind == "segmentation_instance_evaluation":
+        from .segmentation_evaluation import load_segmentation_evaluation_config, inspect_segmentation_evaluation
+        return load_segmentation_evaluation_config, inspect_segmentation_evaluation, "spatialmapkit.segmentation_evaluation_worker"
+    if kind == "labelme_rasterization":
+        from .labelme_annotations import load_labelme_config, inspect_labelme
+        return load_labelme_config, inspect_labelme, "spatialmapkit.labelme_worker"
+    if kind == "image_crop_registration":
+        from .image_crop_registration import load_registration_config, inspect_registration
+        return load_registration_config, inspect_registration, "spatialmapkit.image_crop_registration_worker"
+    if kind == "visium_hd_region_prepare":
+        from .visium_hd_region import load_region_config, inspect_region
+        return load_region_config, inspect_region, "spatialmapkit.visium_hd_region_worker"
     raise ContractError("unknown registered operation")
 
 
 def declared_paths(kind, config):
+    if kind == "grid_tsv_audit":
+        return [config["source"], config["imported"], config["output"]]
+    if kind == "grid_tsv_stage":
+        return [config["source"], config["output"]]
+    if kind == "xenium_image_audit":
+        return [config[key] for key in ("source_image", "source_metadata", "spatialdata", "output")]
+    if kind == "xenium_image_stage":
+        return [config["archive"], config["output"]]
+    if kind == "modality_comparison":
+        return [config["output"], *config["reports"].values()]
+    if kind == "paired_reference_audit":
+        source, ref = Path(config["source"]), Path(config["reference"])
+        return [str(source), str(ref), config["output"],
+                *(str(source / x) for x in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")),
+                *(str(ref / f"reference_{x}.h5ad") for x in ("rna", "protein"))]
+    if kind == "paired_reference_prepare":
+        source = Path(config["source"])
+        children = [str(source / x) for x in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")] if source.is_dir() else []
+        return [str(source), config["output"], *children]
+    if kind == "paired_cohort_prepare":
+        paths = [config["output"]]
+        for sample in config["samples"]:
+            source = Path(sample["source"])
+            paths.extend([str(source), *(str(source / name) for name in
+                          ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz"))])
+        return paths
+    if kind == "paired_cohort_audit":
+        paths = [config["reference"], config["output"]]
+        for sample in config["samples"]:
+            source = Path(sample["source"])
+            paths.extend([str(source), *(str(source / name) for name in
+                          ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz"))])
+        paths.extend(str(Path(config["reference"]) / f"reference_{assay}.h5ad")
+                     for assay in ("rna", "protein"))
+        return paths
+    if kind == "paired_spatial_subquery_prepare":
+        return [config[key] for key in ("rna_source", "protein_source", "query_manifest", "output")]
+    if kind == "paired_assignment_transfer":
+        return [config[key] for key in ("mapping", "query_manifest", "paired_modality", "output")]
+    if kind == "random_unique_control":
+        return [config[key] for key in ("query_manifest", "reference_protein", "output")]
+    if kind == "spatial_protein_pattern_evaluation":
+        return [config[key] for key in ("predicted", "observed", "query_manifest", "output")]
+    if kind == "slidetags_split_prepare":
+        from .slidetags_split import source_files
+        return [config["source"], config["output"], *(str(x) for x in source_files(Path(config["source"]))) ]
     if kind in {"benchmark_run", "benchmark_evaluation"}:
         from .benchmark_ops import declared_benchmark_paths
         return declared_benchmark_paths(kind, config)
@@ -98,6 +198,16 @@ def declared_paths(kind, config):
             paths.extend(str(Path(config["prepared_model_bundle"]) / name) for name in ("source.json", "model.zip"))
     elif kind == "segmentation_spot_evaluation":
         paths.extend([config["labels"], config["positions"], config["scalefactors"]])
+    elif kind == "segmentation_instance_evaluation":
+        paths.extend(config[key] for key in ("prediction", "truth", "ambiguous_mask") if key in config)
+    elif kind == "labelme_rasterization":
+        paths.extend(config[key] for key in ("image", "annotation"))
+    elif kind == "image_crop_registration":
+        paths.extend(config[key] for key in ("source_image", "template_image"))
+    elif kind == "visium_hd_region_prepare":
+        paths.append(config["source"])
+        paths.extend(str(Path(config["source"]) / name) for name in
+                     ("filtered_feature_bc_matrix.h5", "tissue_positions.parquet", "scalefactors_json.json"))
     else:
         raise ContractError("unknown registered operation")
     return paths

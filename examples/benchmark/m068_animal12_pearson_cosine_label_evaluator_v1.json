@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "pearson",
+      "dataset_id": "M068_animal12_animal_held_out",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/m068_animal12_sparse_comparator_campaign_v1/pearson",
+      "label_truth": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/evaluator/animal12_annotation_truth_v1.json",
+      "label_truth_memory_mib": 512,
+      "mapping_memory_mib": 512
+    },
+    {
+      "case_id": "cosine",
+      "dataset_id": "M068_animal12_animal_held_out",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/m068_animal12_sparse_comparator_campaign_v1/cosine",
+      "label_truth": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/evaluator/animal12_annotation_truth_v1.json",
+      "label_truth_memory_mib": 512,
+      "mapping_memory_mib": 512
+    }
+  ]
+}
