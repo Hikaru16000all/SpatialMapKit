@@ -145,9 +145,16 @@ def test_dataset_catalog_exposes_unadmitted_spatial_citeseq_candidate():
     assert "image-to-GEO transform" in dataset["limitations"]
     assert "12 donor-identified paired GEX/CSP GEMs" in dataset["evidence"]
     assert "39,656 barcodes" in dataset["evidence"]
+    assert "282 named spatial features" in dataset["evidence"]
+    assert "171 non-control target-linked features" in dataset["evidence"]
+    assert "648,922 total counts" in dataset["evidence"]
     assert "no source-derived integer capacities" in dataset["limitations"]
     assert "spot_capacity acceptance" in dataset["limitations"]
     assert dataset["inputs"]["paired_reference_archive"].endswith("CITE-seq.zip")
+    assert dataset["inputs"]["spatial_antibody_supplement"].endswith(
+        "spatial_cite_antibody_supplement.xlsx"
+    )
+    assert "HUMAN_273 but contains 282 rows" in dataset["limitations"]
 
 
 def test_spatial_citeseq_candidate_path_audit_checks_registered_files(tmp_path):
