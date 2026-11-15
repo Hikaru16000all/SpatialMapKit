@@ -65,7 +65,7 @@ uv pip check --python runtime/core-wsl-py312/bin/python
 runtime/core-wsl-py312/bin/spatialmapkit methods
 ```
 
-The core check does not qualify optional method, MCP-host, platform or segmentation environments, and it does not complete the clean-environment user workflow. Exercise the bundled paired demo and its separate identity evaluator with:
+The core check does not qualify optional method or MCP-host environments, and it does not complete the clean-environment user workflow. The platform-reader and segmentation environments have separate hash-locked Linux/Python 3.12 dependencies; their current scope and verification are recorded in the platform and segmentation guides. Exercise the bundled paired demo and its separate identity evaluator with:
 
 ```bash
 runtime/core-wsl-py312/bin/spatialmapkit example NEW_DIRECTORY
