@@ -43,6 +43,14 @@ Reuse policy for the first release: inventory registered existing assets first; 
 
 The F2_1 raw-source and adapter evidence is in `PLATFORM_INGESTION.md`; the real-data mapping boundaries and acceptance state are in `IMPLEMENTATION_STATUS.md` and `REQUIREMENTS.md`.
 
+## Candidate screen: SpaTrio for spot-capacity assignment (2026-11-15)
+
+SpaTrio was reviewed against the existing spot-capacity contract before starting a run. The official upstream revision is `65b6a88707b1b94d8adbbbf01a06e79a916b8bc3` (2024-10-02); the only local copy inspected is an older read-only archive, so this source has not been admitted or vendored into SpatialMapKit. Its `ot_alignment` computes a fused Gromov-Wasserstein transport plan from spot expression dissimilarity and spatial-spot/reference-embedding graphs. The documented input therefore includes a reference low-dimensional embedding and cell-type metadata, alongside spot coordinates and expression.
+
+SpaTrio's `assign_coord` applies `expected_num` after transport, estimates type-specific counts by NNLS from spot expression, then selects candidates from the OT scores. It first removes repeated reference cells by retaining their highest-scoring row. This is a materially different assignment procedure from SpatialMapKit's exact capacity decoder and must be audited for complete fill and feasibility before it could satisfy the toolkit contract. Supplying synthetic labels or silently substituting another decoder would change the method interpretation.
+
+Decision: do not start a SpaTrio mapping job. The method is based on FGW optimal transport, so it would not close the current need for a mechanism-complementary route alongside SWOT; its required embedding/type inputs are also not established for an eligible existing case. Preserve it as a screened candidate, not a recommendation. Continue qualification work with the already integrated Tangram model-based route, using an evaluation design that excludes training features from measured RNA evaluation and does not treat the DBiT-Plus reference-derived CODEX labels as independent truth. This screening decision is based on source inspection, not comparative performance.
+
 ## Proposed decision
 
 Recommended: add a versioned **task kind** above the existing method interface. Keep unique identity assignment unchanged as one task. Add separate task contracts only when their evaluators, truth types, input direction and output semantics are defined. Start with label transfer only if an existing dataset supplies labels that can be held out without leaking marker genes; start spot deconvolution with independent or controlled mixture truth. Keep one result table per task family and do not emit a universal winner.
