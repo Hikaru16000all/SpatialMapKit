@@ -97,3 +97,7 @@ The remote Tangram supervisor, campaign worker and training worker (PIDs 49175, 
 ### GSE311609 additional query-axis exclusions (2026-11-15)
 
 The complete official GSM9509145 L1 and GSM9509151 L5 cell-feature matrices contain 73,040 and 50,157 barcodes, respectively, against the 35,954-cell lung reference pool. Both samples are infeasible for the complete-axis `cell_unique` contract; no mappings or other-layer downloads were performed. Their source matrices and exact axis counts are recorded in `METHOD_SELECTION.md`. GSE311609 remains unresolved at the study level because other samples and donor-reference pairing have not been qualified.
+
+### GSE311609 L3 transfer budget stop (2026-11-15)
+
+GSM9509149's official GEO directory entry lists an 8,762,373-byte L3 cell-feature matrix. A 600-second single-file transfer acquired about 1.0 MB in 90 seconds; the measured rate projected more than 12 minutes, so it was terminated and the partial file removed. No complete axis, feasibility decision, intake, or mapping exists for this sample. Treat this solely as an access-budget stop. GSE311609 remains unresolved; another attempt requires a materially faster authorized source.
