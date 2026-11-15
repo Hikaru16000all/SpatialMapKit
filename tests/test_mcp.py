@@ -141,9 +141,13 @@ def test_dataset_catalog_exposes_unadmitted_spatial_citeseq_candidate():
     assert dataset["identity_truth"] is False
     assert dataset["capacity_truth"] is False
     assert dataset["qualification"] == "unadmitted_candidate_not_for_recommendation"
-    assert "20 vs 25 micrometre pitch" in dataset["limitations"]
+    assert "25-micrometre pixel pitch" in dataset["evidence"]
+    assert "image-to-GEO transform" in dataset["limitations"]
+    assert "12 donor-identified paired GEX/CSP GEMs" in dataset["evidence"]
+    assert "39,656 barcodes" in dataset["evidence"]
     assert "no source-derived integer capacities" in dataset["limitations"]
     assert "spot_capacity acceptance" in dataset["limitations"]
+    assert dataset["inputs"]["paired_reference_archive"].endswith("CITE-seq.zip")
 
 
 def test_spatial_citeseq_candidate_path_audit_checks_registered_files(tmp_path):
