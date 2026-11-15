@@ -78,6 +78,8 @@ python -m pip check
 ```
 
 The tested Linux lock targets x86_64 manylinux_2_28. Use `scripts/run_runtime.sh tangram-py312-v1 ...` on gs150 to keep model caches and temporary writes inside the project root. Tangram remains experimental: see its adaptation note and the recorded synthetic identity counterexample below.
+SWOT is an unqualified spot-capacity candidate, not a recommended route. Its pinned source and glibc compatibility review are documented in [docs/SWOT_CANDIDATE_ADAPTATION.md](docs/SWOT_CANDIDATE_ADAPTATION.md); the isolated Python 3.9 dependency input and resolved lock are environments/swot-linux-py39.in and environments/swot-linux-py39.lock. This runtime substitutes CPU-only PyTorch 2.5.1 for upstream 2.7.0 because gs150 runs GLIBC 2.27. Installation and native API compatibility are still pending; do not use this environment for benchmark results until that note is updated with passing evidence.
+
 scVI is another optional, isolated experimental runtime. Its scvi-tools 1.2.1 dependency requires NumPy below 2, so it has a separate pinned CPU lock and environment:
 
 ```bash
