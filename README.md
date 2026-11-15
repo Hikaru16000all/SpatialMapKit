@@ -19,7 +19,7 @@ Pearson and cosine are transparent reference comparators, **not certified best-p
 
 ## Run from source
 
-The Linux Python 3.12 core set is pinned in `environments/core-linux-py312.lock` and was installed into a fresh isolated WSL2 environment on 2026-11-13; `uv pip check` passed. The environment was rechecked on 2026-11-14. The lock targets x86_64 manylinux_2_28, including h5py 3.15.1. Platform and segmentation runtimes have separate requirements and are not covered by this core lock.
+The Linux Python 3.12 core set is pinned in `environments/core-linux-py312.lock` and was installed into a fresh isolated WSL2 environment on 2026-11-13; `uv pip check` passed. The environment was rechecked on 2026-11-14. The lock targets x86_64 manylinux_2_28, including h5py 3.15.1. Platform readers and segmentation have separate environments. The platform environment has its own hash-locked dependency set; the segmentation and Bin2cell runtimes remain separate.
 
 Install the locked core on Linux:
 
@@ -32,6 +32,17 @@ python -m pip check
 python -m spatialmapkit methods
 python -m spatialmapkit tasks
 python -m spatialmapkit datasets
+```
+
+Install the optional Linux platform-reader environment separately. This lock covers the tested SpatialData reader stack, not all native layers in the support matrix and not the separate Bin2cell runtime:
+
+```bash
+uv venv --python 3.12 runtime/platform-py312
+uv pip sync --python runtime/platform-py312/bin/python --require-hashes \
+  environments/platform-linux-py312.lock
+uv pip install --python runtime/platform-py312/bin/python \
+  --no-deps --no-build-isolation -e .
+uv pip check --python runtime/platform-py312/bin/python
 ```
 
 Check only the files explicitly registered for one existing dataset. This does not recurse through directories, read file contents, or download anything; `examples/` and `skills/` paths resolve under the detected `source/` checkout (or `--project-root`), while dataset/output paths resolve under `--data-root`. Absolute external paths remain unchecked unless `--allow-external` is supplied, and are still limited to the catalog's fixed read-only external roots. The result reports path presence only, not content validity or benchmark eligibility:

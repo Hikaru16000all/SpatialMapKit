@@ -1,5 +1,8 @@
 # Direct and ABI-sensitive pins for the project-owned Linux platform environment.
-# Full transitive freeze is captured after successful import validation.
+# The generated, hash-locked transitive environment is in
+# platform-linux-py312.lock. It has been installed from this file in a clean
+# Linux/Python 3.12 environment and passed platform import and focused tests.
+# Bin2cell is a separate pinned runtime and is not covered by this environment.
 numpy==2.0.2
 scipy==1.14.1
 anndata==0.12.16
