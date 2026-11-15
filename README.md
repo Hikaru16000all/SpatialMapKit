@@ -54,7 +54,7 @@ spatialmapkit audit-dataset-paths her2st_A1_spot_capacity --data-root /data/linz
 
 The h5py 3.15.1 pin has a CPython 3.12 Linux wheel on [PyPI](https://pypi.org/project/h5py/3.15.1/). `--only-binary=:all:` makes installation fail clearly if a compatible wheel is unavailable instead of compiling native dependencies implicitly. The editable install uses the setuptools version pinned in the lock.
 
-The current Linux core lock was installed into a fresh isolated WSL2 CPython 3.12.16 environment on 2026-11-13; all locked/project packages installed, `uv pip check` passed, and the CLI registry commands ran. Repeat this installation after changing the lock. If the distribution does not provide Python 3.12, `uv` can install it without changing the system Python:
+The hash-locked Linux core set was installed from scratch into isolated WSL2 CPython 3.12.16 on 2026-11-15; `uv pip check` passed. The paired cell example, independent identity evaluator and spot-capacity example also completed against source commit `9381c83` with clean run manifests. These examples verify the packaged workflow and are not biological evidence. Repeat this installation after changing the lock. If the distribution does not provide Python 3.12, `uv` can install it without changing the system Python:
 
 ```bash
 uv python install 3.12
@@ -67,7 +67,7 @@ uv pip check --python runtime/core-wsl-py312/bin/python
 runtime/core-wsl-py312/bin/spatialmapkit methods
 ```
 
-The core check does not qualify optional method or MCP-host environments, and it does not complete the clean-environment user workflow. The platform-reader and segmentation environments have separate hash-locked Linux/Python 3.12 dependencies; their current scope and verification are recorded in the platform and segmentation guides. Exercise the bundled paired demo and its separate identity evaluator with:
+The clean core workflow does not qualify optional method or MCP-host environments, establish biological accuracy, or exercise a user's real data. The platform-reader and segmentation environments have separate hash-locked Linux/Python 3.12 dependencies; their current scope and verification are recorded in the platform and segmentation guides. The bundled paired cell demo and its separate identity evaluator use:
 
 ```bash
 runtime/core-wsl-py312/bin/spatialmapkit example NEW_DIRECTORY
