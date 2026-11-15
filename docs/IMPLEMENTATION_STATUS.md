@@ -89,3 +89,11 @@ At 14:57 UTC, a fresh remote process check confirmed that the supervisor, campai
 ### NMSC supplement access recheck (2026-11-15)
 
 The publisher-linked PMC article identifies NIHMS2203300 Supplement 1 as the methodology-sorted clinical sample table and Supplement 7 as the Xenium TMA-core table. Direct requests to both official PMC attachment URLs returned browser-check HTML in place of XLSX files. The Europe PMC supplementary-file endpoint returned an explicit `Article with id PMC13637808 is not open access` response. No supplement workbook or Xenium matrix was retained or acquired, and no sample crosswalk was asserted. The NMSC sample-pairing gate remains open pending an openly accessible authoritative crosswalk or author-provided evidence.
+
+### Active scientific job recheck (2026-11-15 15:31 UTC)
+
+The remote Tangram supervisor, campaign worker and training worker (PIDs 49175, 49315 and 49723) remained live after 8 hours 42 minutes. The Tangram worker used 90.4% CPU and approximately 9.2 GiB RSS. Its log still ended at `Begin training with 7722 genes and rna_count_based density_prior in cells mode...`; there was no terminal outcome or evaluator result. Preserve the declared 90,060-second run without duplication or code synchronization.
+
+### GSE311609 additional query-axis exclusions (2026-11-15)
+
+The complete official GSM9509145 L1 and GSM9509151 L5 cell-feature matrices contain 73,040 and 50,157 barcodes, respectively, against the 35,954-cell lung reference pool. Both samples are infeasible for the complete-axis `cell_unique` contract; no mappings or other-layer downloads were performed. Their source matrices and exact axis counts are recorded in `METHOD_SELECTION.md`. GSE311609 remains unresolved at the study level because other samples and donor-reference pairing have not been qualified.
