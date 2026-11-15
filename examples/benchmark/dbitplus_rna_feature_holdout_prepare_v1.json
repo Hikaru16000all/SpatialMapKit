@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "spatial_source": "../../../data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/spatial.h5ad",
+  "reference_source": "../../../data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
+  "dataset_id": "GSE308167_GSM9239734",
+  "feature_seed": 20261115,
+  "holdout_fraction": 0.2,
+  "output": "../../../outputs/dbitplus_rna_feature_holdout_v3",
+  "budget": {
+    "memory_gib": 48,
+    "disk_gib": 15,
+    "threads": 1,
+    "timeout_seconds": 900,
+    "max_output_gib": 12
+  }
+}

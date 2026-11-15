@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "predicted": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v2/tangram_protein_transfer_clean_v1/transferred_protein.h5ad",
+  "observed": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/prepared_v1/evaluator_protein.h5ad",
+  "query_manifest": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/query_manifest.json",
+  "output": "/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v2/tangram_spatial_protein_evaluation_clean_v1",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 1
+  }
+}

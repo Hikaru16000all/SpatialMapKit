@@ -39,7 +39,9 @@ def _query_ids(path):
         manifest = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception as exc:
         raise ContractError(f"invalid frozen query manifest: {exc}") from exc
-    ids = manifest.get("query_ids") if isinstance(manifest, dict) else None
+    if not isinstance(manifest, dict):
+        raise ContractError("random control query manifest must be a JSON object")
+    ids = manifest.get("query_ids")
     if (manifest.get("schema_version") != 1 or manifest.get("status") != "frozen_coordinate_only_split"
             or manifest.get("task") != "cell_unique" or not isinstance(ids, list) or not ids
             or manifest.get("query_sample_size") != len(ids)):

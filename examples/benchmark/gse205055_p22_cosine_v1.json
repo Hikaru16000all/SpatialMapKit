@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "cosine",
+  "spatial": "/data/linzishu/spatialmapkit/data/gse205055_additional_sections_v1/P22_whole_hemisphere/spatialmapkit_import_v1/spatial.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/data/gse205055_p21_primary_spatial_atac_v1/reference/scRNA.h5ad",
+  "paired_modalities": {
+    "atac": "/data/linzishu/spatialmapkit/data/gse205055_p21_primary_spatial_atac_v1/reference/scATAC_repaired.h5ad"
+  },
+  "output": "/data/linzishu/spatialmapkit/outputs/gse205055_p22_whole_hemisphere_cosine_v1",
+  "budget": {
+    "memory_gib": 128,
+    "disk_gib": 16,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 12
+  }
+}

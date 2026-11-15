@@ -170,6 +170,47 @@ def test_spot_capacity_transfer_is_summed_by_spot_for_auxiliary_evaluation(tmp_p
         evaluate_modality(predicted_path, observed_path, evidence="paired_measured_modality")
 
 
+def test_generic_feature_holdout_evaluates_only_frozen_evaluator_features(tmp_path):
+    prediction = ad.AnnData(sparse.csr_matrix([[3., 1., 7.], [0., 4., 2.], [2., 5., 9.]]),
+        obs=pd.DataFrame(index=["assignment:0", "assignment:1", "assignment:2"]),
+        var=pd.DataFrame(index=["g2", "g1", "g3"]))
+    prediction.obs["spatial_id"] = ["s2", "s1", "s3"]
+    prediction.uns["spatialmapkit_transfer"] = {
+        "generated_values": False, "value_semantics": "selected_original_measurements",
+        "task": "cell_unique", "feature_holdout": {
+            "operation": "spatial_feature_holdout_prepare", "schema_version": 1,
+            "dataset_id": "toy", "role": "mapping_input_spatial_training_features",
+            "feature_seed": 17, "holdout_fraction": 0.34,
+            "training_feature_ids": ["g1", "g2"], "heldout_feature_ids": ["g3"],
+            "mapping_input_forbidden": False}}
+    prediction.uns["spatialmapkit_assignment"] = {"shared_features": ["g1", "g2"]}
+    prediction_path = tmp_path / "generic_holdout_prediction.h5ad"
+    prediction.write_h5ad(prediction_path)
+
+    observed = ad.AnnData(sparse.csr_matrix([[2.], [9.], [7.]]),
+        obs=pd.DataFrame(index=["s1", "s3", "s2"]), var=pd.DataFrame(index=["g3"]))
+    observed.uns["spatialmapkit_feature_holdout"] = {
+        "operation": "spatial_feature_holdout_prepare", "schema_version": 1,
+        "dataset_id": "toy", "role": "evaluator_only_spatial_features",
+        "feature_seed": 17, "holdout_fraction": 0.34,
+        "training_feature_ids": ["g1", "g2"], "heldout_feature_ids": ["g3"],
+        "mapping_input_forbidden": True}
+    observed_path = tmp_path / "generic_holdout_truth.h5ad"
+    observed.write_h5ad(observed_path)
+
+    report = evaluate_modality(prediction_path, observed_path, evidence="heldout_features")
+    assert report["feature_ids"] == ["g3"]
+    assert report["feature_holdout_dataset_id"] == "toy"
+    assert report["mean_pearson"] == pytest.approx(1)
+    assert report["mse"] == 0
+
+    prediction.uns["spatialmapkit_assignment"]["shared_features"] = ["g1", "g3"]
+    prediction.write_h5ad(tmp_path / "leaked_holdout_prediction.h5ad")
+    with pytest.raises(ContractError, match="frozen mapping and evaluator split provenance"):
+        evaluate_modality(tmp_path / "leaked_holdout_prediction.h5ad", observed_path,
+                          evidence="heldout_features")
+
+
 def test_modality_evaluation_rejects_missing_axes_generated_claims_and_budget(tmp_path):
     predicted, measured = make_pair(tmp_path)
     measured[:, :2].write_h5ad(tmp_path / "partial.h5ad")

@@ -30,7 +30,7 @@ def stop_tree(process):
 
 
 def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", inspection=None):
-    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker", "spatialmapkit.morphology_worker", "spatialmapkit.gex_grid_worker", "spatialmapkit.segmentation_worker", "spatialmapkit.segmentation_spot_worker", "spatialmapkit.segmentation_evaluation_worker", "spatialmapkit.labelme_worker", "spatialmapkit.image_crop_registration_worker", "spatialmapkit.xenium_image_stage_worker", "spatialmapkit.xenium_image_audit_worker", "spatialmapkit.visium_hd_region_worker", "spatialmapkit.slidetags_split_worker", "spatialmapkit.grid_tsv_stage_worker", "spatialmapkit.grid_tsv_audit_worker", "spatialmapkit.paired_reference_worker", "spatialmapkit.paired_audit_worker", "spatialmapkit.paired_cohort_worker", "spatialmapkit.paired_cohort_audit_worker", "spatialmapkit.paired_spatial_subquery_worker", "spatialmapkit.paired_assignment_transfer_worker", "spatialmapkit.random_unique_control_worker", "spatialmapkit.spatial_protein_pattern_evaluation_worker", "spatialmapkit.modality_comparison_worker", "spatialmapkit.snare_control_worker", "spatialmapkit.benchmark_run_worker", "spatialmapkit.benchmark_evaluation_worker", "spatialmapkit.feature_link_worker", "spatialmapkit.multiome_reference_worker", "spatialmapkit.spatial_atac_truth_worker", "spatialmapkit.dbitplus_worker", "spatialmapkit.spot_rna_holdout_worker"}:
+    if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker", "spatialmapkit.morphology_worker", "spatialmapkit.gex_grid_worker", "spatialmapkit.segmentation_worker", "spatialmapkit.segmentation_spot_worker", "spatialmapkit.segmentation_evaluation_worker", "spatialmapkit.labelme_worker", "spatialmapkit.image_crop_registration_worker", "spatialmapkit.xenium_image_stage_worker", "spatialmapkit.xenium_image_audit_worker", "spatialmapkit.visium_hd_region_worker", "spatialmapkit.slidetags_split_worker", "spatialmapkit.grid_tsv_stage_worker", "spatialmapkit.grid_tsv_audit_worker", "spatialmapkit.paired_reference_worker", "spatialmapkit.paired_audit_worker", "spatialmapkit.paired_cohort_worker", "spatialmapkit.paired_cohort_audit_worker", "spatialmapkit.paired_spatial_subquery_worker", "spatialmapkit.paired_assignment_transfer_worker", "spatialmapkit.spatial_feature_holdout_worker", "spatialmapkit.spot_rna_holdout_worker", "spatialmapkit.random_unique_control_worker", "spatialmapkit.spatial_protein_pattern_evaluation_worker", "spatialmapkit.modality_comparison_worker", "spatialmapkit.snare_control_worker", "spatialmapkit.benchmark_run_worker", "spatialmapkit.benchmark_evaluation_worker", "spatialmapkit.feature_link_worker", "spatialmapkit.multiome_reference_worker", "spatialmapkit.spatial_atac_truth_worker", "spatialmapkit.dbitplus_worker"}:
         raise ValueError("unregistered bounded operation worker")
     if inspection is None:
         inspect_run(config)
@@ -58,9 +58,14 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
         if hasattr(root, "cpu_affinity"):
             try:
                 available_cpus = root.cpu_affinity()
-                root.cpu_affinity(available_cpus[:budget.threads])
-                affinity = root.cpu_affinity()
-                affinity_status = "enforced"
+                if available_cpus:
+                    # Spread concurrent workers instead of pinning each to the first CPU.
+                    start = process.pid % len(available_cpus)
+                    selected = [available_cpus[(start + offset) % len(available_cpus)]
+                                for offset in range(min(budget.threads, len(available_cpus)))]
+                    root.cpu_affinity(selected)
+                    affinity = root.cpu_affinity()
+                    affinity_status = "enforced"
             except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
                 affinity_status = "unavailable_or_worker_exited"
         while process.poll() is None:

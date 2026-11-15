@@ -1,0 +1,18 @@
+# Derived from official SWOT commit cb364d2e3716bea606b79ff2ea54f0a07a3db477 requirements.
+# Runtime-only adaptation: PyTorch 2.7.0 requires glibc 2.28; gs150 runs glibc 2.27.
+# Pin CPU-only PyTorch 2.5.1 to match the validated Tangram runtime ABI.
+anndata==0.10.8
+networkx==3.2.1
+numpy==1.26.4
+pandas==2.2.2
+Requests==2.32.3
+scanpy==1.10.2
+scikit_learn==1.5.1
+scipy==1.13.1
+setuptools==69.5.1
+umap_learn==0.5.6
+louvain==0.8.2
+leidenalg==0.10.2
+POT==0.9.4
+torch==2.5.1+cpu
+wheel==0.45.1

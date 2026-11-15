@@ -131,6 +131,9 @@ def transfer_paired(result, modality, *, modality_name, paired_reference_ids=Non
     selected.uns["spatialmapkit_transfer"] = {"modality": modality_name,
         "value_semantics": "selected_original_measurements", "generated_values": False,
         "task": result.task, "expected_spatial_ids": spatial_units}
+    selected.uns["spatialmapkit_assignment"] = dict(result.provenance)
+    if "feature_holdout" in result.provenance:
+        selected.uns["spatialmapkit_transfer"]["feature_holdout"] = result.provenance["feature_holdout"]
     feature_split = modality.uns.get("spatialmapkit_feature_split")
     if isinstance(feature_split, dict):
         selected.uns["spatialmapkit_transfer"].update(

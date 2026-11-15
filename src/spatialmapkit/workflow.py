@@ -161,6 +161,22 @@ def inspect_run(config):
     if not output.parent.is_dir():
         raise ContractError("create/select an existing output parent")
     resource = preflight(estimated, Budget(**config.get("budget", {})), output.parent)
+    if config["method"] == "native_score_graph":
+        # Validate native edge axes only after the conservative archive-size estimate
+        # has passed the resource gate, since loading a compressed graph materializes it.
+        with np.load(Path(config["score_graph"]) / "edges.npz", allow_pickle=False) as archive:
+            if set(archive.files) != {"row_indices", "column_indices", "scores"}:
+                raise ContractError("unexpected sparse edge fields")
+            edge_rows = archive["row_indices"]
+            edge_columns = archive["column_indices"]
+            edge_scores = archive["scores"]
+        if (edge_rows.ndim != 1 or edge_columns.shape != edge_rows.shape
+                or edge_scores.shape != edge_rows.shape
+                or edge_rows.dtype.kind not in "iu" or edge_columns.dtype.kind not in "iu"
+                or (edge_rows < 0).any() or (edge_rows >= ns).any()
+                or (edge_columns < 0).any() or (edge_columns >= nr).any()
+                or not np.isfinite(edge_scores).all()):
+            raise ContractError("sparse edge arrays do not match the frozen input axes or contain invalid scores")
     return dict(resource, spatial_shape=[ns, gs], reference_shape=[nr, gr])
 
 
@@ -236,6 +252,28 @@ def execute(config):
             provenance["feature_split"] = feature_split
             if "rna" not in config.get("paired_modalities", {}):
                 raise ContractError("frozen spot RNA feature-split inputs require the held-out paired RNA transfer source")
+        feature_holdout = spatial.uns.get("spatialmapkit_feature_holdout")
+        if feature_holdout is not None:
+            if not isinstance(feature_holdout, dict):
+                raise ContractError("mapping input feature holdout metadata is malformed")
+            training_features = list(feature_holdout.get("training_feature_ids", ()))
+            heldout_features = list(feature_holdout.get("heldout_feature_ids", ()))
+            if (feature_holdout.get("operation") != "spatial_feature_holdout_prepare"
+                    or feature_holdout.get("role") != "mapping_input_spatial_training_features"
+                    or training_features != genes
+                    or set(training_features).intersection(heldout_features)):
+                raise ContractError("mapping input feature holdout metadata does not match its exact scoring feature axis")
+            provenance["feature_holdout"] = {
+                "operation": str(feature_holdout["operation"]),
+                "schema_version": int(feature_holdout["schema_version"]),
+                "dataset_id": str(feature_holdout["dataset_id"]),
+                "role": str(feature_holdout["role"]),
+                "feature_seed": int(feature_holdout["feature_seed"]),
+                "holdout_fraction": float(feature_holdout["holdout_fraction"]),
+                "training_feature_ids": training_features,
+                "heldout_feature_ids": heldout_features,
+                "source_path": str(feature_holdout["source_path"]),
+                "mapping_input_forbidden": bool(feature_holdout["mapping_input_forbidden"])}
         if config["method"] == "native_score_graph":
             from .score_io import read_score_graph
             from .sparse_matching import assign_sparse_cells, assign_sparse_spots

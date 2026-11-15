@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "task": "spot_capacity",
+  "method": "native_score_graph",
+  "spatial": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/st.sanitized.h5ad",
+  "reference": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/sc.sanitized.h5ad",
+  "output": "/data/linzishu/spatialmapkit/outputs/her2st_a1_spot_swot_dense_v1",
+  "capacity_file": "/data/linzishu/explore/core_15x24_mapping_campaign_v1_20261006_v0108_retry/sections/HER2ST__A1/prepared/_inputs/real_input_adapter/base_sanitized/full_method_frozen_capacity.csv",
+  "capacity_dataset_id": "HER2ST",
+  "capacity_slice_id": "A1",
+  "capacity_split_id": "all_shared",
+  "budget": {
+    "memory_gib": 16,
+    "disk_gib": 4,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 4
+  },
+  "score_graph": "/data/linzishu/spatialmapkit/outputs/her2st_a1_spot_swot_native_v1/score_graph"
+}

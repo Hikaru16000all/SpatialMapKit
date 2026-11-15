@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "source_fragments": "../../../data/gse205055_additional_sections_v1/source/GSM6758285_MouseBrain_20um_100barcodes_ATAC_fragments.tsv.gz",
+  "spatial_query": "../../../data/gse205055_additional_sections_v1/P22_whole_hemisphere/spatialmapkit_import_v1/spatial.h5ad",
+  "peak_registry": "../../../data/gse205055_p21_primary_spatial_atac_v1/reference/mousedevvis_mm10_500bp_v1_p14.fixed_tile_registry.tsv",
+  "barcode_suffix": "-1",
+  "output": "../../../data/gse205055_additional_sections_v1/P22_whole_hemisphere/evaluator/atac_truth_v1",
+  "dataset_id": "gse205055_p22_whole_hemisphere_spatial_atac_candidate",
+  "peak_registry_id": "mousedevvis_mm10_500bp_v1_p14",
+  "genome_build": "mm10",
+  "tile_size": 500,
+  "budget": {
+    "memory_gib": 64,
+    "disk_gib": 8,
+    "threads": 1,
+    "timeout_seconds": 7200,
+    "max_output_gib": 50
+  }
+}
