@@ -81,3 +81,7 @@ The 14-package core lock now also includes artifact hashes. A new isolated WSL2 
 
 In the same isolated hash-locked WSL2 core environment, `spatialmapkit.inspect_operation` and `run_operation` completed fresh synthetic `cell_unique` and `spot_capacity` fixtures at commit `3714b5c302d0f03d7dc97d1f31f2f28c8dfcf907` with `worktree_dirty=false`. The cell fixture produced six distinct assignments and separate direct-truth metrics scored 6/6; the spot fixture filled capacities `[2, 0, 1]` with three distinct reference IDs and wrote the paired ATAC transfer file. Both mapping operation results recorded `truth_read=false`. Outputs and run manifests are under `/tmp/spatialmapkit-python-api-acceptance-c6r6muou/`. This closes the core Python API wiring for the two synthetic tasks, not scientific accuracy or admitted-real-data user workflow acceptance.
 
+
+### Tangram live-job recheck (2026-11-15)
+
+At 14:57 UTC, a fresh remote process check confirmed that the supervisor, campaign worker and Tangram worker (PIDs 49175, 49315 and 49723) were still running after about 8 hours 8 minutes. The Tangram process used 90.3% CPU and 10.2 GiB RSS. Its worker log still ended at `Begin training with 7722 genes and rna_count_based density_prior in cells mode...`; no training completion, campaign outcome or evaluator result existed. The bounded run remains active and unresolved. Preserve the job without a duplicate or code synchronization. After a terminal outcome, inspect the effective feature list before running the frozen held-out evaluation once.
