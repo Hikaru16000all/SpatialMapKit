@@ -332,7 +332,8 @@ def test_stereoseq_read_square_bin_option_must_be_boolean(tmp_path):
 
 
 def test_xenium_polygon_annotation_requires_complete_id_agreement():
-    import geopandas as gpd
+    gpd = pytest.importorskip("geopandas", reason="Xenium polygon annotation requires the optional platform environment")
+    pytest.importorskip("spatialdata", reason="Xenium polygon annotation requires the optional platform environment")
     from shapely.geometry import box
     from spatialdata import SpatialData
     from spatialdata.models import ShapesModel, TableModel
