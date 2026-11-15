@@ -130,6 +130,54 @@ def test_worker_rejects_too_few_supported_references_before_scoring(tmp_path):
     assert not (tmp_path / "run/mapping.json").exists()
 
 
+def test_tangram_rejects_zero_profile_query_before_native_method_runs(tmp_path):
+    path = make_case(tmp_path)
+    spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
+    spatial.X[0, :] = 0
+    spatial.write_h5ad(tmp_path / "spatial.h5ad")
+    config = json.loads(path.read_text())
+    config.update(method="tangram", method_parameters={})
+    path.write_text(json.dumps(config))
+
+    with pytest.raises(InfeasibleMapping, match="1 spatial unit requiring assignment"):
+        execute(load_config(path))
+    failure = json.loads((tmp_path / "run/failure.json").read_text())
+    assert "s1" in failure["message"]
+    assert not (tmp_path / "run/mapping.json").exists()
+
+
+def test_zero_capacity_spot_with_empty_profile_is_exempt_but_recorded(tmp_path):
+    path = make_case(tmp_path)
+    spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
+    spatial.X[0, :] = 0
+    spatial.write_h5ad(tmp_path / "spatial.h5ad")
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", capacities=[0, 1], capacity_source="user", output="zero_capacity_run")
+    path.write_text(json.dumps(config))
+
+    result = execute(load_config(path))
+    mapping = json.loads((tmp_path / "zero_capacity_run/mapping.json").read_text())
+    assert result["status"] == "completed"
+    assert [row["spatial_id"] for row in mapping["assignments"]] == ["s2"]
+    assert mapping["provenance"]["input_profile_support"]["zero_capacity_spatial_rows_exempted"] == 1
+
+
+def test_zero_profile_reference_rejected_before_native_method_runs(tmp_path):
+    path = make_case(tmp_path)
+    reference = ad.read_h5ad(tmp_path / "reference.h5ad")
+    reference.X[0, :] = 0
+    reference.write_h5ad(tmp_path / "reference.h5ad")
+    config = json.loads(path.read_text())
+    config.update(method="tangram", method_parameters={})
+    path.write_text(json.dumps(config))
+
+    with pytest.raises(InfeasibleMapping, match="1 reference cell has no measured values"):
+        execute(load_config(path))
+    failure = json.loads((tmp_path / "run/failure.json").read_text())
+    assert "r1" in failure["message"]
+    assert not (tmp_path / "run/mapping.json").exists()
+
+
 def test_storage_estimate_reads_sparse_entries_and_full_axes(tmp_path):
     matrix = sparse.csr_matrix(([3., 4.], ([0, 2], [10, 20])), shape=(3, 100))
     ad.AnnData(matrix).write_h5ad(tmp_path / "sparse.h5ad")

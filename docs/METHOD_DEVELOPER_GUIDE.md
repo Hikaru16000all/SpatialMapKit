@@ -8,6 +8,8 @@ This interface supports `cell_unique` and `spot_capacity`. For `cell_unique`, ev
 
 The interface never executes arbitrary plugin code. Developers install and run their method in a separate, pinned environment, then pass its output to SpatialMapKit. The toolkit records producer-declared provenance and validates the score graph; producer declarations are not an independent attestation of upstream source or training behavior.
 
+Built-in expression-based routes fail before scoring when a spatial unit that needs assignment or any reference candidate has no observed value on the shared matching-feature axis. The zero-capacity spatial rows in `spot_capacity` are exempt. External score-graph producers must apply their method's own input-coverage rules, preserve the full declared axes, and represent unsupported pairs with absent edges rather than synthetic scores.
+
 ## Build and use a score graph
 
 Start with the bundled H5AD producer to understand the input axes, score graph format, resource bound, and provenance fields:

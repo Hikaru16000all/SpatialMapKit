@@ -10,6 +10,7 @@ An independent research-quality toolkit for mapping users and mapping-method dev
 
 - Cell task: every measured/reconstructed spatial cell selects one distinct, observed reference cell. Reference leftovers are allowed. Infeasible support or insufficient reference cells fails without fabricated edges, copying or silent pool reduction.
 - Spot task: integer capacity-constrained assignment is separate; multiple distinct reference cells may occupy a spot. Capacity provenance is explicit and hidden evaluation truth cannot be production input.
+- Built-in expression-based routes require observed values on the shared matching-feature axis for every spatial unit that requires assignment and every reference candidate. Fail explicitly and retain the affected IDs; do not drop or synthesize rows. A declared zero-capacity spot requires no expression profile for assignment.
 - RNA, ATAC and antibody-panel/spatial-protein workflows are all first-release requirements. Unique identities are selected before transferring paired measured modalities. Generated values are auxiliary and never called original measurements.
 - Preserve native scores/support and disclose independent unique decoding or other adaptations. Native hard assignments must be validated rather than replaced silently.
 - Subcellular data uses an appropriate reconstruction workflow (Bin2cell for qualified Visium HD inputs); reconstructed cells retain source-bin and segmentation provenance.

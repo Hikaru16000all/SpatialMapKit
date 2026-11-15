@@ -126,6 +126,7 @@ spatialmapkit submit examples/benchmark/gse308167_spot_rna_holdout_tangram_v1.js
 ## 7. Common failure messages
 
 - **Not enough reference cells or infeasible support:** verify the task units, full reference axis and native method support. Correct the inputs or method; do not duplicate references or silently reduce the query.
+- **No observed values on the shared matching-feature axis:** the mapping method cannot use a required spatial unit or reference candidate without an expression profile. Check source counts and the feature link, then correct the source or prepare a scientifically justified new feature axis. Do not drop the row or fill it with synthetic counts. Zero-capacity spots are exempt because they receive no assignment.
 - **Capacity missing, invalid or from `benchmark_truth`:** supply one nonnegative integer capacity per spot from an allowed, documented source and rerun inspection.
 - **Missing paired IDs or feature mismatch:** repair the input pairing or create a reviewed explicit feature link. Do not align by row order or guess aliases.
 - **Transfer audit fails:** stop evaluation; the transferred matrix does not match the selected reference values by stable ID.

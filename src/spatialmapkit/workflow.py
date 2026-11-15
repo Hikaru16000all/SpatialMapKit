@@ -12,7 +12,7 @@ import numpy as np
 
 from . import __version__
 from .data import common_expression, matrix_shape, matrix_storage, read_matrix, transfer_paired
-from .errors import ContractError
+from .errors import ContractError, InfeasibleMapping
 from .matching import assign_cells, assign_spots
 from .methods import correlation_scores, require_candidate_rows
 from .resources import Budget, estimate_dense, preflight
@@ -22,6 +22,40 @@ def write_json(path, value):
     with Path(path).open("x", encoding="utf-8") as stream:
         json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
         stream.write("\n")
+
+
+def _require_observed_profiles(spatial_matrix, reference_matrix, spatial_ids,
+                               reference_ids, required_spatial):
+    """Reject required mapping rows without any measurement on the match axis."""
+    spatial_totals = np.asarray(spatial_matrix.sum(axis=1)).reshape(-1)
+    reference_totals = np.asarray(reference_matrix.sum(axis=1)).reshape(-1)
+    required = np.asarray(required_spatial, dtype=bool)
+    if required.shape != spatial_totals.shape or len(spatial_ids) != len(spatial_totals):
+        raise ContractError("required spatial mask and IDs must align with method input rows")
+    if len(reference_ids) != len(reference_totals):
+        raise ContractError("reference IDs must align with method input rows")
+    zero_spatial = np.flatnonzero((spatial_totals == 0) & required)
+    if len(zero_spatial):
+        examples = [str(spatial_ids[index]) for index in zero_spatial[:10]]
+        noun = "unit" if len(zero_spatial) == 1 else "units"
+        verb = "has" if len(zero_spatial) == 1 else "have"
+        raise InfeasibleMapping(
+            f"{len(zero_spatial)} spatial {noun} requiring assignment {verb} no measured values "
+            f"on the shared matching-feature axis; example IDs: {examples}")
+    zero_reference = np.flatnonzero(reference_totals == 0)
+    if len(zero_reference):
+        examples = [str(reference_ids[index]) for index in zero_reference[:10]]
+        noun = "cell" if len(zero_reference) == 1 else "cells"
+        verb = "has" if len(zero_reference) == 1 else "have"
+        raise InfeasibleMapping(
+            f"{len(zero_reference)} reference {noun} {verb} no measured values on the shared "
+            f"matching-feature axis; example IDs: {examples}")
+    return {"shared_feature_count": int(spatial_matrix.shape[1]),
+            "spatial_rows_requiring_assignment": int(required.sum()),
+            "zero_capacity_spatial_rows_exempted": int((~required).sum()),
+            "zero_spatial_rows_requiring_assignment": 0,
+            "reference_rows": len(reference_ids), "zero_reference_rows": 0,
+            "claim": "nonzero observed input coverage on the exact matching-feature axis; not biological validity"}
 
 
 def load_config(path):
@@ -237,9 +271,11 @@ def execute(config):
             left, right, genes = common_expression(spatial, reference)
             if feature_split is not None and set(genes) != set(feature_split["matching_features"]):
                 raise ContractError("method feature intersection differs from the frozen matching feature set")
+            required_spatial = (np.ones(spatial.n_obs, dtype=bool)
+                if config["task"] == "cell_unique" else np.asarray(config["capacities"]) > 0)
+            input_profile_support = _require_observed_profiles(
+                left, right, spatial.obs_names.tolist(), reference.obs_names.tolist(), required_spatial)
             if config["method"] in {"pearson", "cosine"}:
-                required_spatial = (np.ones(spatial.n_obs, dtype=bool)
-                    if config["task"] == "cell_unique" else np.asarray(config["capacities"]) > 0)
                 required_assignments = (spatial.n_obs if config["task"] == "cell_unique"
                                         else sum(int(value) for value in config["capacities"]))
                 require_candidate_rows(left, right, metric=config["method"],
@@ -248,6 +284,8 @@ def execute(config):
         provenance = {"method": config["method"], "method_status": "reference_comparator",
                       "score_semantics": "similarity", "shared_features": genes,
                       "truth_read": False, "reference_pool_subsampled": False}
+        if config["method"] != "native_score_graph":
+            provenance["input_profile_support"] = input_profile_support
         if feature_split is not None:
             provenance["feature_split"] = feature_split
             if "rna" not in config.get("paired_modalities", {}):
