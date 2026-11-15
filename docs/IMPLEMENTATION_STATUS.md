@@ -35,3 +35,7 @@ A02677B5 paired-reference audit/preparation and Pearson/Tangram run configs reco
 
 The configured WSL wheel runtime has now been exercised through the official MCP Python SDK: initialization succeeded, 12 tools were advertised, and list_methods returned 5 method records. The WSL2 MCP interoperability tests also passed (2 tests). This closes configured-runtime protocol discovery and read-only method listing only; Codex desktop discovery, clean-environment real-data workflows, and scientific recommendation gates remain incomplete.
 
+### Active scientific job (2026-11-15)
+
+The remote DBiT-Plus held-out RNA Tangram follow-up using 1,000 epochs is confirmed live in `/data/linzishu/spatialmapkit/jobs/dbitplus-spot-rna-holdout-tangram-v1` (one CPU; 90,060-second timeout). At 08:30 UTC it had run for about 1 hour 40 minutes and had only reached training initialization. Do not duplicate or restart it. Evaluate the held-out features once only if it completes; preserve a terminal timeout/failure without an unchanged retry. This follow-up tests sensitivity to the completed 20-epoch exploratory run and does not close independent-source validation or recommendation gates.
+
