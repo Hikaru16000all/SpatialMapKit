@@ -519,7 +519,7 @@ PLATFORMS = {
             "evidence": "synthetic_layout_and_axis_guards_only",
             "scope": "no complete paired real-export audit",
         }],
-        "next_gate": "Audit a complete paired real export through the legacy directory route and qualify other SAW/GEF releases separately.",
+        "next_gate": "The direct CellBin GEF v4 profile covers the planned native export case. Keep the legacy 041.cellcut / 051.cellcluster directory route explicitly unqualified; audit it only if a later support scope includes that layout. Qualify other SAW/GEF releases separately.",
     },
     "xenium": {
         "name": "10x Xenium",
