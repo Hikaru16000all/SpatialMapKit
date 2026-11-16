@@ -378,3 +378,46 @@ def test_external_method_example_runs_in_campaign_and_is_evaluated_separately(tm
         "decoder": "scipy_exact_sparse_bipartite_assignment",
         "adapted_unique_decoder": True,
     }
+
+
+def test_saved_tangram_run_exports_all_positive_native_edges(tmp_path, monkeypatch):
+    project = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("PYTHONPATH", str(project / "src"))
+    run = tmp_path / "tangram_run"
+    run.mkdir()
+    (run / "run_config.json").write_text(json.dumps({
+        "schema_version": 1, "task": "cell_unique", "method": "tangram",
+        "spatial": "spatial.h5ad", "reference": "reference.h5ad",
+        "output": str(run), "method_parameters": {"num_epochs": 20, "seed": 17},
+        "code_version": {"package_version": "0.1.0.dev1", "git_commit": "source-commit"}}))
+    (run / "mapping.json").write_text(json.dumps({
+        "assignments": [{"spatial_id": "q1", "reference_id": "r1"},
+                        {"spatial_id": "q2", "reference_id": "r2"}],
+        "provenance": {"native_version": "1.0.4", "torch_version": "2.5.1",
+                       "training_features": ["g1", "g2"]}}))
+    (run / "result.json").write_text(json.dumps({"status": "completed"}))
+    np.savez_compressed(run / "native_scores.npz",
+        scores=np.asarray([[0.5, 0.5, 0.0], [0.0, 0.4, 0.0]], dtype=np.float32),
+        support=np.asarray([[True, False, False], [False, True, False]]),
+        native_support=np.asarray([[True, True, False], [False, True, False]]),
+        spatial_ids=np.asarray(["q1", "q2"]),
+        reference_ids=np.asarray(["r1", "r2", "r3"]))
+
+    graph, generated_config, mapping_output = (tmp_path / "graph", tmp_path / "mapping.json",
+                                                tmp_path / "mapped")
+    producer = subprocess.run([sys.executable, str(project / "examples/method_plugin/tangram_saved_run_to_score_graph.py"),
+        str(run), str(graph), str(generated_config), str(mapping_output)],
+        env=dict(os.environ, PYTHONPATH=str(project / "src")), capture_output=True, text=True, timeout=30)
+    assert producer.returncode == 0, producer.stderr
+
+    from spatialmapkit.score_io import read_score_graph
+    rows, columns, scores, manifest = read_score_graph(graph, ["q1", "q2"], ["r1", "r2", "r3"],
+                                                       expected_feature_ids=["g1", "g2"])
+    assert list(zip(rows.tolist(), columns.tolist())) == [(0, 0), (0, 1), (1, 1)]
+    assert np.allclose(scores, [0.5, 0.5, 0.4])
+    assert manifest["method_id"] == "external_tangram"
+    assert "including positive ties" in manifest["adaptation"]
+    config = json.loads(generated_config.read_text())
+    assert config["method"] == "native_score_graph"
+    assert config["score_graph"] == str(graph.resolve())
+    assert config["output"] == str(mapping_output.resolve())

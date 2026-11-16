@@ -55,6 +55,20 @@ The same documented producer, detached mapping, status check and separate evalua
 
 The experimental Tangram adapter on the Xenium Sample 2 / Chromium Flex 1 mm region demonstrates that an external native method can be run in a pinned optional environment and decoded into distinct reference assignments. Its recorded 20-epoch run used the full 7,860-cell spatial region and 30,365-cell reference, retained 238,668,900 supported native-score edges, and used one CPU with a sampled peak process-tree RSS of about 8.08 GB. The 20-epoch configuration does not establish convergence. The cross-sample pair has no independent identity truth, so this case proves bounded integration and resource measurement only. It is not an accuracy result, recommendation, or evidence of donor equivalence. See `docs/TANGRAM_ADAPTATION.md` for the adapter and run provenance.
 
+### Re-exporting a completed native Tangram result
+
+For a real saved Tangram run, `examples/method_plugin/tangram_saved_run_to_score_graph.py` converts its `native_scores.npz` into the developer score-graph contract without retraining. It requires the completed-run record, exact saved spatial/reference ID axes, unique IDs, assignment-to-axis consistency, native probability support, Tangram version and training-feature list; it retains all positive probabilities, including ties, and writes a truth-free `native_score_graph` mapping config. Recent runs store `native_support` explicitly; earlier runs are accepted only when their decoder support is a subset of the positive native probability domain, from which native support is derived exactly as `scores > 0`. The generated graph deliberately uses the common project decoder, so tied-row handling may differ from a built-in Tangram run configured to reject flat rows. Compare and report the two routes separately; this bridge proves score interchange and mapping mechanics, not biological method accuracy or a recommendation.
+
+```bash
+python examples/method_plugin/tangram_saved_run_to_score_graph.py \\
+  TANGRAM_RUN_DIRECTORY NEW_SCORE_GRAPH NEW_MAPPING_CONFIG NEW_MAPPING_OUTPUT
+spatialmapkit inspect NEW_MAPPING_CONFIG
+spatialmapkit submit NEW_MAPPING_CONFIG --operation mapping --job-directory NEW_JOB_DIRECTORY
+spatialmapkit job-status NEW_JOB_DIRECTORY
+```
+
+Run the separate evaluator only after the mapping supervisor reports completion. Preserve the source run, score graph, generated config, mapping, evaluator manifest/report and both resource records together. The M068 animal-12 saved native score artifact is a candidate real-data exercise; it is not part of acceptance until the bridge and independent evaluator have been run and audited from the same frozen inputs.
+
 ## Admission checklist
 
 Before listing an external method as a recommendation, verify that its task direction and output match `cell_unique`, its source and full runtime are fixed, its license permits the intended internal use, its native scores/support and project adaptations are disclosed, and its resource needs are measured on qualified data. Then evaluate it on a fixed task with appropriate independent evidence. Until all of these conditions pass, list the method as experimental or ineligible and state the reason.
