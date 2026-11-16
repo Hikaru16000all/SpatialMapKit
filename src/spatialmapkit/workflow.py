@@ -8,6 +8,7 @@ import subprocess
 import time
 import zipfile
 
+import anndata as ad
 import numpy as np
 
 from . import __version__
@@ -169,6 +170,29 @@ def load_config(path):
 def inspect_run(config):
     ns, gs = matrix_shape(config["spatial"])
     nr, gr = matrix_shape(config["reference"])
+    from .matching import checked_ids
+    reference = ad.read_h5ad(config["reference"], backed="r")
+    try:
+        reference_ids = checked_ids(reference.obs_names.tolist(), "reference observations")
+    finally:
+        reference.file.close()
+    paired_axes = {}
+    for name, path in config.get("paired_modalities", {}).items():
+        paired = ad.read_h5ad(path, backed="r")
+        try:
+            modality_ids = checked_ids(paired.obs_names.tolist(), f"paired {name} observations")
+            modality_features = checked_ids(paired.var_names.tolist(), f"paired {name} features")
+        finally:
+            paired.file.close()
+        modality_id_set = set(modality_ids)
+        missing = [cell_id for cell_id in reference_ids if cell_id not in modality_id_set]
+        if missing:
+            raise ContractError(
+                f"paired {name} modality lacks {len(missing)} reference identities; "
+                f"example IDs: {missing[:10]}")
+        paired_axes[name] = {"rows": len(modality_ids), "features": len(modality_features),
+                             "reference_ids_covered": len(reference_ids),
+                             "row_order_matches_reference": modality_ids == reference_ids}
     slots = None
     if config["task"] == "spot_capacity":
         capacities = np.asarray(config["capacities"])
@@ -226,7 +250,8 @@ def inspect_run(config):
                 or (edge_columns < 0).any() or (edge_columns >= nr).any()
                 or not np.isfinite(edge_scores).all()):
             raise ContractError("sparse edge arrays do not match the frozen input axes or contain invalid scores")
-    return dict(resource, spatial_shape=[ns, gs], reference_shape=[nr, gr])
+    return dict(resource, spatial_shape=[ns, gs], reference_shape=[nr, gr],
+                paired_modality_axes=paired_axes)
 
 
 def code_identity():

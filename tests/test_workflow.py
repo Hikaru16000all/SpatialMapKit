@@ -47,7 +47,11 @@ def make_case(tmp_path):
 def test_run_preserves_original_values_and_coordinates(tmp_path):
     path = make_case(tmp_path)
     config = load_config(path)
-    assert inspect_run(config)["spatial_shape"] == [2, 3]
+    inspection = inspect_run(config)
+    assert inspection["spatial_shape"] == [2, 3]
+    assert inspection["paired_modality_axes"]["protein"] == {
+        "rows": 3, "features": 2, "reference_ids_covered": 3,
+        "row_order_matches_reference": False}
     result = execute(config)
     assert result["status"] == "completed" and result["truth_read"] is False
     mapping = json.loads((tmp_path / "run/mapping.json").read_text())
@@ -57,6 +61,17 @@ def test_run_preserves_original_values_and_coordinates(tmp_path):
     np.testing.assert_array_equal(protein.obsm["spatial"], [[10, 20], [30, 40]])
     with pytest.raises(ContractError, match="already exists"):
         execute(config)
+
+
+def test_preflight_rejects_incomplete_paired_axis_before_output_creation(tmp_path):
+    path = make_case(tmp_path)
+    protein = ad.read_h5ad(tmp_path / "protein.h5ad")
+    protein = protein[protein.obs_names != "r3"].copy()
+    protein.write_h5ad(tmp_path / "protein.h5ad")
+    config = load_config(path)
+    with pytest.raises(ContractError, match="paired protein modality lacks 1 reference identities"):
+        inspect_run(config)
+    assert not (tmp_path / "run").exists()
 
 
 def test_frozen_spot_feature_split_flows_through_mapping_transfer_and_evaluation(tmp_path):
