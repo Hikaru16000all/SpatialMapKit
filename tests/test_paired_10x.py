@@ -54,6 +54,7 @@ def test_paired_matrix_market_directory_preserves_source_values(tmp_path):
 
 
 def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
+    import json
     path = tmp_path / "source.h5"
     values = sparse.csc_matrix([[1, 2], [9, 8], [3, 4]], dtype=np.int32)
     with h5py.File(path, "w") as handle:
@@ -82,6 +83,36 @@ def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
     spatial_data = ad.read_h5ad(tmp_path / "spatial_reference/reference_rna.h5ad")
     np.testing.assert_array_equal(spatial_data.obsm["spatial"], [[10., 30.], [20., 40.]])
     assert spatial_data.obs_names.tolist() == ["c2", "c1"]
+    holdout_source = tmp_path / "holdout_source.h5"
+    holdout_values = sparse.csc_matrix([[1, 2, 3, 4], [4.5, 0, 2.5, 1],
+                                        [3, 4, 5, 6], [0, 7.25, 1, 2]])
+    with h5py.File(holdout_source, "w") as handle:
+        matrix = handle.create_group("matrix")
+        for name, array in (("data", holdout_values.data), ("indices", holdout_values.indices),
+                            ("indptr", holdout_values.indptr), ("shape", holdout_values.shape)):
+            matrix.create_dataset(name, data=array)
+        matrix.create_dataset("barcodes", data=[b"c2", b"c1", b"c3", b"c4"])
+        features = matrix.create_group("features")
+        features.create_dataset("id", data=[b"g1", b"p1", b"g2", b"p2"])
+        features.create_dataset("name", data=[b"G1", b"CD3E", b"G2", b"CD8A"])
+        features.create_dataset("feature_type", data=[b"Gene Expression", b"Protein Expression",
+                                                        b"Gene Expression", b"Protein Expression"])
+    holdout_cells = tmp_path / "holdout_cells.csv.gz"
+    pd.DataFrame({"cell_id": ["c2", "c1", "c3", "c4"], "x_centroid": [10., 20., 30., 40.],
+                  "y_centroid": [30., 40., 50., 60.]}).to_csv(holdout_cells, index=False, compression="gzip")
+    spatial_holdout = prepare_assay_holdout(holdout_source, tmp_path / "spatial_holdout",
+        dataset_id="xenium_spatial_protein_v1", cells_csv=holdout_cells, test_fraction=0.25, seed=7)
+    assert spatial_holdout["dataset_id"] == "xenium_spatial_protein_v1"
+    assert spatial_holdout["claim"].startswith("random cell holdout within one spatially measured specimen")
+    query = ad.read_h5ad(tmp_path / "spatial_holdout/query_rna.h5ad")
+    assert query.obsm["spatial"].shape == (1, 2)
+    split = json.loads((tmp_path / "spatial_holdout/split_manifest.json").read_text())
+    assert split["spatial_coordinates_imported"] is True
+    bad_cells = tmp_path / "bad_cells.csv.gz"
+    pd.read_csv(holdout_cells).iloc[::-1].to_csv(bad_cells, index=False, compression="gzip")
+    with pytest.raises(ContractError, match="complete ordered HDF5 barcode axis"):
+        prepare_assay_holdout(holdout_source, tmp_path / "bad_spatial_holdout",
+            dataset_id="xenium_spatial_protein_v1", cells_csv=bad_cells, test_fraction=0.25, seed=7)
     report = prepare_assay_control(path, tmp_path / "control", query_cells=1)
     assert report["query_in_reference"] and report["complete_original_count_and_axis_roundtrip"]
     np.testing.assert_array_equal(ad.read_h5ad(tmp_path / "control/evaluator/observed_protein.h5ad").X.toarray(), [[9]])

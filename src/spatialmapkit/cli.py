@@ -99,6 +99,8 @@ def main(argv=None):
     paired_holdout.add_argument("--seed", type=int, default=20261113)
     paired_holdout.add_argument("--memory-gib", type=float, default=4)
     paired_holdout.add_argument("--dataset-id", help="explicit source identifier; required for 10x matrix directories")
+    paired_holdout.add_argument("--cells-csv", type=Path,
+        help="optional Xenium cells.csv[.gz]; validates the complete barcode order and attaches query centroids")
     paired_reference = commands.add_parser("prepare-paired-reference", help="prepare complete paired 10x RNA/protein reference and audit values")
     paired_reference.add_argument("source", type=Path)
     paired_reference.add_argument("output", type=Path)
@@ -434,7 +436,8 @@ def main(argv=None):
         elif args.command == "prepare-paired-assay-holdout":
             from .paired_10x import prepare_assay_holdout
             result = prepare_assay_holdout(args.source, args.output,
-                test_fraction=args.test_fraction, seed=args.seed, memory_gib=args.memory_gib, dataset_id=args.dataset_id)
+                test_fraction=args.test_fraction, seed=args.seed, memory_gib=args.memory_gib,
+                dataset_id=args.dataset_id, cells_csv=args.cells_csv)
         elif args.command == "prepare-paired-reference":
             from .paired_10x import prepare_paired_reference
             result = prepare_paired_reference(args.source, args.output, memory_gib=args.memory_gib)

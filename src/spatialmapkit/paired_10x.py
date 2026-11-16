@@ -297,9 +297,10 @@ def prepare_assay_control(source, output, *, query_cells, memory_gib=4):
         raise
 
 
-def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, memory_gib=4, dataset_id=None):
+def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, memory_gib=4,
+                          dataset_id=None, cells_csv=None):
     """Prepare an RNA-to-protein cell holdout with test cells absent from reference."""
-    from .workflow import write_json
+    from .workflow import code_identity, write_json
     if (not isinstance(test_fraction, (int, float)) or isinstance(test_fraction, bool)
             or not np.isfinite(test_fraction) or not 0 < test_fraction < 1):
         raise ContractError("test_fraction must be finite and strictly between zero and one")
@@ -313,6 +314,17 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
     if root.exists() or not root.parent.is_dir():
         raise ContractError("holdout output must be new and have an existing parent")
     assays, info = read_paired_10x(source, memory_gib=memory_gib)
+    coordinates = None
+    if cells_csv is not None:
+        metadata = pd.read_csv(Path(cells_csv).resolve(), compression="infer",
+                               usecols=["cell_id", "x_centroid", "y_centroid"])
+        metadata_ids = checked_ids(metadata["cell_id"].astype(str).tolist(), "10x cell metadata IDs")
+        source_ids = tuple(assays["rna"].obs_names.tolist())
+        if metadata_ids != source_ids:
+            raise ContractError("Xenium cells CSV must match the complete ordered HDF5 barcode axis")
+        coordinates = metadata[["x_centroid", "y_centroid"]].to_numpy(dtype=np.float64)
+        if not np.isfinite(coordinates).all():
+            raise ContractError("Xenium cells CSV centroids must be finite")
     n_cells = assays["rna"].n_obs
     n_test = max(1, int(np.ceil(n_cells * test_fraction)))
     n_train = n_cells - n_test
@@ -329,6 +341,8 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
         train_protein = assays["protein"][train_indices].copy()
         query_rna = assays["rna"][test_indices].copy()
         query_rna.obs_names = query_ids
+        if coordinates is not None:
+            query_rna.obsm["spatial"] = coordinates[test_indices]
         observed_protein = assays["protein"][test_indices].copy()
         observed_protein.obs_names = query_ids
         for name, adata in (("train_rna", train_rna), ("train_protein", train_protein),
@@ -386,7 +400,12 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
             "manifest": "campaign_evaluate.json", "output": f"../../outputs/{evaluation_name}",
             "budget": {"memory_gib": 2, "disk_gib": 1, "threads": 1,
                        "timeout_seconds": 3600, "max_output_gib": 2}})
-        split = {"schema_version": 1, "split_kind": "random_cell_holdout_within_one_paired_assay",
+        split_kind = ("random_cell_holdout_within_one_spatial_assay" if coordinates is not None
+                      else "random_cell_holdout_within_one_paired_assay")
+        generalization_claim = ("random cell holdout within one spatially measured specimen; no donor, animal, "
+                                "region-heldout or cross-study generalization claim" if coordinates is not None else
+                                "random cell holdout within one nonspatial source; no donor, animal, spatial or cross-study generalization claim")
+        split = {"schema_version": 1, "code_version": code_identity(), "split_kind": split_kind,
             "seed": seed, "test_fraction_requested": float(test_fraction), "cells_total": n_cells,
             "cells_train": n_train, "cells_test": n_test, "rna_features": assays["rna"].n_vars,
             "protein_features": assays["protein"].n_vars, "query_cells_in_reference": False,
@@ -394,13 +413,18 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
             "query_source_ids_exposed_to_methods": False,
             "identity_evaluation": "not_applicable because each query's source identity is excluded from the reference candidate pool",
             "biological_group_metadata_available": False,
-            "generalization_claim": "random cell holdout within one nonspatial source; no donor, animal, spatial or cross-study generalization claim",
-            "feature_policy": "all source RNA and antibody features retained; no test-derived feature selection"}
+            "spatial_coordinates_imported": coordinates is not None,
+            "generalization_claim": generalization_claim,
+            "feature_policy": "all source RNA and protein features retained; no test-derived feature selection"}
         write_json(root / "split_manifest.json", split)
-        return {**info, "status": "prepared", "dataset_id": dataset_id, "seed": seed,
+        report = {**info, "status": "prepared", "code_version": code_identity(),
+            "dataset_id": dataset_id, "seed": seed,
             "cells_train": n_train, "cells_test": n_test, "query_cells_in_reference": False,
             "protein_truth_separated": True, "identity_evaluation": "not_applicable",
+            "spatial_coordinates_imported": coordinates is not None,
             "claim": split["generalization_claim"]}
+        write_json(root / "result.json", report)
+        return report
     except Exception as exc:
         write_json(root / "failure.json", {"status": "failed", "error_type": type(exc).__name__,
                                             "message": str(exc)})
