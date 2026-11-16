@@ -1,3 +1,5 @@
+import json
+
 from spatialmapkit.api import list_methods
 
 
@@ -12,7 +14,8 @@ def test_tangram_catalog_exposes_measured_resource_and_limiting_evidence():
     assert run["query_cells"] == 5787
     assert run["reference_cells"] == 14284
     assert run["supervisor_wall_seconds"] == 6437.66
-    evaluation = tangram["auxiliary_evaluation_evidence"][0]
+    evaluation = next(item for item in tangram["auxiliary_evaluation_evidence"]
+                      if item["dataset_id"] == "M068_animal12_animal_held_out")
     assert evaluation["label_source_independence"] == "unknown"
     assert evaluation["common_query_cells"] == 5787
     assert evaluation["value"] < evaluation["same_domain_comparators"]["pearson"]
@@ -49,3 +52,64 @@ def test_swot_is_visible_as_an_unqualified_external_candidate():
     assert swot["recommended"] is False
     assert swot["resource_evidence"]["positive_native_edges"] == 535608
     assert "no independent identity" in " ".join(swot["limitations"])
+
+
+def test_slidetags_method_evidence_is_visible_with_subset_and_claim_limits():
+    methods = {item["id"]: item for item in list_methods()["methods"]}
+    dataset_id = "slidetags_melanoma_espatial_subset_664"
+
+    pearson = methods["pearson"]
+    pearson_run = next(item for item in pearson["resource_evidence"]
+                       if item["dataset_id"] == dataset_id)
+    assert pearson_run["query_cells"] == 664
+    assert pearson_run["reference_cells"] == 1328
+    assert pearson_run["source_commit"] == "469a8e955abc4732694fded034b88d251cf97385"
+    assert pearson["recommended_best"] is False
+    pearson_result = next(item for item in pearson["auxiliary_evaluation_evidence"]
+                          if item["dataset_id"] == dataset_id)
+    assert pearson_result["paired_atac"]["mean_detection_auroc"] == 0.51362
+    assert "five-category subset" in pearson_result["claim"]
+
+    tangram = methods["tangram"]
+    tangram_run = next(item for item in tangram["resource_evidence"]
+                       if item["dataset_id"] == dataset_id)
+    assert tangram_run["source_version"] == "tangram-sc 1.0.4"
+    assert tangram_run["adaptation"].endswith("exact unique decoder")
+    tangram_result = next(item for item in tangram["auxiliary_evaluation_evidence"]
+                          if item["dataset_id"] == dataset_id)
+    assert tangram_result["paired_atac"]["mean_detection_auroc"] == 0.49939
+    assert "no direct identity" in tangram_result["claim"]
+
+    scvi = methods["scvi_latent"]
+    scvi_run = next(item for item in scvi["resource_evidence"]
+                    if item["dataset_id"] == dataset_id)
+    assert scvi_run["epochs"] == 200
+    assert scvi_run["supervisor_wall_seconds"] == 3515.59
+    scvi_result = next(item for item in scvi["auxiliary_evaluation_evidence"]
+                       if item["dataset_id"] == dataset_id)
+    assert scvi_result["paired_atac"]["mean_detection_auroc"] == 0.51317
+    assert "does not support a method recommendation" in scvi_result["claim"]
+
+
+def test_slidetags_method_evidence_matches_across_python_cli_and_mcp():
+    from contextlib import redirect_stdout
+    from io import StringIO
+    from pathlib import Path
+
+    from spatialmapkit.cli import main
+    from spatialmapkit.mcp_server import MappingTools
+
+    python_catalog = list_methods()
+    mcp_catalog = MappingTools(Path.cwd()).call("list_methods", {})
+    output = StringIO()
+    with redirect_stdout(output):
+        main(["methods"])
+    cli_catalog = json.loads(output.getvalue())
+
+    dataset_id = "slidetags_melanoma_espatial_subset_664"
+    assert mcp_catalog == python_catalog == cli_catalog
+    for method in python_catalog["methods"]:
+        profiles = [item for item in method.get("resource_evidence", [])
+                    if item.get("dataset_id") == dataset_id]
+        if method["id"] in {"pearson", "tangram", "scvi_latent"}:
+            assert len(profiles) == 1
