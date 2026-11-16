@@ -273,6 +273,16 @@ def test_dataset_catalog_exposes_audited_bruker_cosmx_fov():
     assert "FOV-local pixels without global calibration" in dataset["limitations"]
 
 
+def test_platform_catalog_exposes_gsm8636485_native_merscope_cell_table():
+    platform = next(item for item in list_platforms()["platforms"]
+                    if item["id"] == "merfish_merscope")
+    profile = next(item for item in platform["qualified_profiles"]
+                   if item["profile_id"] == "gsm8636485_spatialdata_io_native_cell_table")
+    assert profile["export_version"] == "GSE282124 GSM8636485; software release not reported"
+    assert profile["evidence"] == "exact_gene_and_blank_counts_ordered_cell_axis_metadata_and_centroid_source_comparison"
+    assert "no persisted Zarr" in profile["scope"]
+
+
 def test_dataset_catalog_exposes_bounded_spatch_bin2cell_workflow():
     catalog = list_datasets()
     dataset = next(item for item in catalog["datasets"] if item["id"] == "spatch_visium_hd_coad_tile1")

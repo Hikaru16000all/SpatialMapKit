@@ -569,6 +569,13 @@ PLATFORMS = {
             "input_layers": ["cell_by_gene", "cell_ids", "cell_metadata", "centroids"],
             "evidence": "exact_counts_ordered_axes_metadata_and_centroids_source_audit",
             "scope": "123,573 cells × 315 features; explicit table-only adapter; no boundaries, transcripts, masks, or images; coordinate calibration and segmentation quality unverified",
+        }, {
+            "subplatform": "MERSCOPE",
+            "profile_id": "gsm8636485_spatialdata_io_native_cell_table",
+            "export_version": "GSE282124 GSM8636485; software release not reported",
+            "input_layers": ["cell_by_gene", "blank_probes", "cell_ids", "cell_metadata", "centroids"],
+            "evidence": "exact_gene_and_blank_counts_ordered_cell_axis_metadata_and_centroid_source_comparison",
+            "scope": "124,938 cells; pinned spatialdata-io==0.7.1 native reader; table H5AD only; source affine required by reader but calibration unverified; no persisted Zarr, boundaries, transcripts, image or segmentation-quality evidence",
         }],
         "limited_profiles": [
             {
@@ -596,7 +603,7 @@ PLATFORMS = {
                 "scope": "203,891 cells; transcripts, boundaries, and image pixels disabled; GEO metadata conflict unresolved",
             },
         ],
-        "next_gate": "Qualify MERSCOPE boundaries, transcripts, images, coordinate calibration, and segmentation quality separately; retain the GSM8253800 version and metadata conflict as scoped limitations.",
+        "next_gate": "Qualify MERSCOPE boundaries, transcripts, images, coordinate calibration, and segmentation quality separately; retain GSM8253800 metadata and GSM8636485 software-version limits as scoped limitations.",
     },
 }
 
