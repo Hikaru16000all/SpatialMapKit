@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "platform": "cosmx",
+  "source": "../../data/gse346380_cosmx_format_audit_v1/source",
+  "output": "../../outputs/gse346380_cosmx_table_import_v1",
+  "dataset_id": "GSE346380_LA_HLT",
+  "export_version": "GSE346380 LA_HLT GEO combined export; metadata-declared v6 (instrument software release unverified)",
+  "spatial_unit": "cell",
+  "coordinate_unit": "pixel",
+  "coordinate_system": "CosMx CenterX_global_px / CenterY_global_px",
+  "coordinate_key": "global",
+  "estimated_memory_gib": 8,
+  "save_spatialdata": false,
+  "reader_options": {
+    "cell_table_only": true,
+    "expression_file": "GSE346380_LA_HLT_exprMat.csv.gz",
+    "metadata_file": "GSE346380_LA_HLT_metadata.csv.gz",
+    "fov_column": "fov",
+    "cell_id_column": "cell_ID",
+    "coordinate_x_column": "CenterX_global_px",
+    "coordinate_y_column": "CenterY_global_px",
+    "unmatched_policy": "fail",
+    "duplicate_policy": "fail"
+  },
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 3,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 3
+  }
+}

@@ -200,7 +200,7 @@ DATASETS = [
     {"id": "gse346380_cosmx_cell_table_format_audit", "path": "data/gse346380_cosmx_format_audit_v1",
      "platform": "CosMx GSE346380 LA_HLT cell-table export",
      "inputs": {"source": "data/gse346380_cosmx_format_audit_v1/source",
-                "import_config": "data/gse346380_cosmx_format_audit_v1/remote_cosmx_import.json",
+                "import_config": "examples/platforms/gse346380_cosmx_cell_table.json",
                 "imported": "outputs/gse346380_cosmx_table_import_v1/spatial.h5ad",
                 "source_audit": "outputs/gse346380_cosmx_table_import_v1/source_audit.json",
                 "resource_usage": "outputs/gse346380_cosmx_table_import_v1/resource_usage.json"},

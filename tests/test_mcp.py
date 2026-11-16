@@ -117,6 +117,7 @@ def test_platform_catalog_is_consistent_across_python_cli_and_mcp(capsys):
                              if item["id"] == "gse346380_cosmx_cell_table_format_audit")
     assert gse346380_dataset["availability"] == "existing_gs150"
     assert gse346380_dataset["use"] == ["platform_import", "cell_table_format_validation"]
+    assert gse346380_dataset["inputs"]["import_config"] == "examples/platforms/gse346380_cosmx_cell_table.json"
     assert "no matched reference or mapping eligibility" in gse346380_dataset["limitations"]
 
     assert cli_main(["platforms"]) == 0
