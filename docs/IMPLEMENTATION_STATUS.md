@@ -2,6 +2,8 @@
 
 Updated 2026-11-16. The internal SpatialMapKit 0.1.0 release remains incomplete. `REQUIREMENTS.md` defines acceptance; `IMPLEMENTATION_HISTORY.md` preserves prior evidence and superseded conclusions.
 
+Recent user-workflow addition: `examples/user_data/` now contains separate cell and spot configuration templates plus the required capacity CSV header. The guide identifies comparator-only methods and full-ID pairing requirements. JSON syntax and whitespace checks passed; the templates have not yet been exercised end to end against a clean user environment, so this does not close workflow acceptance.
+
 ## Acceptance status
 
 | Requirement | Current status | Evidence | Next required action |
