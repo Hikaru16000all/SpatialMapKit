@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "task": "spot_capacity",
+  "method": "cosine",
+  "spatial": "query_spatial.h5ad",
+  "reference": "reference_rna.h5ad",
+  "capacity_file": "capacities.csv",
+  "capacity_dataset_id": "REPLACE_WITH_DATASET_ID",
+  "capacity_slice_id": "REPLACE_WITH_SLICE_ID",
+  "capacity_split_id": "REPLACE_WITH_SPLIT_ID",
+  "paired_modalities": {
+    "rna": "reference_rna_paired.h5ad"
+  },
+  "output": "results/spot_capacity_v1",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 5,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 5
+  }
+}
