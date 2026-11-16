@@ -88,6 +88,8 @@ def test_method_catalog_exposes_qualification_and_task_requirements():
     catalog = list_methods()
     methods = {item["id"]: item for item in catalog["methods"]}
     assert set(methods) == {"scvi_latent", "native_score_graph", "pearson", "cosine", "tangram"}
+    assert methods["tangram"]["environment_locks"]["linux"] == (
+        "environments/tangram-mcp-linux-py312.lock")
     for item in methods.values():
         assert item["qualification"]
         assert item["evidence_level"]

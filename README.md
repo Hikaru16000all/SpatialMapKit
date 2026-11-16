@@ -106,6 +106,21 @@ python -m pip check
 ```
 
 The tested Linux lock targets x86_64 manylinux_2_28. Use `scripts/run_runtime.sh tangram-py312-v1 ...` on gs150 to keep model caches and temporary writes inside the project root. Tangram remains experimental: see its adaptation note and the recorded synthetic identity counterexample below.
+
+For the Codex MCP service, use the combined hash-locked Tangram/MCP runtime so optional Tangram configs can be inspected and submitted through stdio. Build the current wheel first, then create the environment from `environments/tangram-mcp-linux-py312.lock`:
+
+```bash
+uv build --wheel --out-dir dist
+uv venv --python 3.12 runtime/tangram-mcp-py312
+uv pip install --python runtime/tangram-mcp-py312/bin/python \
+  --require-hashes --index-strategy unsafe-best-match \
+  -r environments/tangram-mcp-linux-py312.lock
+uv pip install --python runtime/tangram-mcp-py312/bin/python \
+  --no-deps dist/spatialmapkit-*.whl
+uv pip check --python runtime/tangram-mcp-py312/bin/python
+```
+
+The lock is fixed for Linux/Python 3.12 and includes PyPI plus the official PyTorch CPU wheel index. Keep `unsafe-best-match` in the install command because both indexes are consulted; exact package pins and the generated hashes constrain the selected artifacts. This runtime includes MCP SDK 2.3.0 and Tangram 1.0.4, but not scVI; the method catalog reports dependency readiness for the active interpreter.
 scVI is another optional, isolated experimental runtime. Its scvi-tools 1.2.1 dependency requires NumPy below 2, so it has a separate pinned CPU lock and environment:
 
 ```bash

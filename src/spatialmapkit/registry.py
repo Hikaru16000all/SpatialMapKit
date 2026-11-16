@@ -126,7 +126,10 @@ METHODS = {
                                        "spot_capacity additionally requires source-supported integer capacities"],
                 "source": "tangram-sc", "version": "1.0.4",
                 "tasks": ["cell_unique", "spot_capacity"], "license": "BSD-3-Clause",
-                "environment_locks": {"linux": "environments/tangram-linux-py312.lock"},
+                "environment_locks": {
+                    "linux": "environments/tangram-mcp-linux-py312.lock",
+                    "producer_linux": "environments/tangram-linux-py312.lock",
+                },
                 "adaptation": "native cells-mode scores followed by independent exact unique decoding",
                 "resource_evidence": [{"dataset_id": "xenium_breast_region_vs_flex", "query_cells": 7860,
                     "reference_cells": 30365, "training_genes": 283, "epochs": 20, "threads": 1,
