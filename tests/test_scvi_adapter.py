@@ -56,7 +56,9 @@ def test_native_training_and_original_paired_transfer(tmp_path):
     assert not transferred.uns["spatialmapkit_transfer"]["generated_values"]
     mapping = json.loads((output / "mapping.json").read_text(encoding="utf-8"))
     assert mapping["provenance"]["native_mapping_scores"] is False
+    assert type(mapping["provenance"]["torch_version"]) is str
     assert "经改编" in mapping["provenance"]["adaptation"]
+    assert transferred.uns["spatialmapkit_assignment"]["torch_version"] == mapping["provenance"]["torch_version"]
     assert (output / "scvi_artifacts/model/model.pt").is_file()
     with np.load(output / "scvi_artifacts/latent.npz") as latent:
         assert latent["reference_ids"].tolist() == reference.obs_names.tolist()

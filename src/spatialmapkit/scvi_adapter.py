@@ -73,7 +73,7 @@ def native_scores(spatial, reference, genes, parameters, *, artifact_dir):
         raise ContractError("latent distances nonfinite; no rectification applied")
     support = np.broadcast_to((np.ptp(scores, axis=1) > 0)[:, None], scores.shape).copy()
     return scores, support, {"method": "scvi_latent", "method_status": "experimental_adapter",
-        "native_version": "1.2.1", "torch_version": torch.__version__, "parameters": params,
+        "native_version": "1.2.1", "torch_version": str(torch.__version__), "parameters": params,
         "score_semantics": "project_negative_squared_euclidean_of_native_posterior_mean",
         "training_features": list(genes), "training_domains": ["reference", "spatial"],
         "preprocessing": "shared nonnegative integer RNA values; domain batch covariate; no HVG selection or downsampling",
