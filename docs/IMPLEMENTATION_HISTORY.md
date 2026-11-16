@@ -2,6 +2,10 @@
 
 Snapshot through 2026-11-17. This file preserves prior decisions, runs and their evidence. Its status statements are historical and may be superseded; use `IMPLEMENTATION_STATUS.md` for current release decisions and next actions.
 
+## 2026-11-17 DBiT-Plus Tangram retry remained active
+
+A read-only SSH check at 2026-11-16 17:15 UTC found supervisor PID 68865, campaign worker PID 69002 and Tangram worker PID 69011 alive on gs150. Runtime was 13 h 7 min. The Tangram worker used 10,244,512 KiB RSS and 84.4% CPU; the supervisor and campaign worker used 359,684 and 355,976 KiB RSS. Its log still ends at training start with 7,722 genes. The registered job had no `outcome.json` or `supervisor.json`, and `supervisor.log` was empty. No partial result was inspected and no process or source was changed. Keep the job active and check again before any result audit or source synchronization.
+
 ## 2026-11-17 MERSCOPE GSM8636485 native reader input case
 
 The official GEO GSM8636485 record in GSE282124 supplied compressed cell-by-gene counts, cell metadata and the native micron-to-mosaic affine file. The source files were staged on E:, passed gzip integrity checks and were expanded into the pinned SpatialData-IO reader's `region_0` layout. The export software release is not reported. The local WSL2 platform environment used Python 3.12.14, `spatialdata-io==0.7.1` and `spatialdata==0.8.0`.
