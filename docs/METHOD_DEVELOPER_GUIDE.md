@@ -67,7 +67,7 @@ spatialmapkit submit NEW_MAPPING_CONFIG --operation mapping --job-directory NEW_
 spatialmapkit job-status NEW_JOB_DIRECTORY
 ```
 
-Run the separate evaluator only after the mapping supervisor reports completion. Preserve the source run, score graph, generated config, mapping, evaluator manifest/report and both resource records together. The M068 animal-12 saved native score artifact is a candidate real-data exercise; it is not part of acceptance until the bridge and independent evaluator have been run and audited from the same frozen inputs.
+Run the separate evaluator only after the mapping supervisor reports completion. Preserve the source run, score graph, generated config, mapping, evaluator manifest/report and both resource records together. The M068 animal-12 saved native score artifact has completed the bridge and a standalone evaluator-only label report: all 5,787 assignments and scores match the retained native Tangram output, and the label report covers all 5,787 query cells (ARI 0.137574). This is score-graph interoperability and auxiliary label agreement, not identity accuracy, cross-method evidence, or a recommendation. The standalone report does not carry campaign split binding. A split-bound re-evaluation using the frozen split is separately prepared and remains pending; run it only after the registered remote Tangram retry is terminal and the compatible source can be installed without changing that job's runtime. See `IMPLEMENTATION_STATUS.md` for current evidence and boundaries.
 
 ## Admission checklist
 
