@@ -73,6 +73,30 @@ The fixture has three spots with capacities 2, 0 and 1. The paired ATAC referenc
 
 ## 4. Configure your own data
 
+### Real cell-level example: M068 animal-12
+
+The project includes a real MERFISH held-out split for a cell-level workflow. The prepared files are `data/m068_merfish_v1/prepared/benchmark_split_v1/spatial_test_animal_12.h5ad` and `reference_train.h5ad`. The query contains 5,787 spatial cells from animal 12; the reference contains measured cells from the training animals. The committed Pearson and Cosine configurations are [`m068_animal12_split_pearson_v1.json`](../examples/benchmark/m068_animal12_split_pearson_v1.json) and [`m068_animal12_split_cosine_v1.json`](../examples/benchmark/m068_animal12_split_cosine_v1.json). Their recorded paths point to the project's gs150 data root. Before a new run, copy a configuration and set `spatial`, `reference`, and a new `output` path to files available on the target machine.
+
+Inspect and run either comparator in the core environment:
+
+```bash
+spatialmapkit inspect CONFIG.json
+spatialmapkit submit CONFIG.json --job-directory NEW_JOB_DIRECTORY
+spatialmapkit job-status NEW_JOB_DIRECTORY
+```
+
+The existing Pearson and Cosine mappings completed as a truth-free campaign on the same frozen split. They each assigned all 5,787 query cells to distinct reference cells. The separate evaluator-only report found label ARI values of 0.162738 for Pearson and 0.156631 for Cosine, with full query and reference-label coverage. These values describe agreement with the available categorical annotation in this sample. They do not measure cell identity, held-out modality recovery, donor generalization, or statistical superiority, and the small difference does not select a winner. Mapping must finish before the label-truth evaluator is run. The exact input provenance and limitations are documented in [`METHOD_SELECTION.md`](METHOD_SELECTION.md#M068-animal-12-comparator-label-evaluation).
+
+For a separate label evaluation of a completed run, use a copied evaluator manifest and operation configuration. Set each case's `run_directory` to the completed supervised run directory, preserve the registered `dataset_id`, set `label_truth` to the evaluator-only annotation file, and choose a new output path. Inspect and submit the operation only after confirming that the mapping job completed:
+
+```bash
+spatialmapkit inspect-operation EVALUATION_OPERATION.json --operation benchmark_evaluation
+spatialmapkit submit EVALUATION_OPERATION.json --operation benchmark_evaluation --job-directory NEW_EVALUATION_JOB
+spatialmapkit job-status NEW_EVALUATION_JOB
+```
+
+The committed comparator evaluator manifests show the schema and evaluator-only truth placement: [`m068_animal12_pearson_cosine_label_evaluator_v1.json`](../examples/benchmark/m068_animal12_pearson_cosine_label_evaluator_v1.json) and [`m068_animal12_pearson_cosine_label_evaluation_operation_v1.json`](../examples/benchmark/m068_animal12_pearson_cosine_label_evaluation_operation_v1.json). They refer to already completed historical runs and fixed output paths, so copy and edit them before submission. The evaluator report is auxiliary label agreement, not direct identity truth.
+
 Mapping inputs are H5AD files with finite, nonnegative measured values and unique stable observation and feature IDs. Paired RNA, ATAC or protein matrices must carry the same reference-cell IDs; row order may differ because transfer aligns by ID. Features are aligned by exact stable IDs unless a separately reviewed feature-link operation is supplied. The core workflow does not silently normalize, fill missing measurements or invent feature correspondences.
 
 For a frozen spatial query with a paired measured modality, `paired_spatial_subquery_prepare` accepts the source RNA H5AD, a separately held evaluator-modality H5AD, and a coordinate-only frozen query manifest. It preserves the manifest ID order and source coordinates, writes a mapping-only `query_rna.h5ad` and a separate `evaluator_protein.h5ad`, and reopens both outputs to compare all selected values and coordinates to their source rows. Do not add the evaluator artifact to a mapping config. The operation proves subsetting and source-value fidelity only; it does not prove biological identity or method accuracy.
