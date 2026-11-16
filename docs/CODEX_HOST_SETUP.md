@@ -62,4 +62,4 @@ The current Codex desktop session uses the configured `wsl.exe` service, the iso
 
 全局 `C:\Users\21852\.codex\config.toml` 已从 34 操作的 `package-wheel-wsl-py312-v3` 运行环境切换到 `package-mcp-wsl-py312-v1/env/bin/python`。新环境来自同一版 Linux wheel，并安装了带哈希锁定的 MCP 客户端依赖。现有验收记录显示该环境通过 `pip check`，官方 MCP SDK 2.3.0 可通过 stdio 发现 12 个工具，`inspect_operation` 暴露全部 35 个注册操作，包括 `paired_assay_holdout_prepare`。原专用数据根目录仍为 `package-wheel-wsl-py312-v3/mcp-root`，该目录存在且配置路径有效。
 
-本轮通过 WSL2 TOML 解析器确认保存后的全局配置语法有效，并确认新解释器、数据根目录均存在。Codex 当前进程尚未重新载入配置，因此新会话中的工具目录与 Skill 自动发现仍待验收。旧运行环境和本机工作流结果保留，作为历史验证记录。
+本轮通过 WSL2 TOML 解析器确认保存后的全局配置语法有效，并确认新解释器、数据根目录均存在。随后使用新配置中的解释器、参数和数据根目录启动 stdio 服务，并由官方 MCP SDK 2.3.0 初始化会话、调用 `tools/list`：服务返回 12 个工具，`inspect_operation` 参数表包含 35 个操作及 `paired_assay_holdout_prepare`。这验证了当前配置目标的服务启动和工具目录。Codex 当前进程尚未重新载入配置，因此桌面端新会话中的工具目录与 Skill 自动发现仍待验收。旧运行环境和本机工作流结果保留，作为历史验证记录。
