@@ -160,7 +160,7 @@ The same registered operation set is available from Python (`spatialmapkit.inspe
 
 `python -m spatialmapkit serve-mcp --root DATA_ROOT` serves newline-delimited JSON-RPC MCP on stdio. Configure an MCP client to launch this command in the same environment as the toolkit. The declared protocol is `2025-06-18`. Tools list actual method status, inspect configurations, execute or submit explicitly authorized configs and read run/job status. Each tool advertises an object output schema, and successful calls return both readable JSON text and the same native JSON value in `structuredContent` for clients that consume structured results. All paths must stay inside `DATA_ROOT`; truth evaluation remains separate. Workers log to a sibling `.worker.log` so native output cannot corrupt the protocol stream. Prefer detached `submit_mapping` for long training calls, then query `get_job_status`.
 
-The distributable Skill is `skills/spatialmapkit/SKILL.md`. Codex project/user installation and stdio MCP setup are documented in [Codex host setup](docs/CODEX_HOST_SETUP.md).
+The distributable Skill is `skills/spatialmapkit/SKILL.md`; the synchronized project-level install is `.agents/skills/spatialmapkit/SKILL.md`. Codex project/user installation and stdio MCP setup are documented in [Codex host setup](docs/CODEX_HOST_SETUP.md).
 
 The stdio server is protocol-tested and also has an integration test against the official MCP Python client. On Linux x86_64/Python 3.12, the separate `environments/mcp-client-linux-py312.lock` pins the complete client/test environment without adding MCP dependencies to the mapping runtime:
 
