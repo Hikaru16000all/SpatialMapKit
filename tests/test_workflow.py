@@ -292,7 +292,7 @@ def test_spot_capacity_csv_requires_exact_spot_coverage(tmp_path):
         load_config(path)
 
 
-@pytest.mark.parametrize("source", ["synthetic_fixture", "benchmark_truth"])
+@pytest.mark.parametrize("source", ["synthetic_fixture", "benchmark_truth", []])
 def test_spot_capacity_rejects_unsupported_source_during_config_load(tmp_path, source):
     path = make_case(tmp_path)
     config = json.loads(path.read_text())

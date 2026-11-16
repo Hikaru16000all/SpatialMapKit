@@ -19,7 +19,7 @@ CAPACITY_SOURCES = frozenset({
 def validate_capacity_source(source):
     if source == "benchmark_truth":
         raise ContractError("benchmark truth capacities are forbidden in production run inputs")
-    if source not in CAPACITY_SOURCES:
+    if not isinstance(source, str) or source not in CAPACITY_SOURCES:
         raise ContractError("unsupported capacity source; use a documented capacity provenance value")
 
 

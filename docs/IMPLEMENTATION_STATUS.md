@@ -2,7 +2,7 @@
 
 Updated 2026-11-16. The internal SpatialMapKit 0.1.0 release remains incomplete. `REQUIREMENTS.md` defines acceptance; `IMPLEMENTATION_HISTORY.md` preserves prior evidence and superseded conclusions.
 
-Recent user-workflow addition: `examples/user_data/` now contains separate cell and spot configuration templates plus the required capacity CSV header. The guide identifies comparator-only methods and full-ID pairing requirements. JSON syntax and whitespace checks passed; the templates have not yet been exercised end to end against a clean user environment, so this does not close workflow acceptance.
+Recent user-workflow addition: `examples/user_data/` now contains separate cell and spot configuration templates plus the required capacity CSV header. The cell template completed six unique assignments in the Windows development environment, and the spot template completed three assignments into capacities 2/0/1 using three distinct references. The first spot attempt exposed a configuration-preflight gap: an unsupported CSV `capacity_source` passed inspection and failed only after worker launch. Commit `4e5e4cb` moved that check into configuration loading for inline and CSV inputs; `tests/test_workflow.py` passed 20/20, including rejection of malformed non-string source values, and the corrected spot template then passed inspect and run. These synthetic fixtures verify the interface contract, not biological eligibility or method accuracy.
 
 ## Acceptance status
 
