@@ -101,3 +101,7 @@ The complete official GSM9509145 L1 and GSM9509151 L5 cell-feature matrices cont
 ### GSE311609 L3 transfer budget stop (2026-11-15)
 
 GSM9509149's official GEO directory entry lists an 8,762,373-byte L3 cell-feature matrix. A 600-second single-file transfer acquired about 1.0 MB in 90 seconds; the measured rate projected more than 12 minutes, so it was terminated and the partial file removed. No complete axis, feasibility decision, intake, or mapping exists for this sample. Treat this solely as an access-budget stop. GSE311609 remains unresolved; another attempt requires a materially faster authorized source.
+
+### NMSC Xenium/scRNA pairing metadata check (2026-11-16)
+
+Official Family SOFT metadata were downloaded from both GEO series and gzip-validated. GSE306130 lists 14 Xenium records, but none exposes a patient-ID characteristic; GSE316922 lists 36 scRNA samples with patient IDs but no Xenium core keys. This confirms the sample-pairing gap and does not authorize matrix intake. Table S1/S7 or equivalent author-provided keyed evidence is still required. The small metadata files are retained under `/data/linzishu/spatialmapkit/data/gse306130_pairing_metadata_v1/`; no matrices or mapping outputs were acquired.
