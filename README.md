@@ -133,6 +133,21 @@ python -m pip check
 
 The isolated Linux CPU installation and two-test synthetic training/transfer workflow passed on gs150. Use `scripts/run_runtime.sh scvi-py312-v1 ...` to keep caches and temporary writes inside the project root. This does not establish biological performance or production-scale resource needs; see [scVI adaptation and qualification](docs/SCVI_LATENT_ADAPTATION.md).
 
+For a separate scVI-capable Codex MCP server, build the current wheel and install the combined hash lock in its own environment:
+
+```bash
+uv build --wheel --out-dir dist
+uv venv --python 3.12 runtime/scvi-mcp-py312
+uv pip install --python runtime/scvi-mcp-py312/bin/python \
+  --require-hashes --index-strategy unsafe-best-match \
+  -r environments/scvi-mcp-linux-py312.lock
+uv pip install --python runtime/scvi-mcp-py312/bin/python \
+  --no-deps dist/spatialmapkit-*.whl
+uv pip check --python runtime/scvi-mcp-py312/bin/python
+```
+
+The separate MCP server uses `runtime/scvi-mcp-py312/bin/python -m spatialmapkit serve-mcp --root DATA_ROOT` and should be named `spatialmapkit_scvi` in Codex configuration. It includes scvi-tools 1.2.1, NumPy 1.26.4 and MCP SDK 2.3.0; Tangram is unavailable in this environment. Select the MCP server whose `list_methods` reports the chosen method's pinned dependency as ready. The Tangram and scVI servers expose the same fixed operations and must share the same confined data root; submit resource-intensive jobs sequentially.
+
 ```powershell
 $env:PYTHONPATH = 'D:\SpatialMapKit\src'
 python -m spatialmapkit methods

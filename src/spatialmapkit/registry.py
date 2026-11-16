@@ -12,7 +12,10 @@ METHODS = {
                                            "no ATAC-only or protein-only inputs"],
                     "source": "scvi-tools", "version": "1.2.1",
                     "tasks": ["cell_unique"], "license": "BSD-3-Clause",
-                    "environment_locks": {"linux": "environments/scvi-linux-py312.lock"},
+                    "environment_locks": {
+                        "linux": "environments/scvi-mcp-linux-py312.lock",
+                        "producer_linux": "environments/scvi-linux-py312.lock",
+                    },
                     "adaptation": "joint raw-RNA scVI representation, project latent distance, exact unique decoding",
                     "resource_evidence": [{"dataset_id": "xenium_breast_region_vs_flex", "query_cells": 7860,
                         "reference_cells": 30365, "shared_genes": 284, "epochs": 20, "threads": 1,

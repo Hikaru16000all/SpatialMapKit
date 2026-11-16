@@ -34,6 +34,19 @@ args = [
   "--root",
   "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v3/mcp-root"
 ]
+
+[mcp_servers.spatialmapkit_scvi]
+command = "wsl.exe"
+startup_timeout_sec = 30
+args = [
+  "--",
+  "/mnt/d/SpatialMapKit/runtime/scvi-mcp-py312/bin/python",
+  "-m",
+  "spatialmapkit",
+  "serve-mcp",
+  "--root",
+  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v3/mcp-root"
+]
 ```
 
 上述解释器路径对应仓库内的验收环境，只适用于本机复核。正式部署应将 `command` 与 `args` 指向已安装固定环境的解释器和用户专用数据根目录。MCP 服务使用标准输入输出承载协议消息；不要在启动命令外层添加会向标准输出写入文字的 shell 初始化命令。
@@ -66,4 +79,8 @@ The current Codex desktop session uses the configured `wsl.exe` service, the iso
 
 ### 当前源码 MCP 包验收（2026-11-16）
 
-在提交 `8247b82` 后，从当前仓库源码构建 wheel。`environments/tangram-mcp-linux-py312.in` 合并了 Tangram 与 MCP SDK 的精确依赖，`environments/tangram-mcp-linux-py312.lock` 由 uv 针对 Linux/Python 3.12 生成并包含分发包哈希；它固定 PyPI 与 PyTorch CPU wheel 索引，统一使用 `threadpoolctl==3.5.0`。从干净环境复现时，按锁内索引配置安装依赖，并使用 `uv pip install --require-hashes --index-strategy unsafe-best-match -r environments/tangram-mcp-linux-py312.lock`；随后将当前 SpatialMapKit wheel 以 `--no-deps` 安装，再运行 `pip check`。验收使用 Python 3.12.16、SpatialMapKit 0.1.0.dev1、Tangram 1.0.4、MCP SDK 2.3.0 和 threadpoolctl 3.5.0，`pip check` 通过，Tangram 可导入。官方 MCP SDK 2.3.0 的 stdio 调用返回 12 个工具、35 个操作；`list_methods` 报告 Tangram `dependency_ready=true`，synthetic Tangram 配置的只读 `inspect_mapping` 通过，估算工作集约 1.25 GiB，且该次预检本身未创建运行目录。随后显式经 MCP 提交同一 6 query × 12 reference 配置；干净哈希锁环境中的监督器作业 `host_acceptance_synthetic_cell_20261116/job_tangram_clean_mcp_v1` 完成，6 个查询均分配到不同参考，`truth_read=false`，worker exit 0，wall time 57.96 s、采样峰值进程树 RSS 473,174,016 bytes、输出 137,684 bytes。结果和资源记录位于对应的 `run_tangram_clean_mcp_v1/`。这证明该固定环境的 MCP inspect/submit/status 核心方法流程可运行；它只是一组合成工程验收证据，Tangram 仍为实验方法，不支持准确性结论或推荐。全局 Codex 配置现指向此干净环境，但当前已打开的桌面会话仍保留旧工具 schema；新会话工具目录与 Skill 自动发现待桌面端确认。该环境未安装 scVI，因此 scVI 仍不可由此 MCP 服务执行，且会被预检拒绝。
+在提交 `8247b82` 后，从当前仓库源码构建 wheel。`environments/tangram-mcp-linux-py312.in` 合并了 Tangram 与 MCP SDK 的精确依赖，`environments/tangram-mcp-linux-py312.lock` 由 uv 针对 Linux/Python 3.12 生成并包含分发包哈希；它固定 PyPI 与 PyTorch CPU wheel 索引，统一使用 `threadpoolctl==3.5.0`。从干净环境复现时，按锁内索引配置安装依赖，并使用 `uv pip install --require-hashes --index-strategy unsafe-best-match -r environments/tangram-mcp-linux-py312.lock`；随后将当前 SpatialMapKit wheel 以 `--no-deps` 安装，再运行 `pip check`。验收使用 Python 3.12.16、SpatialMapKit 0.1.0.dev1、Tangram 1.0.4、MCP SDK 2.3.0 和 threadpoolctl 3.5.0，`pip check` 通过，Tangram 可导入。官方 MCP SDK 2.3.0 的 stdio 调用返回 12 个工具、35 个操作；`list_methods` 报告 Tangram `dependency_ready=true`，synthetic Tangram 配置的只读 `inspect_mapping` 通过，估算工作集约 1.25 GiB。随后经 MCP 完成两次 6 query × 12 reference 的受监督 Tangram 合成流程，均为 6/6 唯一分配且 `truth_read=false`。干净哈希锁环境的一次运行记录为 worker exit 0、wall time 57.96 s、采样峰值进程树 RSS 473,174,016 bytes、输出 137,684 bytes，结果位于 `run_tangram_clean_mcp_v1/`。这证明 Tangram MCP inspect/submit/status 的合成工程流程可运行；Tangram 仍为实验方法，不支持准确性结论或推荐。
+
+### scVI MCP runtime acceptance (2026-11-17)
+
+`environments/scvi-mcp-linux-py312.in` and `.lock` combine the scVI 1.2.1 and MCP SDK 2.3.0 dependencies for Linux/Python 3.12, keeping NumPy 1.26.4. A fresh environment installed the 115-package hash lock with `--require-hashes --index-strategy unsafe-best-match`; `uv pip check --python` passed for all 116 installed packages, and `scvi-tools==1.2.1` imported. Stdio MCP returned 12 tools and 35 operations; `list_methods` reported scVI ready and Tangram unavailable in this interpreter. A truth-free 6×20, 20-epoch supervised scVI run completed six unique assignments with worker exit 0, `truth_read=false`, 60.71 s wall time, 575,619,072-byte sampled peak tree RSS and 217,316 output bytes. A separately submitted `benchmark_evaluation`, after supervisor-confirmed mapping completion, scored the synthetic identity truth 6/6 with `truth_read=evaluator_only`; it reports no cross-method ranking. This is interface and small-fixture runtime evidence only. The configured scVI MCP environment is separate from Tangram because their NumPy pins conflict. Name the second Codex server `spatialmapkit_scvi`, point it at the same confined data root, and use its namespaced tools for scVI configs. Both methods remain experimental, and the currently open Codex session still requires a fresh-session reload to discover updated server definitions and Skill content.
