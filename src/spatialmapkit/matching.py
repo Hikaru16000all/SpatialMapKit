@@ -8,6 +8,21 @@ from scipy.optimize import linear_sum_assignment
 from .errors import ContractError, InfeasibleMapping
 
 
+CAPACITY_SOURCES = frozenset({
+    "user", "image_estimate", "independent_estimate", "benchmark_truth",
+    "cytospace_rna_training_panel_mcn5",
+    "same_section_registered_mxif_cell_count",
+    "same_section_CODEX_registered_cell_count",
+})
+
+
+def validate_capacity_source(source):
+    if source == "benchmark_truth":
+        raise ContractError("benchmark truth capacities are forbidden in production run inputs")
+    if source not in CAPACITY_SOURCES:
+        raise ContractError("unsupported capacity source; use a documented capacity provenance value")
+
+
 def checked_ids(values: Sequence[str], name: str) -> tuple[str, ...]:
     result = tuple(values)
     if not result or any(not isinstance(x, str) or not x.strip() for x in result):
@@ -86,11 +101,7 @@ def assign_spots(scores, support, spatial_ids, reference_ids, capacities, *, cap
     sizes = np.asarray(capacities)
     if sizes.shape != (len(spots),) or sizes.dtype.kind not in "iu" or (sizes < 0).any():
         raise ContractError("capacities must be nonnegative integers, one per spot")
-    if capacity_source not in {"user", "image_estimate", "independent_estimate", "benchmark_truth",
-                               "cytospace_rna_training_panel_mcn5",
-                               "same_section_registered_mxif_cell_count",
-                               "same_section_CODEX_registered_cell_count"}:
-        raise ContractError("explicit capacity source required")
+    validate_capacity_source(capacity_source)
     total = sum(int(x) for x in sizes)
     if total == 0:
         raise ContractError("at least one nonzero capacity required")

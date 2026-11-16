@@ -292,6 +292,36 @@ def test_spot_capacity_csv_requires_exact_spot_coverage(tmp_path):
         load_config(path)
 
 
+@pytest.mark.parametrize("source", ["synthetic_fixture", "benchmark_truth"])
+def test_spot_capacity_rejects_unsupported_source_during_config_load(tmp_path, source):
+    path = make_case(tmp_path)
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", capacities=[1, 1], capacity_source=source)
+    path.write_text(json.dumps(config))
+
+    message = "benchmark truth capacities are forbidden" if source == "benchmark_truth" else "unsupported capacity source"
+    with pytest.raises(ContractError, match=message):
+        load_config(path)
+    assert not (tmp_path / "run").exists()
+
+
+def test_spot_capacity_csv_rejects_unsupported_source_during_config_load(tmp_path):
+    path = make_case(tmp_path)
+    capacity_file = tmp_path / "spot_capacity.csv"
+    capacity_file.write_text(
+        "dataset_id,slice_id,split_id,spot_id,cell_count,capacity_source,mean_cell_numbers,pipeline_version\n"
+        "toy,A1,all,s1,1,synthetic_fixture,1,fixture-v1\n"
+        "toy,A1,all,s2,1,synthetic_fixture,1,fixture-v1\n", encoding="utf-8")
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", capacity_file="spot_capacity.csv",
+        capacity_dataset_id="toy", capacity_slice_id="A1", capacity_split_id="all")
+    path.write_text(json.dumps(config))
+
+    with pytest.raises(ContractError, match="unsupported capacity source"):
+        load_config(path)
+    assert not (tmp_path / "run").exists()
+
+
 def test_bounded_cli_real_subprocess_and_separate_evaluator(tmp_path):
     path = make_case(tmp_path)
     env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"), PYTHONDONTWRITEBYTECODE="1")

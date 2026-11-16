@@ -13,7 +13,7 @@ import numpy as np
 from . import __version__
 from .data import common_expression, matrix_shape, matrix_storage, read_matrix, transfer_paired
 from .errors import ContractError, InfeasibleMapping
-from .matching import assign_cells, assign_spots
+from .matching import assign_cells, assign_spots, validate_capacity_source
 from .methods import correlation_scores, require_candidate_rows
 from .resources import Budget, estimate_dense, preflight
 
@@ -113,8 +113,6 @@ def load_config(path):
         config["score_graph"] = str((config_path.parent / config["score_graph"]).resolve())
     elif "score_graph" in config:
         raise ContractError("score_graph only applies to native_score_graph method")
-    if config.get("capacity_source") == "benchmark_truth":
-        raise ContractError("benchmark truth capacities are forbidden in production run inputs")
     capacity_file_keys = {"capacity_file", "capacity_dataset_id", "capacity_slice_id", "capacity_split_id"}
     if config["task"] == "cell_unique" and ("capacities" in config or "capacity_source" in config or
                                                 capacity_file_keys.intersection(config) or
@@ -138,6 +136,8 @@ def load_config(path):
             raise ContractError("capacity_provenance is derived from capacity_file and cannot be supplied for inline capacities")
         elif not {"capacities", "capacity_source"}.issubset(config):
             raise ContractError("spot task requires inline capacities or a capacity_file with selectors")
+        if "capacity_source" in config:
+            validate_capacity_source(config["capacity_source"])
     if not isinstance(config.get("budget", {}), dict):
         raise ContractError("budget must be an object")
     if set(config.get("budget", {})) - {f.name for f in fields(Budget)}:

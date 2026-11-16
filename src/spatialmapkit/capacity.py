@@ -6,7 +6,7 @@ import anndata as ad
 import numpy as np
 
 from .errors import ContractError
-from .matching import checked_ids
+from .matching import checked_ids, validate_capacity_source
 
 
 REQUIRED_COLUMNS = {
@@ -46,8 +46,7 @@ def load_capacity_csv(path, spatial_path, *, dataset_id, slice_id, split_id):
         if len(values) != 1 or "" in values:
             raise ContractError(f"capacity field {field} must be nonempty and constant within the split")
         provenance[field] = next(iter(values))
-    if provenance["capacity_source"] == "benchmark_truth":
-        raise ContractError("benchmark truth capacities are forbidden in production run inputs")
+    validate_capacity_source(provenance["capacity_source"])
     try:
         counts = {row["spot_id"]: int(row["cell_count"]) for row in selected}
     except (TypeError, ValueError) as exc:

@@ -4,7 +4,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import min_weight_full_bipartite_matching
 
 from .errors import ContractError, InfeasibleMapping
-from .matching import MappingResult, checked_ids
+from .matching import MappingResult, checked_ids, validate_capacity_source
 
 
 def assign_sparse_cells(row_indices, column_indices, scores, spatial_ids, reference_ids, *, provenance=None):
@@ -61,11 +61,7 @@ def assign_sparse_spots(row_indices, column_indices, scores, spatial_ids, refere
     sizes = np.asarray(capacities)
     if sizes.shape != (len(spots),) or sizes.dtype.kind not in "iu" or (sizes < 0).any():
         raise ContractError("capacities must be nonnegative integers, one per spot")
-    if capacity_source not in {"user", "image_estimate", "independent_estimate", "benchmark_truth",
-                               "cytospace_rna_training_panel_mcn5",
-                               "same_section_registered_mxif_cell_count",
-                               "same_section_CODEX_registered_cell_count"}:
-        raise ContractError("explicit capacity source required")
+    validate_capacity_source(capacity_source)
     total = sum(int(value) for value in sizes)
     if total == 0:
         raise ContractError("at least one nonzero capacity required")
