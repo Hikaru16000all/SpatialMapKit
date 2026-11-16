@@ -16,10 +16,11 @@ from .resources import Budget, preflight
 
 
 def read_paired_10x(path, *, memory_gib=2):
-    """Return full RNA and antibody matrices sharing their original barcode order."""
+    """Return full RNA and measured protein matrices sharing their source barcode order."""
     if not isinstance(memory_gib, (int, float)) or isinstance(memory_gib, bool) or not np.isfinite(memory_gib) or memory_gib <= 0:
         raise ContractError("memory_gib must be finite and positive")
     path = Path(path)
+    protein_scaling_factor = None
     if path.is_dir():
         paths = [path / name for name in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")]
         if any(not p.is_file() for p in paths):
@@ -67,23 +68,33 @@ def read_paired_10x(path, *, memory_gib=2):
             ids = features["id"].asstr()[:].tolist()
             names = features["name"].asstr()[:].tolist()
             kinds = features["feature_type"].asstr()[:].tolist()
+            if "protein_scaling_factor" in handle.attrs:
+                protein_scaling_factor = float(handle.attrs["protein_scaling_factor"])
             if shape != (len(ids), len(cells)) or len(ids) != len(names) or len(ids) != len(kinds):
                 raise ContractError("10x source matrix and axes disagree")
             data = matrix["data"][:]
             if not np.isfinite(data).all() or (data < 0).any():
                 raise ContractError("10x source measurements must be finite and nonnegative")
             values = sparse.csc_matrix((data, matrix["indices"][:], matrix["indptr"][:]), shape=shape).T.tocsr()
+    protein_types = {kind for kind in kinds if kind in {"Antibody Capture", "Protein Expression"}}
+    if len(protein_types) != 1:
+        raise ContractError("paired source must declare exactly one supported protein feature type")
+    protein_type = next(iter(protein_types))
     assays = {}
-    for output, feature_type in (("rna", "Gene Expression"), ("protein", "Antibody Capture")):
+    for output, feature_type in (("rna", "Gene Expression"), ("protein", protein_type)):
         positions = [i for i, value in enumerate(kinds) if value == feature_type]
         feature_ids = checked_ids([ids[i] for i in positions], f"{output} feature IDs")
         assays[output] = ad.AnnData(values[:, positions].copy(), obs=pd.DataFrame(index=list(cells)),
             var=pd.DataFrame({"source_name": [names[i] for i in positions], "feature_type": feature_type}, index=list(feature_ids)))
+    protein_semantics = ("scaled_mean_protein_intensity" if protein_type == "Protein Expression"
+                         else "antibody_capture_counts")
     return assays, {"source": str(Path(path).resolve()), "cells": len(cells),
         "rna_features": assays["rna"].n_vars, "protein_features": assays["protein"].n_vars,
-        "other_feature_types": sorted(set(kinds) - {"Gene Expression", "Antibody Capture"}),
+        "protein_feature_type": protein_type, "protein_value_semantics": protein_semantics,
+        "protein_scaling_factor": protein_scaling_factor,
+        "other_feature_types": sorted(set(kinds) - {"Gene Expression", protein_type}),
         "estimated_working_bytes": estimate, "pairing": "same original 10x barcode axis",
-        "claim": "original measured counts; no independent spatial or biological accuracy claim"}
+        "claim": "original measured RNA and protein values; no independent spatial or biological accuracy claim"}
 
 
 def prepare_paired_reference(source, output, *, memory_gib=2):

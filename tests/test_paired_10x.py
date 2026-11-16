@@ -91,3 +91,35 @@ def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
         handle["matrix/barcodes"][1] = b"c2"
     with pytest.raises(ContractError, match="duplicate"):
         read_paired_10x(path)
+
+
+def test_xenium_protein_expression_preserves_scaled_values_and_semantics(tmp_path):
+    path = tmp_path / "xenium_gene_protein.h5"
+    values = sparse.csc_matrix([[1, 2], [4.5, 0], [3, 4], [0, 7.25]], dtype=np.float32)
+    with h5py.File(path, "w") as handle:
+        matrix = handle.create_group("matrix")
+        for name, array in (("data", values.data), ("indices", values.indices), ("indptr", values.indptr), ("shape", values.shape)):
+            matrix.create_dataset(name, data=array)
+        matrix.create_dataset("barcodes", data=[b"cell-b", b"cell-a"])
+        features = matrix.create_group("features")
+        features.create_dataset("id", data=[b"g1", b"p1", b"g2", b"p2"])
+        features.create_dataset("name", data=[b"G1", b"CD3E", b"G2", b"CD8A"])
+        features.create_dataset("feature_type", data=[b"Gene Expression", b"Protein Expression",
+                                                        b"Gene Expression", b"Protein Expression"])
+        handle.attrs["protein_scaling_factor"] = 10
+
+    assays, info = read_paired_10x(path)
+    assert assays["rna"].obs_names.tolist() == assays["protein"].obs_names.tolist() == ["cell-b", "cell-a"]
+    np.testing.assert_array_equal(assays["protein"].X.toarray(), [[4.5, 0], [0, 7.25]])
+    assert info["protein_feature_type"] == "Protein Expression"
+    assert info["protein_value_semantics"] == "scaled_mean_protein_intensity"
+    assert info["protein_scaling_factor"] == 10
+    assert info["other_feature_types"] == []
+
+    result = prepare_paired_reference(path, tmp_path / "xenium_reference")
+    assert result["complete_value_and_axis_roundtrip"]
+    assert result["protein_value_semantics"] == "scaled_mean_protein_intensity"
+    from spatialmapkit.paired_reference_audit import audit_paired_reference
+    audit = audit_paired_reference(path, tmp_path / "xenium_reference", tmp_path / "xenium_audit.json")
+    assert audit["assays"]["protein"]["all_values_exact"]
+    assert audit["protein_scaling_factor"] == 10
