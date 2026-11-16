@@ -6,6 +6,8 @@ Development-stage toolkit for unique reference-cell mapping and auditable paired
 
 Method candidates and the evidence required before recommendation are tracked in [docs/METHOD_SELECTION.md](docs/METHOD_SELECTION.md).
 
+Current evidence boundaries and unresolved use limitations are summarized in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md). The report is an interim internal snapshot, not a release acceptance statement.
+
 For task selection, the bundled cell and spot examples, user-supplied data, job handling and result interpretation, see the [user guide](docs/USER_GUIDE.md). Method integration is covered by the [developer guide](docs/METHOD_DEVELOPER_GUIDE.md).
 
 - Cell mapping: one distinct observed reference cell per spatial cell; unused references allowed.
