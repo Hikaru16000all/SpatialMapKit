@@ -4,6 +4,8 @@ Updated 2026-11-16. The internal SpatialMapKit 0.1.0 release remains incomplete.
 
 Recent user-workflow addition: `examples/user_data/` now contains separate cell and spot configuration templates plus the required capacity CSV header. The cell template completed six unique assignments in the Windows development environment, and the spot template completed three assignments into capacities 2/0/1 using three distinct references. The first spot attempt exposed a configuration-preflight gap: an unsupported CSV `capacity_source` passed inspection and failed only after worker launch. Commit `4e5e4cb` moved that check into configuration loading for inline and CSV inputs; `tests/test_workflow.py` passed 20/20, including rejection of malformed non-string source values, and the corrected spot template then passed inspect and run. These synthetic fixtures verify the interface contract, not biological eligibility or method accuracy.
 
+Latest Linux core workflow check: the clean gs150 `0.1.0.dev1` install completed both bundled CLI examples. `cell_unique` assigned 6/6 cells and its separate identity evaluator reported 6/6; `spot_capacity` assigned 3/3 slots with three unique references. Both mapping results record `truth_read=false`. An exact RNA transfer audit for the same cell and spot templates passed in the patched Windows environment. The older Linux install predates commit `3f57ca7`; its transfer audit exposed a dense-H5AD row-order bug, now fixed and covered by targeted tests, but the patched source has not been synced to gs150 while Tangram remains active. Therefore the Linux transfer-audit gate remains open.
+
 ## Acceptance status
 
 | Requirement | Current status | Evidence | Next required action |
