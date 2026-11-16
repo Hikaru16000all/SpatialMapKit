@@ -27,7 +27,7 @@ command = "wsl.exe"
 startup_timeout_sec = 30
 args = [
   "--",
-  "/mnt/d/SpatialMapKit/runtime/package-mcp-wsl-py312-v1/env/bin/python",
+  "/mnt/d/SpatialMapKit/runtime/tangram-release-wsl-py312-20261116/bin/python",
   "-m",
   "spatialmapkit",
   "serve-mcp",
@@ -66,4 +66,4 @@ The current Codex desktop session uses the configured `wsl.exe` service, the iso
 
 ### 当前源码 MCP 包验收（2026-11-16）
 
-在提交 `8247b82` 后，从当前仓库源码构建 wheel，并安装到全局配置所指向的隔离 MCP 环境；解释器路径和 MCP 数据根目录均未改变。该环境 `pip check` 通过，CLI 报告 `0.1.0.dev1`，源码注册表和 stdio `tools/list` 均返回 35 个操作。官方 MCP SDK 2.3.0 通过实际 stdio 调用 `inspect_mapping` 检查缺少 Tangram 依赖的配置，服务在创建运行目录前返回 `ContractError`，要求 `tangram-sc==1.0.4` 并指向 `environments/tangram-linux-py312.lock`。这证明更新后的服务包具备环境 fail-fast 行为；当前已打开的 Codex 桌面会话仍保留旧的 34 操作工具 schema，新会话刷新与 Skill 自动发现仍待桌面端确认。可选 Tangram MCP 执行仍不可用，直到配置的服务环境同时安装并固定其依赖。
+在提交 `8247b82` 后，从当前仓库源码构建 wheel。先将核心 wheel 安装到 `package-mcp-wsl-py312-v1`，通过官方 MCP SDK 确认其 35 操作工具目录及缺少 Tangram 依赖时的 fail-fast 行为；随后在现有 `tangram-release-wsl-py312-20261116` 中以哈希锁安装 MCP 客户端依赖，并安装当前项目 wheel。合并环境的 `pip check` 通过，版本为 Python 3.12.16、SpatialMapKit 0.1.0.dev1、Tangram 1.0.4、MCP SDK 2.3.0 和 threadpoolctl 3.5.0。官方 MCP SDK 2.3.0 的 stdio 调用返回 12 个工具、35 个操作；`list_methods` 报告 Tangram `dependency_ready=true`，同一 synthetic Tangram 配置的只读 `inspect_mapping` 通过，估算工作集约 1.25 GiB，未创建运行目录或提交任务。该结果仅证明接口和环境可运行，Tangram 仍为实验方法。MCP 客户端锁含哈希；已有 Tangram 方法锁只有精确版本而没有分发包哈希。全局 Codex 配置现指向该合并环境，但当前已打开的桌面会话仍保留旧工具 schema；新会话工具目录与 Skill 自动发现待桌面端确认。该环境未安装 scVI，因此 scVI 仍不可由此 MCP 服务执行，且会被预检拒绝。
