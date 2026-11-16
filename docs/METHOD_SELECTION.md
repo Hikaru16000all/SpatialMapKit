@@ -1,6 +1,6 @@
 # Method selection and qualification status
 
-Updated 2026-11-15. This document separates methods that the package can execute from methods that the evidence supports recommending. Pearson and Cosine remain transparent comparators. They are both correlation-based scores and do not count as two complementary recommendation routes.
+Updated 2026-11-16. This document separates methods that the package can execute from methods that the evidence supports recommending. Pearson and Cosine remain transparent comparators. They are both correlation-based scores and do not count as two complementary recommendation routes.
 
 The machine-readable method catalog exposes each route's `qualification`, `evidence_level`, `input_requirements`, and `eligibility_by_task`. These fields summarize current project evidence and task fit; they do not independently qualify a method. The catalog continues to return no formal recommendation until the cross-dataset evidence gate below is met. In particular, `cell_unique` or `spot_capacity` support describes executable task compatibility, while `experimental` and `comparator_only` preserve the current limits on conclusions.
 
