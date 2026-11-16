@@ -13,6 +13,15 @@ from spatialmapkit.tangram_adapter import (_decoder_probability_support, _native
 from spatialmapkit.workflow import execute, load_config
 
 
+@pytest.fixture(autouse=True)
+def provide_pinned_tangram_metadata(monkeypatch):
+    import spatialmapkit.workflow as workflow_module
+
+    current_version = workflow_module.version
+    monkeypatch.setattr(workflow_module, "version",
+        lambda package: "1.0.4" if package == "tangram-sc" else current_version(package))
+
+
 @pytest.mark.parametrize("parameters", [{"num_epochs": 0}, {"seed": -1}, {"lambda_g1": 9}, {"learning_rate": float("nan")}])
 def test_native_parameters_are_bounded(parameters):
     with pytest.raises(ContractError):

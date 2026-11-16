@@ -87,6 +87,8 @@ For a user-owned dataset, copy [`cell_unique_template.json`](../examples/user_da
 
 Both templates use Pearson or Cosine only as transparent comparator examples. They are not method recommendations. The RNA paired-modality entry demonstrates transfer from the same reference file; remove it if no post-mapping RNA transfer is needed. Add ATAC or protein only when the measured assay is paired to the full reference cell-ID axis and its features are valid for that assay. Check `spatialmapkit methods` and the method qualification notes before selecting an available route. Paths resolve relative to the config file. Keep outputs new and inside the project data/output root when using MCP.
 
+Configuration inspection and job submission use the active Python interpreter. For an optional external method, run both commands from that method's pinned environment; the core environment may not contain its package. Inspection checks the exact registered package version and fails before creating a run directory when the required runtime is missing or mismatched. A method-specific Python environment does not by itself provide an MCP server; use MCP for that route only when its configured server runtime also contains the pinned dependency.
+
 Run an inspection before execution:
 
 ```bash

@@ -1,6 +1,6 @@
 """One immutable run from a truth-free user configuration."""
 from dataclasses import fields
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 import json
 import os
 from pathlib import Path
@@ -78,6 +78,21 @@ def load_config(path):
         raise ContractError("method not available; use methods to inspect validated routes")
     if config["task"] not in METHODS[config["method"]]["tasks"]:
         raise ContractError("method does not support this task")
+    method_record = METHODS[config["method"]]
+    if method_record["source"] != "project":
+        package = method_record["source"]
+        required_version = method_record["version"]
+        try:
+            installed_version = version(package)
+        except PackageNotFoundError:
+            installed_version = None
+        if installed_version != required_version:
+            lock = next(iter(method_record.get("environment_locks", {}).values()), None)
+            lock_hint = f"; use the pinned environment in {lock}" if lock else ""
+            actual = installed_version if installed_version is not None else "not installed"
+            raise ContractError(
+                f"method {config['method']!r} requires {package}=={required_version}, "
+                f"but the active Python environment provides {actual}{lock_hint}")
     parameters = config.get("method_parameters", {})
     if not isinstance(parameters, dict):
         raise ContractError("method_parameters must be an object")

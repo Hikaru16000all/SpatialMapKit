@@ -18,6 +18,14 @@ from spatialmapkit.score_io import write_score_graph
 from scipy import sparse
 
 
+def provide_pinned_tangram_metadata(monkeypatch):
+    import spatialmapkit.workflow as workflow_module
+
+    current_version = workflow_module.version
+    monkeypatch.setattr(workflow_module, "version",
+        lambda package: "1.0.4" if package == "tangram-sc" else current_version(package))
+
+
 def make_case(tmp_path):
     reference = ad.AnnData(np.array([[1, 2, 7], [7, 2, 1], [2, 8, 1]], dtype=np.float32),
         obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["g1", "g2", "g3"]))
@@ -98,6 +106,27 @@ def test_truth_fields_rejected_before_any_run(tmp_path):
     assert not (tmp_path / "run").exists()
 
 
+@pytest.mark.parametrize("installed_version", [None, "1.0.3"])
+def test_optional_method_requires_its_pinned_runtime_before_inspection(
+        tmp_path, monkeypatch, installed_version):
+    path = make_case(tmp_path)
+    config = json.loads(path.read_text())
+    config.update(method="tangram", method_parameters={})
+    path.write_text(json.dumps(config))
+
+    def fake_version(package):
+        assert package == "tangram-sc"
+        if installed_version is None:
+            from importlib.metadata import PackageNotFoundError
+            raise PackageNotFoundError(package)
+        return installed_version
+
+    monkeypatch.setattr("spatialmapkit.workflow.version", fake_version)
+    with pytest.raises(ContractError, match="requires tangram-sc==1.0.4"):
+        load_config(path)
+    assert not (tmp_path / "run").exists()
+
+
 def test_preflight_blocks_budget_before_output_creation(tmp_path):
     path = make_case(tmp_path)
     config = load_config(path)
@@ -130,7 +159,8 @@ def test_worker_rejects_too_few_supported_references_before_scoring(tmp_path):
     assert not (tmp_path / "run/mapping.json").exists()
 
 
-def test_tangram_rejects_zero_profile_query_before_native_method_runs(tmp_path):
+def test_tangram_rejects_zero_profile_query_before_native_method_runs(tmp_path, monkeypatch):
+    provide_pinned_tangram_metadata(monkeypatch)
     path = make_case(tmp_path)
     spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
     spatial.X[0, :] = 0
@@ -162,7 +192,8 @@ def test_zero_capacity_spot_with_empty_profile_is_exempt_but_recorded(tmp_path):
     assert mapping["provenance"]["input_profile_support"]["zero_capacity_spatial_rows_exempted"] == 1
 
 
-def test_zero_profile_reference_rejected_before_native_method_runs(tmp_path):
+def test_zero_profile_reference_rejected_before_native_method_runs(tmp_path, monkeypatch):
+    provide_pinned_tangram_metadata(monkeypatch)
     path = make_case(tmp_path)
     reference = ad.read_h5ad(tmp_path / "reference.h5ad")
     reference.X[0, :] = 0
@@ -178,7 +209,8 @@ def test_zero_profile_reference_rejected_before_native_method_runs(tmp_path):
     assert not (tmp_path / "run/mapping.json").exists()
 
 
-def test_sparse_zero_profile_rows_are_rejected_before_native_method_runs(tmp_path):
+def test_sparse_zero_profile_rows_are_rejected_before_native_method_runs(tmp_path, monkeypatch):
+    provide_pinned_tangram_metadata(monkeypatch)
     path = make_case(tmp_path)
     spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
     spatial.X = sparse.csr_matrix(spatial.X)
