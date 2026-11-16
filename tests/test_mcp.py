@@ -48,6 +48,28 @@ def test_mcp_rejects_path_escape_and_unknown_arguments(tmp_path):
         api.call("list_methods", {"shell": "anything"})
 
 
+def test_mcp_inspection_rejects_missing_optional_method_runtime(tmp_path, monkeypatch):
+    import spatialmapkit.workflow as workflow_module
+    from spatialmapkit.examples import create_example
+
+    create_example(tmp_path / "cell")
+    config_path = tmp_path / "cell/mapping.json"
+    config = json.loads(config_path.read_text())
+    config.update(method="tangram", method_parameters={})
+    config_path.write_text(json.dumps(config))
+
+    def missing_tangram(package):
+        assert package == "tangram-sc"
+        from importlib.metadata import PackageNotFoundError
+        raise PackageNotFoundError(package)
+
+    monkeypatch.setattr(workflow_module, "version", missing_tangram)
+    api = MappingTools(tmp_path)
+    with pytest.raises(ContractError, match="requires tangram-sc==1.0.4"):
+        api.call("inspect_mapping", {"config_path": "cell/mapping.json"})
+    assert not (tmp_path / "cell/run_tangram").exists()
+
+
 def test_result_alone_is_not_supervisor_verified_success(tmp_path):
     run = tmp_path / "run"
     run.mkdir()
