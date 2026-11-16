@@ -433,6 +433,10 @@ matplotlib==3.5.2 \
     #   -r environments/simo-linux-py39.in
     #   scanpy
     #   seaborn
+narwhals==2.21.0 \
+    --hash=sha256:1e6617d0fca68ae1fda29e5397c4eaacd3ffc9fffe6bcd6ded0c690475e853be \
+    --hash=sha256:7c6e7f50528e62b7a967dd864d7e117d2955d38d4f730653ce46a9861358e2dc
+    # via plotly
 natsort==8.4.0 \
     --hash=sha256:45312c4a0e5507593da193dedd04abb1469253b601ecaf63445ad80f0a1ea581 \
     --hash=sha256:4732914fb471f56b5cce04d7bae6f164a592c7712e1c85f9ef585e197299521c
@@ -517,6 +521,7 @@ packaging==26.3 \
     #   anndata
     #   matplotlib
     #   patsy
+    #   plotly
     #   scanpy
     #   statsmodels
 pandas==1.4.3 \
@@ -661,6 +666,10 @@ pillow==11.3.0 \
     --hash=sha256:fdae223722da47b024b867c1ea0be64e0df702c5e0a60e27daad39bf960dd1e4 \
     --hash=sha256:fe27fb049cdcca11f11a7bfda64043c37b30e6b91f10cb5bab275806c32f6ab3
     # via matplotlib
+plotly==7.1.0 \
+    --hash=sha256:dbb7fa18afce40d0a8e80d1bf162eceb3faa0ce5a77fe741ad09a74cf78f53f3 \
+    --hash=sha256:f860166a4a3d78c69cb1f4a15f28a5c8283eade98a282a698f3bb853a449ace5
+    # via -r environments/simo-linux-py39.in
 pot==0.8.2 \
     --hash=sha256:02da730208e087abb199eef38d388a6e78799f7e4c1b78c8350c5d11fef99481 \
     --hash=sha256:09dcf580cf91378837ea0cefa3e62b2d62e5ccbc3a5b954575b82e5bae43c405 \

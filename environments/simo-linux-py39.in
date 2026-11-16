@@ -1,6 +1,9 @@
 # Method-runtime dependencies from SIMO v1.0.0 setup.py.
 # Upstream source commit: 31770d9d59e42e293674be6ff87f8e392b50769c.
 # Jupyter and Kaleido are omitted because the mapping producer does not use tutorial or image-export paths.
+# Upstream simo.__init__ eagerly imports visualization.py, which imports plotly.io;
+# setup.py omits Plotly, so pin the missing runtime dependency explicitly.
+plotly==7.1.0
 anndata==0.9.2
 h5py==3.10.0
 igraph==0.10.8
