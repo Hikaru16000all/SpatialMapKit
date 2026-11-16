@@ -90,7 +90,7 @@ At 14:57 UTC, a fresh remote process check confirmed that the supervisor, campai
 
 The publisher-linked PMC article identifies NIHMS2203300 Supplement 1 as the methodology-sorted clinical sample table and Supplement 7 as the Xenium TMA-core table. Direct requests to both official PMC attachment URLs returned browser-check HTML in place of XLSX files. The Europe PMC supplementary-file endpoint returned an explicit `Article with id PMC13637808 is not open access` response. No supplement workbook or Xenium matrix was retained or acquired, and no sample crosswalk was asserted. The NMSC sample-pairing gate remains open pending an openly accessible authoritative crosswalk or author-provided evidence.
 
-### Active scientific job recheck (2026-11-15 15:31 UTC)
+### Historical Tangram check (2026-11-15 15:31 UTC; superseded below)
 
 The remote Tangram supervisor, campaign worker and training worker (PIDs 49175, 49315 and 49723) remained live after 8 hours 42 minutes. The Tangram worker used 90.4% CPU and approximately 9.2 GiB RSS. Its log still ended at `Begin training with 7722 genes and rna_count_based density_prior in cells mode...`; there was no terminal outcome or evaluator result. Preserve the declared 90,060-second run without duplication or code synchronization.
 
@@ -105,3 +105,7 @@ GSM9509149's official GEO directory entry lists an 8,762,373-byte L3 cell-featur
 ### NMSC Xenium/scRNA pairing metadata check (2026-11-16)
 
 Official Family SOFT metadata were downloaded from both GEO series and gzip-validated. GSE306130 lists 14 Xenium records, but none exposes a patient-ID characteristic; GSE316922 lists 36 scRNA samples with patient IDs but no Xenium core keys. This confirms the sample-pairing gap and does not authorize matrix intake. Table S1/S7 or equivalent author-provided keyed evidence is still required. The small metadata files are retained under `/data/linzishu/spatialmapkit/data/gse306130_pairing_metadata_v1/`; no matrices or mapping outputs were acquired.
+
+### Current Tangram job and source-state recheck (2026-11-16 02:16 UTC)
+
+Local Git is clean at `590dd17`; gs150 source is clean at `7dbf60e`. The active Tangram supervisor, campaign and training workers (PIDs 49175, 49315 and 49723) remain live after about 19 hours 25 minutes. The worker is at 90.6% CPU and 9,628,200 KiB RSS; its log has not advanced beyond the training-start message and no terminal outcome or mapping result exists. The declared 90,060-second deadline is about 5 hours 34 minutes away. Keep the local and remote sources unsynchronized and do not duplicate the run; inspect the saved result or terminal failure after the existing job reaches its deadline.
