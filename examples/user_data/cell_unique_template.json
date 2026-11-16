@@ -5,8 +5,7 @@
   "spatial": "query_spatial.h5ad",
   "reference": "reference_rna.h5ad",
   "paired_modalities": {
-    "atac": "reference_atac.h5ad",
-    "protein": "reference_protein.h5ad"
+    "rna": "reference_rna.h5ad"
   },
   "output": "results/cell_unique_v1",
   "budget": {

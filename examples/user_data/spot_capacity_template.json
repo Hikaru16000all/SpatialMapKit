@@ -8,9 +8,7 @@
   "capacity_dataset_id": "REPLACE_WITH_DATASET_ID",
   "capacity_slice_id": "REPLACE_WITH_SLICE_ID",
   "capacity_split_id": "REPLACE_WITH_SPLIT_ID",
-  "paired_modalities": {
-    "rna": "reference_rna_paired.h5ad"
-  },
+  "paired_modalities": {"rna": "reference_rna.h5ad"},
   "output": "results/spot_capacity_v1",
   "budget": {
     "memory_gib": 8,
