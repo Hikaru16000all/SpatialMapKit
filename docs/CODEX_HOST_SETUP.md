@@ -45,7 +45,7 @@ args = [
 
 ## 3. 当前验收边界
 
-仓库已用官方 MCP Python SDK 验证安装包的 stdio 启动、结构化工具响应、分离提交和任务状态查询。该验证没有连接 Codex 桌面端，因此不能证明 Codex 配置加载、Skill 自动发现或桌面端完整操作已经通过验收。Codex 主机验收需在目标主机完成 Skill 发现、MCP 工具列表、只读检查及一个小型用户示例后，记录客户端版本、安装环境和结果。
+仓库已用官方 MCP Python SDK 验证安装包的 stdio 启动、结构化工具响应、分离提交和任务状态查询。当前 Codex 桌面会话也已连接配置中的 WSL MCP 服务，并完成只读目录查询及两个合成工作流。项目 Skill 的自动发现仍未单独验证；其可分发源位于 `skills/spatialmapkit/SKILL.md`，需按本文件第 1 节安装并在新会话确认发现。
 
 ### 本机 Codex CLI 探测记录
 
@@ -53,9 +53,11 @@ args = [
 
 成功调用返回 `scvi_latent` 与 `tangram` 为 `experimental`、`pearson` 与 `cosine` 为 `comparator_only`、`native_score_graph` 为 `interchange_only`，且没有正式推荐。调用未运行 shell 或 mapping。WSL stderr 的 UTF-8 解码警告仍出现，但本次没有阻止工具调用。`mcp_optional_startup_grace_ms` 是全局设置，会让 Codex 在构建初始工具目录时多等待最多 4 秒，以便其他可选 MCP 服务也完成初始化。
 
-Codex 桌面应用仍未重启验证。桌面验收需在重启后的对话中确认 Skill 和 MCP 工具发现，并完成一个只读检查及一个小型用户示例。
+截至上述检查，尚无证据表明该项目 Skill 已自动发现；此前“桌面应用仍未重启验证”的说法已由下列后续 MCP 会话记录取代。Skill 自动发现仍需在安装后新会话确认。
 
 ### WSL wheel runtime interoperability check (2026-11-15)
 
-The Codex configuration now points to the isolated `package-wheel-wsl-py312-v3` runtime. Python's TOML parser read the saved configuration, and the configured interpreter and dedicated MCP root both exist. The runtime was built from the clean source at commit `10abb2e`, installed from the hash-locked core dependencies, and passed `uv pip check` for all 15 installed packages. A direct stdio JSON-RPC check initialized the v3 service, listed 12 tools, confirmed all 34 registered operations (including `spot_rna_holdout_prepare` and `spatial_feature_holdout_prepare`), and called `list_methods` successfully with 5 method records. An inventory comparison found that the former configured v2 wheel had only 32 operations; it remains intact for rollback and was not modified. This verifies the current packaged service independently of Codex desktop discovery. The desktop has not yet restarted after the v3 configuration change, so desktop Skill/MCP discovery and an end-to-end desktop tool call remain unverified. No mapping job was submitted through MCP.
+The Codex configuration now points to the isolated `package-wheel-wsl-py312-v3` runtime. Python's TOML parser read the saved configuration, and the configured interpreter and dedicated MCP root both exist. The runtime was built from the clean source at commit `10abb2e`, installed from the hash-locked core dependencies, and passed `uv pip check` for all 15 installed packages. A direct stdio JSON-RPC check initialized the v3 service, listed 12 tools, confirmed all 34 registered operations (including `spot_rna_holdout_prepare` and `spatial_feature_holdout_prepare`), and called `list_methods` successfully with 5 method records. An inventory comparison found that the former configured v2 wheel had only 32 operations; it remains intact for rollback and was not modified. Subsequent Codex desktop MCP use is recorded below. The project Skill automatic discovery is still pending.
+### Codex desktop MCP user-workflow acceptance (2026-11-16)
 
+The current Codex desktop session uses the configured `wsl.exe` service, the isolated `package-wheel-wsl-py312-v3` interpreter and the dedicated `mcp-root`. Read-only MCP calls to `list_methods`, `list_tasks` and `list_platforms` succeeded in this session. A supervised synthetic `cell_unique` mapping completed six unique assignments with `truth_read=false`; its separate identity evaluation completed 6/6 with `truth_read=evaluator_only`. A supervised synthetic `spot_capacity` mapping completed capacities `[2, 0, 1]` with three unique references; its separate ATAC transfer audit passed exact original values and stable-ID alignment. These two workflows demonstrate desktop MCP user operations and the evaluator boundary on synthetic fixtures only. Their reports and job outcomes are under `runtime/package-wheel-wsl-py312-v3/mcp-root/host_acceptance_synthetic_cell_20261116/` and `runtime/package-wheel-wsl-py312-v3/mcp-root/host_acceptance_synthetic_spot_20261116/`. They do not establish biological accuracy, scientific recommendation, or Skill auto-discovery. The current desktop MCP session still correctly rejects paths outside the configured local MCP root.
