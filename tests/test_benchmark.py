@@ -9,12 +9,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from spatialmapkit.benchmark import evaluate_campaign, frozen_group_split, prepare_split_dataset, read_manifest, run_campaign
+from spatialmapkit.benchmark import (evaluate_campaign, frozen_group_split, prepare_split_dataset,
+    read_manifest, run_campaign, validate_standalone_split_mapping)
 from spatialmapkit.benchmark_ops import run_benchmark_operation
 from spatialmapkit.errors import ContractError, ResourceLimit
 from spatialmapkit.evaluation import label_transfer_metrics
 from spatialmapkit.examples import create_example
 from spatialmapkit.matching import MappingResult
+from spatialmapkit.runner import run_bounded
 
 
 def test_frozen_splits_keep_donor_groups_together():
@@ -128,6 +130,31 @@ def test_split_bound_campaign_selects_partition_and_evaluator_must_match(tmp_pat
     report = run_campaign(campaign, tmp_path / "campaign")
     assert report["completed"] == 1
     assert report["cases"][0]["split_binding"]["partition"] == "test"
+
+    standalone_directory = tmp_path / "standalone" / "heldout"
+    standalone_directory.parent.mkdir()
+    standalone_config = dict(config, output=str(standalone_directory))
+    standalone_config_path = example_data / "standalone_mapping.json"
+    standalone_config_path.write_text(json.dumps(standalone_config))
+    run_bounded(standalone_config_path, standalone_config)
+    standalone_evaluator = tmp_path / "standalone_evaluator.json"
+    standalone_evaluator.write_text(json.dumps({"schema_version": 1, "partition": "test", "cases": [{
+        "case_id": "heldout", "dataset_id": "demo", "run_directory": "standalone/heldout",
+        "identity_truth": "example/identity_truth.json", "split_manifest": "split.json", "unit_id": heldout}]}))
+    standalone_report = evaluate_campaign(standalone_evaluator, tmp_path / "standalone_evaluation.json")
+    assert standalone_report["cases"][0]["status"] == "evaluated"
+    assert standalone_report["cases"][0]["split_validation_mode"] == \
+        "standalone_run_config_and_frozen_input_artifacts"
+    spot_config = dict(standalone_config, task="spot_capacity", capacities=[2, 0, 1, 0, 0, 0])
+    query_ids = list(ad.read_h5ad(test_spatial).obs_names)
+    reference_ids = list(ad.read_h5ad(train_reference).obs_names)
+    spot_mapping = MappingResult((query_ids[0], query_ids[0], query_ids[2]), tuple(reference_ids[:3]),
+        (1.0, 0.9, 0.8), "spot_capacity", {})
+    validate_standalone_split_mapping(spot_mapping, spot_config, standalone_report["cases"][0]["split_binding"])
+    with pytest.raises(ContractError, match="frozen query capacities"):
+        validate_standalone_split_mapping(MappingResult((query_ids[0], query_ids[0]), tuple(reference_ids[:2]),
+            (1.0, 0.9), "spot_capacity", {}), spot_config,
+            standalone_report["cases"][0]["split_binding"])
 
     leaking = dict(config, reference=str(test_spatial))
     leaking_path = example_data / "leaking_mapping.json"

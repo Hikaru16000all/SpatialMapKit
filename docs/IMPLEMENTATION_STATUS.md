@@ -8,6 +8,8 @@ Latest Linux core workflow check: the clean gs150 `0.1.0.dev1` install completed
 
 Additional Windows core acceptance: a portable Windows/Python 3.13 lock with 23 exact packages and package hashes was resolved from project dependencies and installed into a fresh CPython 3.13.3 environment. The current source built a wheel and installed cleanly; `uv pip check` passed for all 24 packages including the wheel. The installed CLI generated and inspected both bundled examples, completed 6/6 unique cell assignments and 3/3 spot-capacity assignments (capacities 2/0/1), and remained truth-free. Separate evaluation scored the synthetic cell fixture 6/6; exact reference-row audits passed for cell RNA (6 × 20) and spot ATAC (3 × 7), including stable-ID alignment. This verifies the Windows core CLI path on synthetic fixtures only; optional method, platform, segmentation, MCP-client and formal `0.1.0` acceptance remain open. Evidence and artifacts are under `environments/core-win-py313.lock` and `runtime/windows-core-release-acceptance-20261116/`.
 
+Standalone split-bound evaluation now accepts a supervisor-completed run directory without a sibling campaign manifest when `run_config.json` and the frozen split artifacts are present. It validates the recorded input provenance plus complete `cell_unique` assignment coverage or exact positive spot capacities before scoring. The focused Windows `test_benchmark.py::test_split_bound_campaign_selects_partition_and_evaluator_must_match` check passes (1 passed, 11 deselected). Campaign-bound behavior and strict binding mismatch rejection remain covered by that same test.
+
 ## Acceptance status
 
 | Requirement | Current status | Evidence | Next required action |

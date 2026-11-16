@@ -293,6 +293,52 @@ def validate_split_run_inputs(config, binding):
         check_artifact(path, "train")
 
 
+def validate_standalone_split_mapping(mapping, run_config, binding):
+    """Verify a standalone run's frozen inputs and complete query assignment axis."""
+    import anndata as ad
+
+    validate_split_run_inputs(run_config, binding)
+    spatial = ad.read_h5ad(run_config["spatial"], backed="r")
+    try:
+        spatial_ids = tuple(map(str, spatial.obs_names))
+    finally:
+        spatial.file.close()
+    reference = ad.read_h5ad(run_config["reference"], backed="r")
+    try:
+        reference_ids = tuple(map(str, reference.obs_names))
+    finally:
+        reference.file.close()
+    if len(set(spatial_ids)) != len(spatial_ids):
+        raise ContractError("split-bound spatial input has duplicate observation IDs")
+    if len(set(reference_ids)) != len(reference_ids):
+        raise ContractError("split-bound reference input has duplicate observation IDs")
+    if (len(mapping.spatial_ids) != len(mapping.reference_ids)
+            or not set(mapping.reference_ids) <= set(reference_ids)):
+        raise ContractError("standalone mapping selects references outside its frozen train axis")
+    if mapping.task != run_config.get("task"):
+        raise ContractError("standalone mapping task disagrees with its recorded run config")
+    if mapping.task == "cell_unique":
+        if (len(mapping.spatial_ids) != len(spatial_ids)
+                or len(set(mapping.spatial_ids)) != len(mapping.spatial_ids)
+                or set(mapping.spatial_ids) != set(spatial_ids)):
+            raise ContractError("standalone cell mapping does not cover the complete frozen query axis")
+        if len(set(mapping.reference_ids)) != len(mapping.reference_ids):
+            raise ContractError("standalone cell mapping reuses a reference ID")
+        return
+    capacities = np.asarray(run_config.get("capacities"))
+    if (capacities.shape != (len(spatial_ids),) or capacities.dtype.kind not in "iu"
+            or (capacities < 0).any()):
+        raise ContractError("standalone spot run config lacks valid ordered frozen capacities")
+    expected = {spatial_ids[index]: int(capacity) for index, capacity in enumerate(capacities) if capacity > 0}
+    observed = {}
+    for spatial_id in mapping.spatial_ids:
+        observed[spatial_id] = observed.get(spatial_id, 0) + 1
+    if observed != expected:
+        raise ContractError("standalone spot mapping does not fill the frozen query capacities")
+    if len(set(mapping.reference_ids)) != len(mapping.reference_ids):
+        raise ContractError("standalone spot mapping reuses a reference ID")
+
+
 def run_campaign(manifest_path, output_directory):
     manifest = read_manifest(manifest_path, "run")
     root = Path(output_directory).resolve()
@@ -385,14 +431,27 @@ def evaluate_campaign(manifest_path, output_path):
     for case in manifest["cases"]:
         record = {"case_id": case["case_id"], "dataset_id": case["dataset_id"]}
         directory = Path(case["run_directory"]) if "run_directory" in case else None
+        standalone_split_config = None
         try:
             if "split_binding" in case and directory is not None:
-                campaign_manifest = json.loads((directory.parent / "manifest.json").read_text(encoding="utf-8"))
-                run_cases = {item["case_id"]: item for item in campaign_manifest.get("cases", [])}
-                run_case = run_cases.get(case["case_id"], {})
-                if run_case.get("split_binding") != case["split_binding"]:
-                    raise ContractError("evaluator split binding does not match the method campaign")
+                campaign_manifest_path = directory.parent / "manifest.json"
+                if campaign_manifest_path.exists():
+                    campaign_manifest = json.loads(campaign_manifest_path.read_text(encoding="utf-8"))
+                    run_cases = {item["case_id"]: item for item in campaign_manifest.get("cases", [])}
+                    run_case = run_cases.get(case["case_id"], {})
+                    if run_case.get("split_binding") != case["split_binding"]:
+                        raise ContractError("evaluator split binding does not match the method campaign")
+                else:
+                    run_config_path = directory / "run_config.json"
+                    if not run_config_path.is_file():
+                        raise ContractError("standalone split-bound run requires its recorded run_config.json")
+                    standalone_split_config = json.loads(run_config_path.read_text(encoding="utf-8"))
+                    if not isinstance(standalone_split_config, dict):
+                        raise ContractError("standalone run_config.json must contain an object")
+                    standalone_split_config.pop("code_version", None)
                 record["split_binding"] = case["split_binding"]
+                if standalone_split_config is not None:
+                    record["split_validation_mode"] = "standalone_run_config_and_frozen_input_artifacts"
             if directory is not None:
                 usage = json.loads((directory / "resource_usage.json").read_text(encoding="utf-8"))
                 completion = json.loads((directory / "result.json").read_text(encoding="utf-8"))
@@ -410,6 +469,8 @@ def evaluate_campaign(manifest_path, output_path):
             assignments = payload["assignments"]
             mapping = MappingResult(tuple(x["spatial_id"] for x in assignments), tuple(x["reference_id"] for x in assignments),
                 tuple(x["score"] for x in assignments), payload["task"], payload["provenance"])
+            if standalone_split_config is not None:
+                validate_standalone_split_mapping(mapping, standalone_split_config, case["split_binding"])
             provenance = payload.get("provenance", {}) or {}
             native_manifest = provenance.get("native_score_manifest", {}) or {}
             if not isinstance(native_manifest, dict):
