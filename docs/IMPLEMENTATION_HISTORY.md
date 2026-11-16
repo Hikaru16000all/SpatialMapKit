@@ -1,6 +1,16 @@
 # Implementation history and evidence
 
-Snapshot through 2026-11-16. This file preserves prior decisions, runs and their evidence. Its status statements are historical and may be superseded; use `IMPLEMENTATION_STATUS.md` for current release decisions and next actions.
+Snapshot through 2026-11-17. This file preserves prior decisions, runs and their evidence. Its status statements are historical and may be superseded; use `IMPLEMENTATION_STATUS.md` for current release decisions and next actions.
+
+## 2026-11-17 MERSCOPE GSM8636485 native reader input case
+
+The official GEO GSM8636485 record in GSE282124 supplied compressed cell-by-gene counts, cell metadata and the native micron-to-mosaic affine file. The source files were staged on E:, passed gzip integrity checks and were expanded into the pinned SpatialData-IO reader's `region_0` layout. The export software release is not reported. The local WSL2 platform environment used Python 3.12.14, `spatialdata-io==0.7.1` and `spatialdata==0.8.0`.
+
+The native import with `save_spatialdata=false` completed in 19.56 seconds and produced a 124,938-cell H5AD. Independent comparison against the original tables matched the complete ordered cell axis, 280 gene features and every gene count in `X`, 35 `Blank-*` features and every blank count in `obsm["blank"]`, all 32 metadata fields and both centroid columns. The GEO affine was present to satisfy the reader; calibration accuracy was not independently checked. The import report has no built-in CSV source audit because this native reader route does not call the project-owned table-only auditor.
+
+The preceding import attempt wrote the H5AD but failed while saving the SpatialData object to Zarr on E: because a temporary chunk file was missing. That failed attempt remains unaccepted. A separate native-reader candidate, GSM9238734 from GSE308147, was acquired locally as a complete 448,372,617-byte ZIP and region 1 was extracted. The full native import failed because that archive does not contain the affine file that the pinned reader unconditionally reads, including when images are disabled. The exact source affine was not invented. A later table-only retry completed; it has a separate machine result and does not validate the full native import. An earlier gs150 download of this candidate stopped at 741,376 bytes and is a retained invalid partial.
+
+This evidence closes only one native-reader input instance for GSM8636485 cell tables. It does not establish a version-wide MERSCOPE qualification, coordinate calibration, image, boundary or transcript ingestion, segmentation quality, biological mapping or Zarr persistence on E:. Evidence is documented in `PLATFORM_INGESTION.md`, `PLATFORM_SUPPORT_MATRIX.md` and `IMPLEMENTATION_STATUS.md`; local source and outputs remain under `E:\SpatialMapKit\gse282124_gsm8636485_merscope_native_v1\` and are not committed.
 
 ## 2026-11-14 SSH submission-session disconnect acceptance
 
