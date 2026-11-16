@@ -64,6 +64,41 @@ def test_merscope_table_only_import_reorders_metadata_and_audits_source(tmp_path
                               memory_mib=512, block_rows=1)["exact_counts"] is True
 
 
+def test_merscope_native_reader_import_embeds_independent_source_audit(tmp_path, monkeypatch):
+    source_dir = tmp_path / "native_merscope"
+    source_dir.mkdir()
+    pd.DataFrame({"cell": ["c1", "c2"], "GeneA": [2, 0], "Blank-1": [0, 3]}).to_csv(
+        source_dir / "cell_by_gene.csv", index=False)
+    pd.DataFrame({"EntityID": ["c1", "c2"], "center_x": [1.5, 2.5], "center_y": [3.5, 4.5],
+                  "volume": [10, 11]}).to_csv(source_dir / "cell_metadata.csv", index=False)
+    config_path = config_for(tmp_path, platform="merscope", source=str(source_dir),
+        export_version="MERSCOPE native reader fixture", spatial_unit="cell",
+        coordinate_unit="source_unit", coordinate_system="source centroids; calibration unverified",
+        reader_options={"cells_table": True, "transcripts": False, "cells_boundaries": False, "mosaic_images": False},
+        save_spatialdata=False)
+    config = load_import_config(config_path)
+    source = ad.AnnData(X=np.array([[2], [0]], dtype=np.int32),
+        obs=pd.DataFrame(index=["c1", "c2"]), var=pd.DataFrame(index=["GeneA"]))
+    source.obsm["blank"] = pd.DataFrame([[0], [3]], index=source.obs_names, columns=["Blank-1"])
+    source.obsm["spatial"] = np.array([[1.5, 3.5], [2.5, 4.5]])
+    class FakeSpatialData:
+        tables = {"table": source}
+        images = labels = shapes = points = ()
+    class FakeReader:
+        @staticmethod
+        def merscope(path, **kwargs):
+            return FakeSpatialData()
+    monkeypatch.setitem(__import__("sys").modules, "spatialdata_io", FakeReader())
+    monkeypatch.setattr("spatialmapkit.platforms.version", lambda name: "0.7.1")
+
+    report = execute_import(config)
+
+    assert report["source_audit"]["status"] == "passed"
+    assert report["source_audit"]["cells"] == 2
+    assert report["source_audit"]["blank_probes"] == 1
+    assert (tmp_path / "imported/source_audit.json").is_file()
+
+
 def test_merscope_table_only_rejects_incomplete_or_unsafe_source(tmp_path):
     source_dir = tmp_path / "merscope"
     source_dir.mkdir()

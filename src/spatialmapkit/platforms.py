@@ -603,6 +603,15 @@ def execute_import(config):
             source_audit = audit_merscope_csv(config, output / "spatial.h5ad",
                 memory_mib=int(config.get("budget", {}).get("memory_gib", 8) * 1024))
             write_json(output / "source_audit.json", source_audit)
+        if (config["platform"] == "merscope"
+                and not config.get("reader_options", {}).get("cell_table_only", False)
+                and (Path(config["source"]) / "cell_by_gene.csv").is_file()
+                and (Path(config["source"]) / "cell_metadata.csv").is_file()):
+            from .merscope_audit import audit_merscope_cell_tables
+            source_audit = audit_merscope_cell_tables(config["source"], output / "spatial.h5ad",
+                block_rows=512,
+                memory_mib=int(config.get("budget", {}).get("memory_gib", 8) * 1024))
+            write_json(output / "source_audit.json", source_audit)
         elements = {}
         if sdata is not None:
             elements = {name: list(getattr(sdata, name)) for name in ("images", "labels", "shapes", "points", "tables")}
