@@ -54,6 +54,24 @@ def test_swot_is_visible_as_an_unqualified_external_candidate():
     assert "no independent identity" in " ".join(swot["limitations"])
 
 
+def test_cytospace_prototype_is_discoverable_without_implied_qualification():
+    catalog = list_methods()
+    candidates = {item["id"]: item for item in catalog["external_method_candidates"]}
+    cytospace = candidates["CytoSPACE"]
+    assert cytospace["status"] == "experimental_external_producer_prototype"
+    assert cytospace["task"] == "spot_capacity"
+    assert cytospace["supported_route"] == "native_score_graph"
+    assert cytospace["can_execute_from_core_config"] is False
+    assert cytospace["recommended"] is False
+    assert cytospace["source_commit"] == "6dfc9bd37d8c52697d86d4affd144a427619c81a"
+    assert cytospace["environment_lock"] is None
+    assert cytospace["resource_evidence"] is None
+    assert cytospace["evidence_level"] == "local_adapter_contract_tests_only"
+    assert "nonprofit organization" in cytospace["license"]
+    assert "commercial entities" in cytospace["license"]
+    assert "no upstream integration" in catalog["qualification_legend"][cytospace["status"]]
+
+
 def test_slidetags_method_evidence_is_visible_with_subset_and_claim_limits():
     methods = {item["id"]: item for item in list_methods()["methods"]}
     dataset_id = "slidetags_melanoma_espatial_subset_664"
