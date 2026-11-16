@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "tangram_score_graph",
+      "dataset_id": "M068_animal12_animal_held_out",
+      "mapping_file": "/data/linzishu/spatialmapkit/outputs/m068_animal12_tangram_scoregraph_run_v2/mapping.json",
+      "label_truth": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/evaluator/animal12_annotation_truth_v1.json",
+      "label_truth_memory_mib": 512,
+      "mapping_memory_mib": 512
+    }
+  ]
+}
