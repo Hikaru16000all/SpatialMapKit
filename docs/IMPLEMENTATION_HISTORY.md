@@ -10,6 +10,10 @@ The source-built wheel and sdist were created under `runtime/catalog-wheel-accep
 
 A read-only SSH check found supervisor PID 68865, campaign worker PID 69002 and Tangram worker PID 69011 alive after 13 h 21 min. The Tangram worker used 9,044,980 KiB RSS and 84.5% CPU. No outcome, supervisor state or cancellation record existed, and the worker log remained at the 7,722-gene training start. No partial result was inspected and no process or source was changed.
 
+## 2026-11-17 clean Windows wheel catalog acceptance
+
+The source-built pure-Python wheel from `runtime/catalog-wheel-acceptance-20261117/dist/` installed into a fresh Windows CPython 3.13.3 environment using `environments/core-win-py313.lock` with hashes. `uv pip check` passed for 24 packages including the wheel. From outside the repository, the installed CLI reported `0.1.0.dev1` and listed `gsm8636485_spatialdata_io_native_cell_table`; the installed Python API imported from the environment's `site-packages` and returned the same profile. This verifies Windows wheel, CLI and Python catalog packaging only. Windows MCP transport, mapping examples and full Windows release acceptance remain unverified by this run.
+
 ## 2026-11-17 DBiT-Plus Tangram retry remained active
 
 A read-only SSH check at 2026-11-16 17:15 UTC found supervisor PID 68865, campaign worker PID 69002 and Tangram worker PID 69011 alive on gs150. Runtime was 13 h 7 min. The Tangram worker used 10,244,512 KiB RSS and 84.4% CPU; the supervisor and campaign worker used 359,684 and 355,976 KiB RSS. Its log still ends at training start with 7,722 genes. The registered job had no `outcome.json` or `supervisor.json`, and `supervisor.log` was empty. No partial result was inspected and no process or source was changed. Keep the job active and check again before any result audit or source synchronization.
