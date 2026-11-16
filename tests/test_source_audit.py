@@ -202,6 +202,24 @@ def test_mapping_transfer_audit_aligns_reordered_axes_and_detects_corruption(tmp
         audit_mapping_transfer(reference_path, selected_path, block_features=1)
 
 
+def test_mapping_transfer_audit_reads_dense_reference_rows_in_selected_id_order(tmp_path):
+    reference = ad.AnnData(np.asarray([[1, 0, 3], [0, 4, 5], [6, 7, 0]], dtype=np.int32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    selected = reference[[2, 0], [2, 0, 1]].copy()
+    selected.obs["reference_id"] = ["r3", "r1"]
+    selected.obs["spatial_id"] = ["s2", "s1"]
+    selected.obs_names = ["assignment:0", "assignment:1"]
+    selected.uns["spatialmapkit_transfer"] = {
+        "value_semantics": "selected_original_measurements", "generated_values": False}
+    reference_path, selected_path = tmp_path / "dense_reference.h5ad", tmp_path / "selected.h5ad"
+    reference.write_h5ad(reference_path)
+    selected.write_h5ad(selected_path)
+
+    report = audit_mapping_transfer(reference_path, selected_path, block_features=1)
+
+    assert report["exact_original_values"] is True
+
+
 def test_mapping_transfer_audit_allows_repeated_spots_with_zero_capacity_units(tmp_path):
     reference = ad.AnnData(sparse.csr_matrix([[1, 0], [0, 4], [6, 7]], dtype=np.int32),
         obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["g1", "g2"]))

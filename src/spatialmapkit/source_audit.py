@@ -242,7 +242,10 @@ def audit_mapping_transfer(reference_path, selected_path, *, block_features=128,
             estimated = row_span_bytes + block_bytes + 64 * 1024**2
             if estimated > memory_mib * 1024**2:
                 raise ResourceLimit("transfer audit estimate exceeds declared memory_mib; explicitly revise budget")
-            original_rows = reference.X[reference_rows, :]
+            row_order = np.argsort(reference_rows)
+            sorted_reference_rows = np.asarray(reference_rows, dtype=np.int64)[row_order]
+            inverse_row_order = np.argsort(row_order)
+            original_rows = reference.X[sorted_reference_rows, :][inverse_row_order, :]
             for start in range(0, len(selected_features), block_features):
                 stop = min(start + block_features, len(selected_features))
                 columns = reference_columns[start:stop]
