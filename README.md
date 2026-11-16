@@ -78,6 +78,23 @@ runtime/core-wsl-py312/bin/spatialmapkit evaluate \
   --output NEW_DIRECTORY/identity-evaluation.json
 ```
 
+### Windows native core environment
+
+The project also provides a hash-locked Windows/Python 3.13 core dependency set. From PowerShell, create a clean environment, install its dependencies and install the checked-out package:
+
+```powershell
+uv python install 3.13.3
+uv venv --python 3.13.3 runtime\core-win-py313
+uv pip sync --python runtime\core-win-py313\Scripts\python.exe `
+  --require-hashes environments\core-win-py313.lock
+uv pip install --python runtime\core-win-py313\Scripts\python.exe `
+  --no-deps --no-build-isolation -e .
+uv pip check --python runtime\core-win-py313\Scripts\python.exe
+runtime\core-win-py313\Scripts\spatialmapkit.exe methods
+```
+
+This lock covers the Windows core CLI and Python API only. Linux optional-method and image runtimes use their own platform-specific locks; this Windows core acceptance does not qualify those optional runtimes or biological methods.
+
 Tangram is an optional, isolated experimental runtime. It has a separate Linux Python 3.12 lock with CPU-only PyTorch 2.5.1 and native `tangram-sc` 1.0.4; install it separately so the core environment does not inherit Scanpy/PyTorch dependencies:
 
 ```bash
