@@ -6,6 +6,7 @@ from .errors import ContractError
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "xenium_image_audit", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
               "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare", "paired_assignment_transfer", "random_unique_control", "spatial_protein_pattern_evaluation",
+              "paired_assay_holdout_prepare",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare",
               "spot_rna_holdout_prepare", "spatial_feature_holdout_prepare")
 
@@ -32,6 +33,9 @@ def operation_api(kind):
     if kind == "paired_reference_prepare":
         from .paired_reference import load_paired_reference_config, inspect_paired_reference
         return load_paired_reference_config, inspect_paired_reference, "spatialmapkit.paired_reference_worker"
+    if kind == "paired_assay_holdout_prepare":
+        from .paired_assay_holdout import load_assay_holdout_config, inspect_assay_holdout
+        return load_assay_holdout_config, inspect_assay_holdout, "spatialmapkit.paired_assay_holdout_worker"
     if kind == "paired_cohort_prepare":
         from .paired_cohort_operation import load_cohort_config, inspect_cohort_config
         return load_cohort_config, inspect_cohort_config, "spatialmapkit.paired_cohort_worker"
@@ -136,6 +140,15 @@ def declared_paths(kind, config):
         source = Path(config["source"])
         children = [str(source / x) for x in ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz")] if source.is_dir() else []
         return [str(source), config["output"], *children]
+    if kind == "paired_assay_holdout_prepare":
+        paths = [config["source"], config["output"]]
+        if "cells_csv" in config:
+            paths.append(config["cells_csv"])
+        source = Path(config["source"])
+        if source.is_dir():
+            paths.extend(str(source / name) for name in
+                         ("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz"))
+        return paths
     if kind == "paired_cohort_prepare":
         paths = [config["output"]]
         for sample in config["samples"]:

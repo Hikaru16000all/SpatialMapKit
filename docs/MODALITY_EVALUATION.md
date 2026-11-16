@@ -14,6 +14,37 @@ spatialmapkit evaluate-modality --predicted RUN/transferred_atac.h5ad --observed
 
 For an existing 10x Chromium RNA + Antibody Capture HDF5, or Xenium Onboard Analysis v4 gene-and-protein HDF5, `prepare-paired-assay-holdout SOURCE.h5 OUTPUT_DIR --test-fraction 0.1 --seed 20261113` creates disjoint train/query cells. Supply `--dataset-id` to label the case and, for Xenium, `--cells-csv cells.csv.gz` to require an exact ordered barcode match and retain query centroids. Xenium's `Protein Expression` feature type is kept as scaled mean protein intensity, not relabeled as antibody counts; both assays retain the source barcode axis. Only train RNA/protein and query RNA are method inputs; held-out protein is evaluator-only. The command also writes cosine/Pearson mapping configs plus separate campaign-run and campaign-evaluate manifests. `--mapping-memory-gib`, `--mapping-disk-gib`, `--mapping-timeout-seconds`, and `--mapping-max-output-gib` set each method's limits; the campaign supervisor budget is derived to cover both sequential methods. Identity accuracy is not evaluated: a query's source barcode has deliberately been removed from the reference candidate pool and cannot be a valid reference-identity target. With `--cells-csv`, the holdout represents cells from one spatially measured specimen but does not test region-held-out or donor-level generalization. Without spatial metadata, it is a nonspatial assay-transfer control.
 
+The same preparation is available as the registered `paired_assay_holdout_prepare` operation through CLI `inspect-operation` / `run-operation`, Python `inspect_operation` / `run_operation`, and MCP `inspect_operation` / `submit_operation`. Its config separates the preparation budget from the method budgets:
+
+```json
+{
+  "schema_version": 1,
+  "source": "source.h5",
+  "output": "holdout",
+  "dataset_id": "xenium_rcc_protein_spatial_cell_holdout_v1",
+  "cells_csv": "cells.csv.gz",
+  "test_fraction": 0.01,
+  "seed": 20261113,
+  "memory_gib": 4,
+  "mapping_budget": {
+    "memory_gib": 128,
+    "disk_gib": 20,
+    "threads": 1,
+    "timeout_seconds": 9000,
+    "max_output_gib": 16
+  },
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 2,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 4
+  }
+}
+```
+
+The inspector checks source dimensions, paired feature types, optional complete ordered cell IDs and centroids, preparation RAM/disk estimates, and output limits before the worker starts. The generated method campaign remains a separate operation; it must pass its own fresh resource preflight before execution.
+
 `prepare-paired-reference SOURCE.h5 OUTPUT_DIR` writes complete paired RNA and protein H5ADs, and `audit-paired-reference SOURCE.h5 REFERENCE_DIR NEW_REPORT.json` independently reopens the source HDF5 to check every value and both ordered axes. For Xenium `Protein Expression`, the source audit reports the marker IDs, `scaled_mean_protein_intensity` value semantics and source-declared protein scaling factor without applying a rescaling. A paired reference remains a data-preparation result; verify sample provenance and freeze the evaluator-only split before any mapping or recommendation.
 
 Applied to the already available 10x PBMC TotalSeq-B matrix on gs150, the seeded split contained 7,078 train and 787 anonymous query cells, 33,538 RNA features and 17 antibody features. Both truth-free methods completed on one CPU (cosine 18.64 s, Pearson 18.46 s; sampled peak tree RSS about 0.67 GiB). Evaluator-only protein recovery was scored over the full 787 × 17 matrix: mean feature Pearson 0.50916/0.50897 and raw-count MSE 1,200,435.72/1,200,577.50 for cosine/Pearson. AP was defined on only 4/17 features (mean 0.98970/0.98969); mean AUROC was 0.53940/0.53939. These near-tied descriptive metrics are not a recommendation, donor/spatial generalization, or identity accuracy. Exact transferred protein values separately passed `audit-mapping-transfer`. The retained report is `/data/linzishu/spatialmapkit/outputs/pbmc_protein_holdout_evaluation_v4/evaluation.json` on gs150. An earlier exploratory report scored query barcodes against the absent source rows and is invalid as an identity target; it is excluded from method-performance claims.

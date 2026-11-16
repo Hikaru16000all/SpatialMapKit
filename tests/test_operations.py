@@ -40,6 +40,54 @@ def test_mcp_platform_job_and_live_outcome(tmp_path, monkeypatch):
     assert status["result"]["operation"] == "platform_import"
 
 
+def test_mcp_paired_assay_holdout_preflight_and_job(tmp_path, monkeypatch):
+    import h5py
+    from scipy import sparse
+
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
+    source = tmp_path / "source.h5"
+    values = sparse.csc_matrix([[1, 2, 3, 4], [4.5, 0, 2.5, 1],
+                                [3, 4, 5, 6], [0, 7.25, 1, 2]])
+    with h5py.File(source, "w") as handle:
+        matrix = handle.create_group("matrix")
+        for name, array in (("data", values.data), ("indices", values.indices),
+                            ("indptr", values.indptr), ("shape", values.shape)):
+            matrix.create_dataset(name, data=array)
+        matrix.create_dataset("barcodes", data=[b"c2", b"c1", b"c3", b"c4"])
+        features = matrix.create_group("features")
+        features.create_dataset("id", data=[b"g1", b"p1", b"g2", b"p2"])
+        features.create_dataset("name", data=[b"G1", b"CD3E", b"G2", b"CD8A"])
+        features.create_dataset("feature_type", data=[b"Gene Expression", b"Protein Expression",
+                                                        b"Gene Expression", b"Protein Expression"])
+    pd.DataFrame({"cell_id": ["c2", "c1", "c3", "c4"],
+                  "x_centroid": [1., 2., 3., 4.], "y_centroid": [5., 6., 7., 8.]}).to_csv(
+                      tmp_path / "cells.csv", index=False)
+    config_path = tmp_path / "holdout.json"
+    config_path.write_text(json.dumps({"schema_version": 1, "source": "source.h5",
+        "output": "holdout", "dataset_id": "xenium_test", "cells_csv": "cells.csv",
+        "test_fraction": 0.25, "seed": 3, "memory_gib": 2,
+        "mapping_budget": {"memory_gib": 16, "disk_gib": 3, "timeout_seconds": 1800,
+                           "max_output_gib": 9},
+        "budget": {"memory_gib": 2, "disk_gib": 0.01, "threads": 1,
+                   "timeout_seconds": 30, "max_output_gib": 1}}))
+    api = MappingTools(tmp_path)
+    inspection = api.call("inspect_operation", {"operation": "paired_assay_holdout_prepare",
+                                                  "config_path": "holdout.json"})
+    assert inspection["status"] == "passed" and inspection["query_cells"] == 1
+    api.call("submit_operation", {"operation": "paired_assay_holdout_prepare",
+        "config_path": "holdout.json", "job_directory": "holdout_job", "execute": True})
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        status = api.call("get_job_status", {"job_directory": "holdout_job"})
+        if status["state"] != "running":
+            break
+        time.sleep(0.1)
+    assert status["state"] == "completed", status
+    result = json.loads((tmp_path / "holdout/result.json").read_text())
+    assert result["dataset_id"] == "xenium_test"
+    assert result["spatial_coordinates_imported"] is True
+
+
 def test_mcp_native_override_paths_and_unknown_workers_cannot_escape(tmp_path):
     path = import_case(tmp_path)
     config = json.loads(path.read_text())
