@@ -40,7 +40,7 @@ command = "wsl.exe"
 startup_timeout_sec = 30
 args = [
   "--",
-  "/mnt/d/SpatialMapKit/runtime/scvi-mcp-py312/bin/python",
+  "/mnt/d/SpatialMapKit/runtime/scvi-mcp-acceptance-20261117/env/bin/python",
   "-m",
   "spatialmapkit",
   "serve-mcp",
