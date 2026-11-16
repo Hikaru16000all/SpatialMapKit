@@ -224,6 +224,20 @@ pytest tests/test_mcp.py tests/test_mcp_interop.py
 
 This verifies the official SDK path, not every AI host or desktop client's configuration UX.
 
+Windows Python 3.13 uses a separate hash-locked client environment. The client lock includes the Windows core dependencies and MCP SDK 2.3.0, while keeping MCP dependencies out of the core runtime:
+
+```powershell
+uv python install 3.13.3
+uv venv --python 3.13.3 runtime\mcp-client-win-py313
+uv pip sync --python runtime\mcp-client-win-py313\Scripts\python.exe `
+  --require-hashes environments\mcp-client-win-py313.lock
+uv pip install --python runtime\mcp-client-win-py313\Scripts\python.exe `
+  --no-deps --no-build-isolation dist\spatialmapkit-*.whl
+uv pip check --python runtime\mcp-client-win-py313\Scripts\python.exe
+```
+
+The Windows stdio service configures its real standard streams as UTF-8. The official SDK acceptance exercised tool discovery, platform/method catalogs, configuration inspection, a synthetic spot mapping and terminal run status. This verifies Windows MCP transport and one synthetic workflow; it does not qualify biological performance or every host application's configuration.
+
 ## Platform, reconstruction and image stages
 
 ```text

@@ -1,0 +1,2 @@
+-r core-win-py313.txt
+mcp==2.3.0

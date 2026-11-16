@@ -134,7 +134,12 @@ class MappingTools:
 
 def serve(root, *, source=None, sink=None):
     """Newline-delimited JSON-RPC over stdio; protocol responses only on stdout."""
-    source, sink = source or sys.stdin, sink or sys.stdout
+    source = sys.stdin if source is None else source
+    sink = sys.stdout if sink is None else sink
+    if source is sys.stdin and hasattr(source, "reconfigure"):
+        source.reconfigure(encoding="utf-8")
+    if sink is sys.stdout and hasattr(sink, "reconfigure"):
+        sink.reconfigure(encoding="utf-8")
     api = MappingTools(root)
     initialized = False
     for line in source:

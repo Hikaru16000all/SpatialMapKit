@@ -1,5 +1,6 @@
 import io
 import json
+import sys
 
 import pytest
 
@@ -38,6 +39,22 @@ def test_protocol_handshake_and_tools(tmp_path):
     assert responses[3]["result"]["structuredContent"] == platforms
     assert responses[4]["result"]["isError"] is True
     assert "escapes" in responses[4]["result"]["content"][0]["text"]
+
+
+def test_stdio_reconfigures_windows_codepage_to_utf8(tmp_path, monkeypatch):
+    requests = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_platforms", "arguments": {}}},
+    ]
+    source = io.TextIOWrapper(io.BytesIO(("\n".join(map(json.dumps, requests)) + "\n").encode()), encoding="gbk")
+    target = io.BytesIO()
+    sink = io.TextIOWrapper(target, encoding="gbk", write_through=True)
+    monkeypatch.setattr(sys, "stdin", source)
+    monkeypatch.setattr(sys, "stdout", sink)
+
+    serve(tmp_path)
+
+    assert "×" in target.getvalue().decode("utf-8")
 
 
 def test_mcp_rejects_path_escape_and_unknown_arguments(tmp_path):
