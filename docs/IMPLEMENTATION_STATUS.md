@@ -113,3 +113,9 @@ Official Family SOFT metadata were downloaded from both GEO series and gzip-vali
 ### Current Tangram job and source-state recheck (2026-11-16 02:31 UTC)
 
 Local Git is clean at `ef19043`; gs150 source is clean at `7dbf60e`. The active Tangram supervisor, campaign and training workers (PIDs 49175, 49315 and 49723) remain live after about 19 hours 42 minutes. The worker is at 90.6% CPU and 9,627,556 KiB RSS; its log reached tensor allocation and the training-start message, but no terminal outcome or mapping result exists. The declared 90,060-second deadline is about 5 hours 18 minutes away. Keep the local and remote sources unsynchronized and do not duplicate the run; inspect the saved result or terminal failure after the existing job reaches its deadline.
+
+### Linux core runtime recheck (2026-11-16 03:09 UTC)
+
+On gs150, the project-owned `runtime/core-py312-isolated-v1` environment passes `python -m pip check`; its Python 3.12.2 interpreter imports SpatialMapKit from the clean project source at `7dbf60e`, and `python -m spatialmapkit --help` exits successfully. This is a live check of an existing isolated Linux environment, not a fresh installation in this turn. It verifies basic CLI/runtime interoperability only; it does not close the clean-install or full user/developer workflow gate. WSL printed the already documented non-fatal Conda/libmamba `GLIBCXX_3.4.29` warning while SSH commands continued successfully.
+
+At 03:09 UTC, a read-only process check also confirmed Tangram supervisor PID 49175, campaign PID 49315 and worker PID 49723 are still alive. The declared run limit has not elapsed. Preserve the current remote source and job; do not submit a duplicate or synchronize code before the terminal outcome.
