@@ -98,7 +98,8 @@ def main(argv=None):
     paired_holdout.add_argument("--test-fraction", type=float, default=0.1)
     paired_holdout.add_argument("--seed", type=int, default=20261113)
     paired_holdout.add_argument("--memory-gib", type=float, default=4)
-    paired_holdout.add_argument("--dataset-id", help="explicit source identifier; required for 10x matrix directories")
+    paired_holdout.add_argument("--dataset-id", required=True,
+        help="stable source identifier; required for every paired assay holdout")
     paired_holdout.add_argument("--cells-csv", type=Path,
         help="optional Xenium cells.csv[.gz]; validates the complete barcode order and attaches query centroids")
     paired_holdout.add_argument("--mapping-memory-gib", type=float, default=8)
