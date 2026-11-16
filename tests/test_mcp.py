@@ -109,7 +109,15 @@ def test_platform_catalog_is_consistent_across_python_cli_and_mcp(capsys):
     assert cosmx["qualification_state"] == "qualified_named_profile"
     assert cosmx["qualified_profiles"][0]["export_version"] == "CosMx Beta12 dev20230404114719"
     assert cosmx["qualified_profiles"][0]["scope"].startswith("one raw-call FOV with 53 cells")
+    gse346380_profile = next(profile for profile in cosmx["qualified_profiles"]
+                             if profile.get("profile_id") == "gse346380_la_hlt_cosmx_cell_table")
+    assert "no images, transcripts, masks or polygons" in gse346380_profile["scope"]
     assert "F1_6 and F2_1" in cosmx["limited_profiles"][0]["export_version"]
+    gse346380_dataset = next(item for item in list_datasets()["datasets"]
+                             if item["id"] == "gse346380_cosmx_cell_table_format_audit")
+    assert gse346380_dataset["availability"] == "existing_gs150"
+    assert gse346380_dataset["use"] == ["platform_import", "cell_table_format_validation"]
+    assert "no matched reference or mapping eligibility" in gse346380_dataset["limitations"]
 
     assert cli_main(["platforms"]) == 0
     cli_catalog = json.loads(capsys.readouterr().out)
