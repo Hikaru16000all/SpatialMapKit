@@ -8,6 +8,7 @@ Updated 2026-11-17. The internal SpatialMapKit 0.1.0 release remains incomplete.
 - Remote source: `/data/linzishu/spatialmapkit/source`, clean at `ade769ba`. The data and job root is `/data/linzishu/spatialmapkit`.
 - Package version: `0.1.0.dev1`. No `0.1.0` release tag or final acceptance report exists.
 - Active remote job: DBiT-Plus Tangram retry, supervisor PID 68865, campaign worker PID 69002, method worker PID 69011. The last direct process check found all three alive after about 17.5 hours; the method worker used about 9.66 GiB RSS and 85.8% CPU. The registered job directory has no `outcome.json`. These values describe that check only. Do not sync source, inspect partial mapping outputs, retry, or start a competing heavy job. Recheck the same handles before dependent work.
+- M068 standalone split-bound Tangram label evaluation: evaluator manifest v2 is prepared, but local `src/spatialmapkit/benchmark.py` contains `validate_standalone_split_mapping` while remote source `ade769ba` does not. The existing standalone mapping-file label report lacks campaign split binding. Do not run the prepared evaluator against the older source or sync while the registered Tangram job is active. After the job is terminal, install compatible source without changing the completed job's runtime, then run and audit the prepared evaluator once.
 
 ## Acceptance matrix
 
@@ -30,6 +31,7 @@ Updated 2026-11-17. The internal SpatialMapKit 0.1.0 release remains incomplete.
 ## Immediate execution order
 
 1. Recheck the registered DBiT-Plus Tangram processes and job outcome. If the job is active, leave its source and outputs untouched. If it is terminal, audit the supervisor result, exact effective feature axes, unique assignment coverage, held-out transfer/evaluation and measured resources. Preserve any failure and diagnose before retrying.
+   The separate M068 split-bound evaluator is also pending. Its manifest is ready, but remote source `ade769ba` lacks the standalone split-validation function present locally; wait until the active job is terminal before installing compatible source or submitting that evaluator.
 2. While the job runs, continue only local or read-only work that does not consume competing heavy resources or require remote source synchronization.
 3. Resolve method and dataset qualification gaps using the existing frozen admission decisions. Do not start candidates whose task fit, input lineage, full-axis support, or complete-resource preflight is unproven.
 4. Close remaining named platform, segmentation, MCP/Skill discovery, and clean user/developer workflow requirements with direct evidence.
