@@ -54,6 +54,28 @@ def test_swot_is_visible_as_an_unqualified_external_candidate():
     assert "no independent identity" in " ".join(swot["limitations"])
 
 
+def test_simo_and_spatrio_source_review_candidates_are_visible_but_ineligible():
+    catalog = list_methods()
+    candidates = {item["id"]: item for item in catalog["external_method_candidates"]}
+    for method_id, version, license_name in (("SIMO", "v1.0.0", "GPL-3.0"),
+                                             ("SpaTrio", "v1.0.0", "GPL-3.0")):
+        candidate = candidates[method_id]
+        assert candidate["status"] == "source_review_candidate"
+        assert candidate["qualification"] == "source_review_only"
+        assert candidate["task"] == "spot_capacity"
+        assert candidate["source_version"] == version
+        assert candidate["license"] == license_name
+        assert candidate["can_execute_from_core_config"] is False
+        assert candidate["recommended"] is False
+        assert candidate["resource_evidence"] is None
+    assert candidates["SIMO"]["source_commit"] == "31770d9d59e42e293674be6ff87f8e392b50769c"
+    assert candidates["SIMO"]["environment_lock"] == "environments/simo-linux-py39.lock"
+    assert candidates["SIMO"]["runtime_status"].startswith("official source imports")
+    assert candidates["SpaTrio"]["source_revision"] == "release commit 65b6a88"
+    assert candidates["SpaTrio"]["environment_lock"] is None
+    assert "dense transport" in " ".join(candidates["SpaTrio"]["limitations"])
+
+
 def test_cytospace_prototype_is_discoverable_without_implied_qualification():
     catalog = list_methods()
     candidates = {item["id"]: item for item in catalog["external_method_candidates"]}
