@@ -171,6 +171,11 @@ def inspect_run(config):
     ns, gs = matrix_shape(config["spatial"])
     nr, gr = matrix_shape(config["reference"])
     from .matching import checked_ids
+    spatial = ad.read_h5ad(config["spatial"], backed="r")
+    try:
+        spatial_ids = checked_ids(spatial.obs_names.tolist(), "spatial observations")
+    finally:
+        spatial.file.close()
     reference = ad.read_h5ad(config["reference"], backed="r")
     try:
         reference_ids = checked_ids(reference.obs_names.tolist(), "reference observations")
@@ -251,6 +256,7 @@ def inspect_run(config):
                 or not np.isfinite(edge_scores).all()):
             raise ContractError("sparse edge arrays do not match the frozen input axes or contain invalid scores")
     return dict(resource, spatial_shape=[ns, gs], reference_shape=[nr, gr],
+                spatial_ids_checked=len(spatial_ids), reference_ids_checked=len(reference_ids),
                 paired_modality_axes=paired_axes)
 
 

@@ -49,6 +49,8 @@ def test_run_preserves_original_values_and_coordinates(tmp_path):
     config = load_config(path)
     inspection = inspect_run(config)
     assert inspection["spatial_shape"] == [2, 3]
+    assert inspection["spatial_ids_checked"] == 2
+    assert inspection["reference_ids_checked"] == 3
     assert inspection["paired_modality_axes"]["protein"] == {
         "rows": 3, "features": 2, "reference_ids_covered": 3,
         "row_order_matches_reference": False}
@@ -70,6 +72,17 @@ def test_preflight_rejects_incomplete_paired_axis_before_output_creation(tmp_pat
     protein.write_h5ad(tmp_path / "protein.h5ad")
     config = load_config(path)
     with pytest.raises(ContractError, match="paired protein modality lacks 1 reference identities"):
+        inspect_run(config)
+    assert not (tmp_path / "run").exists()
+
+
+def test_preflight_rejects_duplicate_mapping_ids_before_output_creation(tmp_path):
+    path = make_case(tmp_path)
+    spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
+    spatial.obs_names = ["duplicate", "duplicate"]
+    spatial.write_h5ad(tmp_path / "spatial.h5ad")
+    config = load_config(path)
+    with pytest.raises(ContractError, match="spatial observations contains duplicate IDs"):
         inspect_run(config)
     assert not (tmp_path / "run").exists()
 
