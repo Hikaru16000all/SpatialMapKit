@@ -175,6 +175,8 @@ def test_dataset_catalog_exposes_bounded_xenium_protein_candidate():
     assert dataset["qualification"] == "unadmitted_candidate_not_for_recommendation"
     assert dataset["inputs"]["source_hdf5"].endswith("cell_feature_matrix.h5")
     assert dataset["inputs"]["cells_csv"].endswith("cells.csv.gz")
+    assert "1_percent_holdout_prepared_through_registered_operation" in dataset["evidence"]
+    assert "local_preparation_preflight_passed" in dataset["evidence"]
     assert "871.95 GiB" in dataset["limitations"]
     assert "fresh remote preflight" in dataset["limitations"]
 

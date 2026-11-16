@@ -349,7 +349,7 @@ DATASETS = [
                 "cells_csv": "data/xenium_rcc_protein_candidate_v1/source/cells.csv.gz",
                 "source_manifest": "data/xenium_rcc_protein_candidate_v1/source/source_manifest.json"},
      "use": ["paired_source_audit", "spatial_RNA_to_protein_holdout_candidate"],
-     "evidence": "local_complete_ordered_axis_and_value_audit_passed; 1_percent_holdout_prepared_on_clean_commit_c10fa5b; protein_values_preserved_as_scaled_mean_intensity_with_source_factor_10",
+     "evidence": "local_complete_ordered_axis_and_value_audit_passed; 1_percent_holdout_prepared_through_registered_operation_on_clean_commit_fcc26ea; local_preparation_preflight_passed; protein_values_preserved_as_scaled_mean_intensity_with_source_factor_10",
      "identity_truth": False,
      "qualification": "unadmitted_candidate_not_for_recommendation",
      "limitations": "one spatially measured specimen and one donor; no method run, identity truth or independent-source validation; 10_percent design excluded because its 871.95 GiB pairwise preflight term exceeds known host budget; 1_percent design still needs fresh remote preflight after the active Tangram job ends; remote source copies have matching file sizes but have not been content-audited there; prepared holdout remains on E:"},
