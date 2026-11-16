@@ -101,13 +101,22 @@ def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
     pd.DataFrame({"cell_id": ["c2", "c1", "c3", "c4"], "x_centroid": [10., 20., 30., 40.],
                   "y_centroid": [30., 40., 50., 60.]}).to_csv(holdout_cells, index=False, compression="gzip")
     spatial_holdout = prepare_assay_holdout(holdout_source, tmp_path / "spatial_holdout",
-        dataset_id="xenium_spatial_protein_v1", cells_csv=holdout_cells, test_fraction=0.25, seed=7)
+        dataset_id="xenium_spatial_protein_v1", cells_csv=holdout_cells, test_fraction=0.25, seed=7,
+        mapping_budget={"memory_gib": 16, "disk_gib": 3, "timeout_seconds": 1800,
+                        "max_output_gib": 9})
     assert spatial_holdout["dataset_id"] == "xenium_spatial_protein_v1"
     assert spatial_holdout["claim"].startswith("random cell holdout within one spatially measured specimen")
     query = ad.read_h5ad(tmp_path / "spatial_holdout/query_rna.h5ad")
     assert query.obsm["spatial"].shape == (1, 2)
     split = json.loads((tmp_path / "spatial_holdout/split_manifest.json").read_text())
     assert split["spatial_coordinates_imported"] is True
+    mapping_config = json.loads((tmp_path / "spatial_holdout/mapping_cosine.json").read_text())
+    assert mapping_config["budget"]["memory_gib"] == 16
+    campaign = json.loads((tmp_path / "spatial_holdout/campaign_run.json").read_text())
+    operation = json.loads((tmp_path / "spatial_holdout/campaign_run_operation.json").read_text())
+    assert campaign["total_timeout_seconds"] == 4200
+    assert operation["budget"]["memory_gib"] == 17
+    assert operation["budget"]["max_output_gib"] == 18.5
     bad_cells = tmp_path / "bad_cells.csv.gz"
     pd.read_csv(holdout_cells).iloc[::-1].to_csv(bad_cells, index=False, compression="gzip")
     with pytest.raises(ContractError, match="complete ordered HDF5 barcode axis"):

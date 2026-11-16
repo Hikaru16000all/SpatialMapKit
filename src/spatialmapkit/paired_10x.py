@@ -298,7 +298,7 @@ def prepare_assay_control(source, output, *, query_cells, memory_gib=4):
 
 
 def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, memory_gib=4,
-                          dataset_id=None, cells_csv=None):
+                          dataset_id=None, cells_csv=None, mapping_budget=None):
     """Prepare an RNA-to-protein cell holdout with test cells absent from reference."""
     from .workflow import code_identity, write_json
     if (not isinstance(test_fraction, (int, float)) or isinstance(test_fraction, bool)
@@ -313,6 +313,13 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
     root = Path(output).resolve()
     if root.exists() or not root.parent.is_dir():
         raise ContractError("holdout output must be new and have an existing parent")
+    method_budget = {"memory_gib": 8, "disk_gib": 4, "threads": 1,
+                     "timeout_seconds": 2400, "max_output_gib": 4}
+    if mapping_budget is not None:
+        if not isinstance(mapping_budget, dict) or set(mapping_budget) - set(method_budget):
+            raise ContractError("mapping_budget must contain only declared resource limit fields")
+        method_budget.update(mapping_budget)
+    Budget(**method_budget)
     assays, info = read_paired_10x(source, memory_gib=memory_gib)
     coordinates = None
     if cells_csv is not None:
@@ -377,17 +384,20 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
             config = {"schema_version": 1, "task": "cell_unique", "method": method,
                 "spatial": "query_rna.h5ad", "reference": "train_rna.h5ad",
                 "paired_modalities": {"protein": "train_protein.h5ad"}, "output": method,
-                "budget": {"memory_gib": 8, "disk_gib": 4, "threads": 1,
-                           "timeout_seconds": 2400, "max_output_gib": 4}}
+                "budget": dict(method_budget)}
             write_json(root / f"mapping_{method}.json", config)
         cases = [{"case_id": method, "dataset_id": dataset_id,
                   "config": f"mapping_{method}.json"} for method in ("cosine", "pearson")]
-        write_json(root / "campaign_run.json", {"schema_version": 1, "total_timeout_seconds": 5400,
+        campaign_timeout = 2 * method_budget["timeout_seconds"] + 600
+        campaign_output = 2 * method_budget["max_output_gib"] + 0.5
+        write_json(root / "campaign_run.json", {"schema_version": 1, "total_timeout_seconds": campaign_timeout,
                                                 "cases": cases})
         write_json(root / "campaign_run_operation.json", {"schema_version": 1,
             "manifest": "campaign_run.json", "output": f"../../outputs/{campaign_name}",
-            "budget": {"memory_gib": 10, "disk_gib": 8, "threads": 1,
-                       "timeout_seconds": 6000, "max_output_gib": 8.5}})
+            "budget": {"memory_gib": method_budget["memory_gib"] + 1,
+                       "disk_gib": method_budget["disk_gib"], "threads": method_budget["threads"],
+                       "timeout_seconds": campaign_timeout + 60,
+                       "max_output_gib": campaign_output}})
         evaluations = []
         for method in ("cosine", "pearson"):
             evaluations.append({"case_id": method, "dataset_id": dataset_id,
