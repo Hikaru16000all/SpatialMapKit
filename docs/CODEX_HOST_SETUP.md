@@ -27,7 +27,7 @@ command = "wsl.exe"
 startup_timeout_sec = 30
 args = [
   "--",
-  "/mnt/d/SpatialMapKit/runtime/package-wheel-wsl-py312-v3/env/bin/python",
+  "/mnt/d/SpatialMapKit/runtime/package-mcp-wsl-py312-v1/env/bin/python",
   "-m",
   "spatialmapkit",
   "serve-mcp",
@@ -58,3 +58,8 @@ The Codex configuration now points to the isolated `package-wheel-wsl-py312-v3` 
 ### Codex desktop MCP user-workflow acceptance (2026-11-16)
 
 The current Codex desktop session uses the configured `wsl.exe` service, the isolated `package-wheel-wsl-py312-v3` interpreter and the dedicated `mcp-root`. Read-only MCP calls to `list_methods`, `list_tasks` and `list_platforms` succeeded in this session. A supervised synthetic `cell_unique` mapping completed six unique assignments with `truth_read=false`; its separate identity evaluation completed 6/6 with `truth_read=evaluator_only`. A supervised synthetic `spot_capacity` mapping completed capacities `[2, 0, 1]` with three unique references; its separate ATAC transfer audit passed exact original values and stable-ID alignment. These two workflows demonstrate desktop MCP user operations and the evaluator boundary on synthetic fixtures only. Their reports and job outcomes are under `runtime/package-wheel-wsl-py312-v3/mcp-root/host_acceptance_synthetic_cell_20261116/` and `runtime/package-wheel-wsl-py312-v3/mcp-root/host_acceptance_synthetic_spot_20261116/`. They do not establish biological accuracy or scientific recommendation. The project Skill is installed under `.agents/skills/`, but automatic discovery in a fresh session has not yet been observed. The current desktop MCP session still correctly rejects paths outside the configured local MCP root.
+### 配置 MCP runtime 更新（2026-11-16）
+
+全局 `C:\Users\21852\.codex\config.toml` 已从 34 操作的 `package-wheel-wsl-py312-v3` 运行环境切换到 `package-mcp-wsl-py312-v1/env/bin/python`。新环境来自同一版 Linux wheel，并安装了带哈希锁定的 MCP 客户端依赖。现有验收记录显示该环境通过 `pip check`，官方 MCP SDK 2.3.0 可通过 stdio 发现 12 个工具，`inspect_operation` 暴露全部 35 个注册操作，包括 `paired_assay_holdout_prepare`。原专用数据根目录仍为 `package-wheel-wsl-py312-v3/mcp-root`，该目录存在且配置路径有效。
+
+本轮通过 WSL2 TOML 解析器确认保存后的全局配置语法有效，并确认新解释器、数据根目录均存在。Codex 当前进程尚未重新载入配置，因此新会话中的工具目录与 Skill 自动发现仍待验收。旧运行环境和本机工作流结果保留，作为历史验证记录。
