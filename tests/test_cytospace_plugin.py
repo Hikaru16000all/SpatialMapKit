@@ -1,0 +1,171 @@
+from pathlib import Path
+import json
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+
+import numpy as np
+import pandas as pd
+import anndata as ad
+from scipy import sparse
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from examples.method_plugin.run_cytospace_score_graph import (
+    capture_upstream,
+    collapse_capacity_rows,
+    h5ad_matrix_working_bytes,
+    read_capacities,
+    read_type_fractions,
+    write_graph,
+    write_mapping_config,
+)
+from spatialmapkit.score_io import read_score_graph
+
+
+class CytoSpacePluginContractTests(unittest.TestCase):
+    def test_h5ad_memory_preflight_reads_dense_and_sparse_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            obs = pd.DataFrame(index=["c1", "c2", "c3"])
+            var = pd.DataFrame(index=["g1", "g2"])
+            dense_path = root / "dense.h5ad"
+            sparse_path = root / "sparse.h5ad"
+            ad.AnnData(np.asarray([[1, 0], [0, 2], [3, 0]]), obs=obs, var=var).write_h5ad(dense_path)
+            ad.AnnData(sparse.csr_matrix([[1, 0], [0, 2], [3, 0]]), obs=obs, var=var).write_h5ad(sparse_path)
+
+            self.assertEqual(h5ad_matrix_working_bytes(dense_path), 6 * 64 + 5 * 128)
+            self.assertEqual(h5ad_matrix_working_bytes(sparse_path), 3 * 128 + 5 * 128)
+
+    def test_collapse_capacity_rows_preserves_exact_native_cost_order(self):
+        costs = np.asarray([[0.2, -0.4], [0.2, -0.4], [1.0, 0.1]])
+        locations = np.asarray([0, 0, 2])
+        rows, columns, scores = collapse_capacity_rows(costs, locations, [2, 0, 1])
+
+        self.assertEqual(rows.tolist(), [0, 0, 2, 2])
+        self.assertEqual(columns.tolist(), [0, 1, 0, 1])
+        np.testing.assert_array_equal(scores, [-0.2, 0.4, -1.0, -0.1])
+
+    def test_graph_writer_maps_sampled_ids_and_retains_raw_native_costs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "score_graph"
+            capacities = np.asarray([2, 0, 1])
+            locations = np.asarray([0, 0, 2])
+            costs = np.asarray([[0.2, -0.4], [0.2, -0.4], [1.0, 0.1]])
+            rows, _, scores = collapse_capacity_rows(costs, locations, capacities)
+            write_graph(root, rows=rows, scores=scores,
+                spatial_ids=["s1", "s0", "s2"],
+                reference_ids=["r1", "r2", "r3", "r4"],
+                sampled_ids=["CELL_r3", "CELL_r1"], features=["g1", "g2"],
+                native_costs=costs, location_repeat=locations, capacities=capacities,
+                capacity_provenance={"capacity_source": "user", "dataset_id": "D1",
+                                     "slice_id": "S1", "split_id": "train"},
+                method_parameters={"score_semantics": "similarity", "capacity_source": "user"},
+                environment={"packages": {"cytospace": "1.1.0"}})
+
+            with np.load(root / "edges.npz", allow_pickle=False) as graph:
+                self.assertEqual(graph["row_indices"].tolist(), [0, 0, 2, 2])
+                self.assertEqual(graph["column_indices"].tolist(), [2, 0, 2, 0])
+                np.testing.assert_array_equal(graph["scores"], [-0.2, 0.4, -1.0, -0.1])
+            edge_rows, edge_columns, edge_scores, manifest = read_score_graph(
+                root, ["s1", "s0", "s2"], ["r1", "r2", "r3", "r4"],
+                expected_feature_ids=["g1", "g2"])
+            self.assertEqual(edge_rows.tolist(), [0, 0, 2, 2])
+            self.assertEqual(edge_columns.tolist(), [2, 0, 2, 0])
+            np.testing.assert_array_equal(edge_scores, [-0.2, 0.4, -1.0, -0.1])
+            self.assertEqual(manifest["capacities"], {"s1": 2, "s0": 0, "s2": 1})
+            with np.load(root / "cytospace_native_costs.npz", allow_pickle=False) as native:
+                np.testing.assert_array_equal(native["native_costs"], costs)
+                self.assertEqual(native["sampled_reference_ids"].tolist(), ["r3", "r1"])
+
+    def test_mapping_config_preserves_capacity_selectors_and_separate_decoder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config_path = root / "mapping_config.json"
+            provenance = {"dataset_id": "D1", "slice_id": "S1", "split_id": "train"}
+            write_mapping_config(config_path, spatial_path=root / "spatial.h5ad",
+                reference_path=root / "reference.h5ad", graph_directory=root / "score_graph",
+                capacity_file=root / "capacity.csv", capacity_provenance=provenance,
+                budget={"memory_gib": 8, "disk_gib": 4, "threads": 1,
+                        "timeout_seconds": 3600, "max_output_gib": 4})
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertEqual(config["method"], "native_score_graph")
+            self.assertEqual(config["task"], "spot_capacity")
+            self.assertEqual(config["capacity_split_id"], "train")
+            self.assertEqual(config["score_graph"], str((root / "score_graph").resolve()))
+
+    def test_collapse_capacity_rows_rejects_invalid_expansion(self):
+        cases = [
+            ([[0.2, -0.4], [0.2, -0.3], [1.0, 0.1]], [0, 0, 2], [2, 0, 1]),
+            ([[0.2, -0.4], [1.0, 0.1]], [2, 0], [2, 0, 0]),
+            ([[np.nan, 0.0]], [0], [1]),
+            ([[0.2, 0.0]], [0], [1.0]),
+        ]
+        for costs, locations, capacities in cases:
+            with self.subTest(capacities=capacities):
+                with self.assertRaises(ValueError):
+                    collapse_capacity_rows(costs, locations, capacities)
+
+    def test_capture_wrapper_delegates_and_keeps_exact_results(self):
+        native_result = (np.asarray([[1.0]]), np.asarray([0]))
+        sampled = pd.DataFrame([[1.0]], columns=["CELL_ref-1"])
+        module = SimpleNamespace(
+            calculate_cost=lambda *args, **kwargs: native_result,
+            sample_single_cells=lambda *args, **kwargs: sampled,
+        )
+        captured, original_cost, original_sampler = capture_upstream(module)
+
+        self.assertIs(module.calculate_cost("input"), native_result)
+        self.assertIs(module.sample_single_cells("input"), sampled)
+        self.assertIs(captured["cost_calls"][0], native_result)
+        self.assertEqual(captured["sampled_ids"], ["CELL_ref-1"])
+        module.calculate_cost = original_cost
+        module.sample_single_cells = original_sampler
+
+    def test_capture_wrapper_rejects_repeated_source_cells(self):
+        sampled = pd.DataFrame([[1.0, 2.0]], columns=["CELL_ref-1", "CELL_ref-1"])
+        module = SimpleNamespace(
+            calculate_cost=lambda *args, **kwargs: (np.asarray([[0.0]]), np.asarray([0])),
+            sample_single_cells=lambda *args, **kwargs: sampled,
+        )
+        captured, _, _ = capture_upstream(module)
+
+        with self.assertRaisesRegex(ValueError, "duplicate IDs"):
+            module.sample_single_cells("input")
+        self.assertEqual(captured["cost_calls"], [])
+
+    def test_capacity_csv_reorders_exact_axis_and_rejects_incomplete_or_truth_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "capacity.csv"
+            header = ("dataset_id,slice_id,split_id,spot_id,cell_count,capacity_source,"
+                      "mean_cell_numbers,pipeline_version\n")
+            rows = "D1,S1,train,b,0,user,NA,source-v1\nD1,S1,train,a,2,user,NA,source-v1\n"
+            path.write_text(header + rows, encoding="utf-8")
+            capacities, provenance = read_capacities(
+                path, ["a", "b"], dataset_id="D1", slice_id="S1", split_id="train")
+            self.assertEqual(capacities.tolist(), [2, 0])
+            self.assertEqual(provenance["capacity_source"], "user")
+            with self.assertRaisesRegex(ValueError, "exactly cover"):
+                read_capacities(path, ["a", "c"], dataset_id="D1", slice_id="S1", split_id="train")
+            path.write_text(header + rows.replace(",user,", ",benchmark_truth,"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                read_capacities(path, ["a", "b"], dataset_id="D1", slice_id="S1", split_id="train")
+
+    def test_type_fractions_require_full_label_coverage_and_unit_sum(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fractions.csv"
+            path.write_text("cell_type,fraction\nA,0.25\nB,0.75\n", encoding="utf-8")
+            labels, fractions = read_type_fractions(path, ["A", "B"])
+            self.assertEqual(labels, ["A", "B"])
+            np.testing.assert_array_equal(fractions, [0.25, 0.75])
+            with self.assertRaisesRegex(ValueError, "cover"):
+                read_type_fractions(path, ["A", "B", "C"])
+            path.write_text("cell_type,fraction\nA,0.5\nB,0.4\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "sum to one"):
+                read_type_fractions(path, ["A", "B"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+

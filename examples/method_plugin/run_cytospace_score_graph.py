@@ -1,0 +1,533 @@
+"""Run CytoSPACE 1.1.0's unchunked bulk path and export its native costs.
+
+This optional plugin is intended for a separately licensed CytoSPACE
+environment. It does not change CytoSPACE source or install it into the
+SpatialMapKit core environment.
+"""
+import argparse
+from importlib.metadata import distribution, version
+import json
+import platform
+from pathlib import Path
+import shutil
+import time
+
+import anndata as ad
+import h5py
+import numpy as np
+import pandas as pd
+from scipy import sparse
+
+
+CYTOSPACE_COMMIT = "6dfc9bd37d8c52697d86d4affd144a427619c81a"
+CYTOSPACE_VERSION = "1.1.0"
+CYTOSPACE_SOURCE_URL = ("https://github.com/digitalcytometry/cytospace/archive/"
+                        f"{CYTOSPACE_COMMIT}.zip")
+CAPACITY_SOURCES = {
+    "user", "image_estimate", "independent_estimate",
+    "cytospace_rna_training_panel_mcn5",
+    "same_section_registered_mxif_cell_count",
+    "same_section_CODEX_registered_cell_count",
+}
+
+
+def checked_axis(values, label):
+    result = [str(value) for value in values]
+    if not result or any(not value.strip() for value in result):
+        raise ValueError(f"{label} must contain nonempty IDs")
+    if len(set(result)) != len(result):
+        raise ValueError(f"{label} contains duplicate IDs")
+    if any("\t" in value or "\n" in value or "\r" in value for value in result):
+        raise ValueError(f"{label} contains an ID that cannot be represented in TSV")
+    return result
+
+
+def verify_cytospace_installation():
+    package = distribution("cytospace")
+    if package.version != CYTOSPACE_VERSION:
+        raise ValueError(f"this plugin requires cytospace=={CYTOSPACE_VERSION}")
+    metadata = package.read_text("direct_url.json")
+    if not metadata:
+        raise ValueError("CytoSPACE must be installed directly from the pinned official source ZIP")
+    direct_url = json.loads(metadata).get("url", "")
+    if direct_url.rstrip("/").lower() != CYTOSPACE_SOURCE_URL.lower():
+        raise ValueError("CytoSPACE install URL does not match the pinned official source ZIP")
+    return direct_url
+
+
+def h5ad_matrix_working_bytes(path):
+    """Estimate the loaded H5AD matrix envelope without loading its values."""
+    with h5py.File(path, "r") as handle:
+        matrix = handle["X"]
+        encoding = matrix.attrs.get("encoding-type", "array")
+        if isinstance(encoding, bytes):
+            encoding = encoding.decode("utf-8")
+        shape = tuple(int(value) for value in matrix.attrs.get("shape", ()))
+        if not shape and isinstance(matrix, h5py.Dataset):
+            shape = tuple(int(value) for value in matrix.shape)
+        if len(shape) != 2:
+            raise ValueError("H5AD X matrix has no supported two-dimensional shape metadata")
+        is_sparse = encoding in {"csr_matrix", "csc_matrix"}
+        if is_sparse:
+            entries = int(matrix["data"].size)
+            # Covers loaded values plus conservative sparse conversion copies.
+            return entries * 128 + sum(shape) * 128
+        # Dense layers can coexist during conversion, transposition and TSV writing.
+        return int(shape[0] * shape[1]) * 64 + sum(shape) * 128
+
+
+def collapse_capacity_rows(cost_by_slot, location_repeat, capacities):
+    """Collapse exact copies of upstream capacity-expanded native cost rows."""
+    costs = np.asarray(cost_by_slot, dtype=np.float64)
+    locations = np.asarray(location_repeat)
+    sizes = np.asarray(capacities)
+    if sizes.ndim != 1 or sizes.dtype.kind not in "iu" or (sizes < 0).any():
+        raise ValueError("capacities must be a one-dimensional nonnegative integer array")
+    if costs.ndim != 2 or costs.shape[0] != int(sizes.sum()):
+        raise ValueError("native cost rows do not equal the total declared capacity")
+    if locations.ndim != 1 or not np.array_equal(
+            locations, np.repeat(np.arange(len(sizes)), sizes.astype(np.int64))):
+        raise ValueError("upstream capacity row order differs from the declared spot axis")
+    if not np.isfinite(costs).all():
+        raise ValueError("native CytoSPACE costs contain nonfinite values")
+
+    spatial_rows = []
+    reference_columns = []
+    similarity_scores = []
+    for spot_index, capacity in enumerate(sizes):
+        if capacity == 0:
+            continue
+        selected = costs[locations == spot_index]
+        if selected.shape[0] != int(capacity) or not np.array_equal(
+                selected, np.broadcast_to(selected[0], selected.shape)):
+            raise ValueError("capacity-expanded rows for a spot are not exactly identical")
+        spatial_rows.extend([spot_index] * costs.shape[1])
+        reference_columns.extend(range(costs.shape[1]))
+        # SpatialMapKit maximizes scores; negating the upstream cost preserves
+        # CytoSPACE's cost-minimization ordering without rescaling or pruning.
+        similarity_scores.extend((-selected[0]).tolist())
+    if not spatial_rows:
+        raise ValueError("at least one positive-capacity spot is required")
+    return (np.asarray(spatial_rows, dtype=np.int64),
+            np.asarray(reference_columns, dtype=np.int64),
+            np.asarray(similarity_scores, dtype=np.float64))
+
+
+def read_capacities(path, spatial_ids, *, dataset_id, slice_id, split_id):
+    required = {"dataset_id", "slice_id", "split_id", "spot_id", "cell_count",
+                "capacity_source", "mean_cell_numbers", "pipeline_version"}
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if not required.issubset(frame.columns):
+        raise ValueError(f"capacity CSV requires these columns: {sorted(required)}")
+    selected = frame[(frame["dataset_id"] == dataset_id)
+                     & (frame["slice_id"] == slice_id)
+                     & (frame["split_id"] == split_id)]
+    if selected.empty:
+        raise ValueError("capacity CSV has no rows for the selected dataset, slice and split")
+    ids = checked_axis(selected["spot_id"].tolist(), "capacity spot IDs")
+    if set(ids) != set(spatial_ids):
+        raise ValueError("capacity IDs must exactly cover the spatial H5AD axis")
+    source_values = set(selected["capacity_source"])
+    mean_values = set(selected["mean_cell_numbers"])
+    pipeline_values = set(selected["pipeline_version"])
+    if (len(source_values) != 1 or "" in source_values
+            or len(mean_values) != 1 or "" in mean_values
+            or len(pipeline_values) != 1 or "" in pipeline_values):
+        raise ValueError("capacity source, mean-cell setting and pipeline version must be nonempty and constant")
+    capacity_source = next(iter(source_values))
+    if capacity_source not in CAPACITY_SOURCES:
+        raise ValueError("capacity_source is not an accepted production provenance value")
+    raw = selected["cell_count"].to_numpy()
+    try:
+        numeric = np.asarray(pd.to_numeric(raw, errors="raise"), dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("capacity values must be finite nonnegative integers") from exc
+    if (not np.isfinite(numeric).all() or (numeric < 0).any()
+            or not np.equal(numeric, np.floor(numeric)).all()):
+        raise ValueError("capacity values must be finite nonnegative integers")
+    by_id = dict(zip(ids, numeric.astype(np.int64).tolist()))
+    capacities = np.asarray([by_id[spot_id] for spot_id in spatial_ids], dtype=np.int64)
+    if capacities.sum() == 0:
+        raise ValueError("total spot capacity must be positive")
+    provenance = {"dataset_id": dataset_id, "slice_id": slice_id, "split_id": split_id,
+                  "capacity_source": capacity_source,
+                  "mean_cell_numbers": next(iter(mean_values)),
+                  "pipeline_version": next(iter(pipeline_values)),
+                  "capacity_input": str(Path(path).resolve())}
+    return capacities, provenance
+
+
+def read_type_fractions(path, reference_types):
+    frame = pd.read_csv(path, dtype={"cell_type": str}, keep_default_na=False)
+    if set(frame.columns) != {"cell_type", "fraction"}:
+        raise ValueError("cell-type fraction CSV must contain exactly cell_type and fraction")
+    labels = checked_axis(frame["cell_type"].tolist(), "fraction cell types")
+    if set(labels) != set(reference_types):
+        raise ValueError("cell-type fractions must cover the reference annotation labels exactly")
+    try:
+        fractions = pd.to_numeric(frame["fraction"], errors="raise").to_numpy(dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("cell-type fractions must be finite nonnegative numbers") from exc
+    if (not np.isfinite(fractions).all() or (fractions < 0).any()
+            or not np.isclose(fractions.sum(), 1.0, rtol=0, atol=1e-8)):
+        raise ValueError("cell-type fractions must be finite, nonnegative and sum to one")
+    if not (fractions > 0).any():
+        raise ValueError("at least one cell type must have a positive fraction")
+    return labels, fractions
+
+
+def write_mapping_config(path, *, spatial_path, reference_path, graph_directory,
+                         capacity_file, capacity_provenance, budget):
+    config = {
+        "schema_version": 1, "task": "spot_capacity", "method": "native_score_graph",
+        "spatial": str(Path(spatial_path).resolve()),
+        "reference": str(Path(reference_path).resolve()),
+        "capacity_file": str(Path(capacity_file).resolve()),
+        "capacity_dataset_id": capacity_provenance["dataset_id"],
+        "capacity_slice_id": capacity_provenance["slice_id"],
+        "capacity_split_id": capacity_provenance["split_id"],
+        "score_graph": str(Path(graph_directory).resolve()),
+        "output": "spatialmapkit_mapping", "budget": budget,
+    }
+    path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def write_upstream_inputs(spatial, reference, features, capacities, type_key,
+                          fraction_labels, fractions, input_dir, *, downsample_off):
+    spatial_ids = checked_axis(spatial.obs_names.tolist(), "spatial IDs")
+    reference_ids = checked_axis(reference.obs_names.tolist(), "reference IDs")
+    cell_types = reference.obs[type_key]
+    if cell_types.isna().any():
+        raise ValueError(f"reference annotation {type_key!r} contains missing labels")
+    cell_types = cell_types.astype(str).tolist()
+    if set(cell_types) != set(fraction_labels):
+        raise ValueError("reference labels differ from the cell-type fraction labels")
+    st_x = spatial[:, features].X
+    sc_x = reference[:, features].X
+    if sparse.issparse(st_x):
+        st_x = st_x.toarray()
+    if sparse.issparse(sc_x):
+        sc_x = sc_x.toarray()
+    st_x = np.asarray(st_x)
+    sc_x = np.asarray(sc_x)
+    if not np.isfinite(st_x).all() or not np.isfinite(sc_x).all():
+        raise ValueError("mapping matrices must contain finite observed values")
+    if (st_x < 0).any() or (sc_x < 0).any():
+        raise ValueError("CytoSPACE expression matrices must be nonnegative")
+    if not downsample_off and not np.equal(sc_x, np.floor(sc_x)).all():
+        raise ValueError("CytoSPACE's default transcript downsampling requires integer reference counts")
+    if (st_x[capacities > 0].sum(axis=1) <= 0).any():
+        raise ValueError("a positive-capacity spot has no measured shared-feature values")
+    if (sc_x.sum(axis=1) <= 0).any():
+        raise ValueError("a reference cell has no measured shared-feature values")
+
+    pd.DataFrame(st_x.T, index=features, columns=spatial_ids).to_csv(
+        input_dir / "spatial_expression.tsv", sep="\t")
+    pd.DataFrame(sc_x.T, index=features, columns=reference_ids).to_csv(
+        input_dir / "reference_expression.tsv", sep="\t")
+    pd.DataFrame({"cell_type": cell_types}, index=reference_ids).to_csv(
+        input_dir / "reference_cell_types.tsv", sep="\t")
+    pd.DataFrame({"cell_count": capacities}, index=spatial_ids).to_csv(
+        input_dir / "spot_capacities.tsv", sep="\t")
+    pd.DataFrame([fractions], index=["fraction"], columns=fraction_labels).to_csv(
+        input_dir / "cell_type_fractions.tsv", sep="\t")
+    coordinates = np.asarray(spatial.obsm["spatial"], dtype=np.float64)
+    if coordinates.shape != (spatial.n_obs, 2) or not np.isfinite(coordinates).all():
+        raise ValueError("spatial.obsm['spatial'] must contain finite n_obs × 2 coordinates")
+    input_dir.mkdir(parents=True)
+    pd.DataFrame(coordinates, index=spatial_ids, columns=["X", "Y"]).to_csv(
+        input_dir / "coordinates.tsv", sep="\t")
+    return spatial_ids, reference_ids
+
+
+def capture_upstream(module):
+    """Wrap only imported functions; delegate all arguments and results unchanged."""
+    captured = {"cost_calls": [], "sampled_ids": None}
+    original_cost = module.calculate_cost
+    original_sampler = module.sample_single_cells
+
+    def cost_wrapper(*args, **kwargs):
+        result = original_cost(*args, **kwargs)
+        if captured["cost_calls"]:
+            raise ValueError("CytoSPACE made more than one cost call; chunked capture is unsupported")
+        captured["cost_calls"].append(result)
+        return result
+
+    def sampler_wrapper(*args, **kwargs):
+        sampled = original_sampler(*args, **kwargs)
+        sampled_ids = checked_axis(sampled.columns.tolist(), "sampled reference IDs")
+        captured["sampled_ids"] = sampled_ids
+        return sampled
+
+    module.calculate_cost = cost_wrapper
+    module.sample_single_cells = sampler_wrapper
+    return captured, original_cost, original_sampler
+
+
+def write_graph(graph_dir, *, rows, scores, spatial_ids, reference_ids,
+                sampled_ids, features, native_costs, location_repeat, capacities,
+                capacity_provenance, method_parameters, environment):
+    candidate_lookup = {name: index for index, name in enumerate(reference_ids)}
+    source_ids = []
+    for upstream_id in sampled_ids:
+        if not upstream_id.startswith("CELL_"):
+            raise ValueError("upstream sampled reference ID lacks the expected CELL_ prefix")
+        source_ids.append(upstream_id[5:])
+    if len(set(source_ids)) != len(source_ids) or any(name not in candidate_lookup for name in source_ids):
+        raise ValueError("upstream sampled IDs are repeated or absent from the complete reference axis")
+    candidate_columns = np.asarray([candidate_lookup[name] for name in source_ids], dtype=np.int64)
+    expected_location_repeat = np.repeat(np.arange(len(capacities)), capacities)
+    if not np.array_equal(location_repeat, expected_location_repeat):
+        raise ValueError("native cost capacity rows differ from the declared spatial axis")
+    expected_rows = np.repeat(np.flatnonzero(capacities > 0), len(source_ids))
+    expected_scores = np.concatenate([
+        -np.asarray(native_costs)[location_repeat == spot_index][0]
+        for spot_index in np.flatnonzero(capacities > 0)
+    ])
+    if (not np.array_equal(rows, expected_rows)
+            or not np.array_equal(scores, expected_scores)):
+        raise ValueError("score graph edges differ from the exact collapsed native cost matrix")
+
+    # The cost columns follow CytoSPACE's sampled reference order. Expand the
+    # sparse edge columns to the full SpatialMapKit reference axis explicitly.
+    repeated_columns = np.tile(candidate_columns, len(rows) // len(candidate_columns))
+    if len(repeated_columns) != len(rows):
+        raise ValueError("score edge count does not align with sampled references")
+    graph_dir.mkdir()
+    np.savez_compressed(graph_dir / "edges.npz", row_indices=rows,
+                        column_indices=repeated_columns, scores=scores)
+    np.savez_compressed(graph_dir / "cytospace_native_costs.npz",
+                        capacity_slot_spatial_indices=location_repeat.astype(np.int64),
+                        sampled_reference_ids=np.asarray(source_ids, dtype=str),
+                        native_costs=np.asarray(native_costs, dtype=np.float64))
+    manifest = {
+        "schema_version": 1, "method_id": "CytoSPACE",
+        "source_version": CYTOSPACE_COMMIT, "score_semantics": method_parameters["score_semantics"],
+        "orientation": "spatial_by_reference", "spatial_ids": spatial_ids,
+        "reference_ids": reference_ids, "feature_ids": features,
+        "adaptation": ("Capture the exact unchunked CytoSPACE native capacity-expanded cost matrix; "
+            "collapse only exactly identical rows for each spot; negate native costs because "
+            "SpatialMapKit maximizes scores, preserving the native cost-minimization ordering; "
+            "retain all costs in cytospace_native_costs.npz; apply the project capacity decoder separately."),
+        "truth_input_used": False, "candidate_policy": "explicit_native_support",
+        "environment": environment, "method_parameters": method_parameters,
+        "model_assets": {},
+        "native_cost_artifact": "cytospace_native_costs.npz",
+        "sampled_reference_ids": source_ids,
+        "capacity_slot_count": int(len(location_repeat)),
+        "capacity_source": method_parameters["capacity_source"],
+        "capacities": {spot_id: int(value) for spot_id, value in zip(spatial_ids, capacities)},
+        "capacity_provenance": capacity_provenance,
+    }
+    (graph_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--spatial", required=True, type=Path)
+    parser.add_argument("--reference", required=True, type=Path)
+    parser.add_argument("--capacities", required=True, type=Path,
+                        help="registered capacity CSV with source and split provenance fields")
+    parser.add_argument("--capacity-dataset-id", required=True)
+    parser.add_argument("--capacity-slice-id", required=True)
+    parser.add_argument("--capacity-split-id", required=True)
+    parser.add_argument("--cell-type-fractions", required=True, type=Path,
+                        help="CSV with exactly cell_type,fraction columns; mapping input only")
+    parser.add_argument("--reference-cell-type", default="cell_types")
+    parser.add_argument("--output-root", required=True, type=Path)
+    parser.add_argument("--memory-gib", type=float, default=32)
+    parser.add_argument("--disk-gib", type=float, default=64)
+    parser.add_argument("--mapping-timeout-seconds", type=int, default=7200)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--distance-metric", choices=("Pearson_correlation",
+                        "Spearman_correlation", "Euclidean"), default="Pearson_correlation")
+    parser.add_argument("--downsample-off", action="store_true",
+                        help="disable CytoSPACE's default reference transcript downsampling")
+    args = parser.parse_args()
+
+    if args.output_root.exists():
+        raise SystemExit(f"refusing to overwrite existing output: {args.output_root}")
+    if not all(path.is_file() for path in
+               (args.spatial, args.reference, args.capacities, args.cell_type_fractions)):
+        raise SystemExit("spatial, reference, capacity and cell-type fraction inputs must exist")
+    try:
+        cytospace_source_url = verify_cytospace_installation()
+        from threadpoolctl import threadpool_limits
+    except (ValueError, ImportError) as exc:
+        raise SystemExit(str(exc)) from exc
+    if (not np.isfinite(args.memory_gib) or not np.isfinite(args.disk_gib)
+            or args.memory_gib <= 0 or args.disk_gib <= 0
+            or args.mapping_timeout_seconds < 1):
+        parser.error("memory, disk and mapping timeout budgets must be positive")
+    if not args.output_root.parent.is_dir():
+        parser.error("--output-root parent directory must already exist")
+
+    spatial_header = ad.read_h5ad(args.spatial, backed="r")
+    reference_header = ad.read_h5ad(args.reference, backed="r")
+    try:
+        if not spatial_header.obs_names.is_unique or not spatial_header.var_names.is_unique:
+            raise SystemExit("spatial observation and feature IDs must be unique")
+        if not reference_header.obs_names.is_unique or not reference_header.var_names.is_unique:
+            raise SystemExit("reference observation and feature IDs must be unique")
+        if "spatial" not in spatial_header.obsm or args.reference_cell_type not in reference_header.obs:
+            raise SystemExit("spatial coordinates and the declared reference cell-type annotation are required")
+        spatial_ids = checked_axis(spatial_header.obs_names.tolist(), "spatial IDs")
+        reference_ids = checked_axis(reference_header.obs_names.tolist(), "reference IDs")
+        capacities, capacity_provenance = read_capacities(
+            args.capacities, spatial_ids, dataset_id=args.capacity_dataset_id,
+            slice_id=args.capacity_slice_id, split_id=args.capacity_split_id)
+        if int(capacities.sum()) > len(reference_ids):
+            raise SystemExit("total spot capacity exceeds the distinct reference pool")
+        cell_type_series = reference_header.obs[args.reference_cell_type]
+        if cell_type_series.isna().any():
+            raise SystemExit("reference cell-type annotation contains missing values")
+        reference_types = checked_axis(cell_type_series.astype(str).unique().tolist(),
+                                       "reference cell-type labels")
+        fraction_labels, fractions = read_type_fractions(args.cell_type_fractions, reference_types)
+        reference_features = set(reference_header.var_names.astype(str))
+        features = [str(name) for name in spatial_header.var_names if str(name) in reference_features]
+        if len(features) < 2:
+            raise SystemExit("at least two exact shared feature IDs are required")
+        features = checked_axis(features, "shared feature IDs")
+        n_spatial, n_reference = spatial_header.shape[0], reference_header.shape[0]
+    finally:
+        spatial_header.file.close()
+        reference_header.file.close()
+
+    total_slots = int(capacities.sum())
+    input_memory = h5ad_matrix_working_bytes(args.spatial) + h5ad_matrix_working_bytes(args.reference)
+    # The dense feature TSVs, CytoSPACE cost/result matrices, solver arrays,
+    # Python edge tuples and compressed NPZ writer can overlap in memory. The
+    # coefficients are static conservative planning bounds, not measured RSS.
+    estimate = (input_memory + 16 * len(features) * (n_spatial + n_reference)
+                + 256 * total_slots * total_slots
+                + 128 * int((capacities > 0).sum()) * total_slots
+                + 2_147_483_648)
+    if estimate > args.memory_gib * 1024**3:
+        raise SystemExit(f"static memory estimate {estimate} bytes exceeds declared budget")
+    disk_estimate = (24 * len(features) * (n_spatial + n_reference)
+                     + 16 * total_slots * total_slots
+                     + 32 * int((capacities > 0).sum()) * total_slots
+                     + 2_147_483_648)
+    if disk_estimate > args.disk_gib * 1024**3:
+        raise SystemExit(f"static output estimate {disk_estimate} bytes exceeds declared disk budget")
+    if shutil.disk_usage(args.output_root.parent).free < disk_estimate:
+        raise SystemExit("available output filesystem space is below the static disk estimate")
+
+    spatial = ad.read_h5ad(args.spatial)
+    reference = ad.read_h5ad(args.reference)
+    input_dir = args.output_root / "upstream_inputs"
+    upstream_dir = args.output_root / "upstream"
+    graph_dir = args.output_root / "score_graph"
+    started = time.perf_counter()
+    captured = None
+    module = None
+    original_cost = original_sampler = None
+    try:
+        spatial_ids, reference_ids = write_upstream_inputs(
+            spatial, reference, features, capacities, args.reference_cell_type,
+            fraction_labels, fractions, input_dir, downsample_off=args.downsample_off)
+        import cytospace.cytospace as module
+        captured, original_cost, original_sampler = capture_upstream(module)
+        with threadpool_limits(limits=1):
+            module.main_cytospace(
+                scRNA_path=str(input_dir / "reference_expression.tsv"),
+                cell_type_path=str(input_dir / "reference_cell_types.tsv"),
+                n_cells_per_spot_path=str(input_dir / "spot_capacities.tsv"),
+                st_cell_type_path=None,
+                cell_type_fraction_estimation_path=str(input_dir / "cell_type_fractions.tsv"),
+                st_path=str(input_dir / "spatial_expression.tsv"),
+                coordinates_path=str(input_dir / "coordinates.tsv"),
+                output_folder=str(upstream_dir), output_prefix="spatialmapkit_",
+                mean_cell_numbers=5, downsample_off=args.downsample_off,
+                scRNA_max_transcripts_per_cell=1500, solver_method="lap_CSPR",
+                distance_metric=args.distance_metric, sampling_method="duplicates",
+                single_cell=False, sampling_sub_spots=False,
+                number_of_processors=1, seed=args.seed, plot_off=True)
+    finally:
+        if module is not None and original_cost is not None:
+            module.calculate_cost = original_cost
+            module.sample_single_cells = original_sampler
+
+    if not captured or len(captured["cost_calls"]) != 1 or not captured["sampled_ids"]:
+        raise SystemExit("CytoSPACE did not execute exactly one captured unchunked assignment")
+    native_costs, location_repeat = captured["cost_calls"][0]
+    sampled_ids = captured["sampled_ids"]
+    if (native_costs.shape[1] != len(sampled_ids) or len(sampled_ids) != total_slots
+            or len(set(sampled_ids)) != total_slots):
+        raise SystemExit("CytoSPACE sampled reference IDs are repeated or do not fill the exact capacity")
+    rows, columns, scores = collapse_capacity_rows(native_costs, location_repeat, capacities)
+    source_sampled_ids = [value[5:] if value.startswith("CELL_") else "" for value in sampled_ids]
+    if any(not value for value in source_sampled_ids) or set(source_sampled_ids) - set(reference_ids):
+        raise SystemExit("CytoSPACE sampled IDs do not map to the frozen source reference axis")
+    if not np.array_equal(columns, np.tile(np.arange(len(source_sampled_ids)),
+                                          len(rows) // len(source_sampled_ids))):
+        raise SystemExit("native score columns differ from the captured sampled reference order")
+
+    upstream_locations = pd.read_csv(upstream_dir / "spatialmapkit_assigned_locations.csv")
+    if not {"OriginalCID", "SpotID"}.issubset(upstream_locations.columns):
+        raise SystemExit("CytoSPACE output lacks original reference and spot IDs")
+    assigned_refs = checked_axis(upstream_locations["OriginalCID"].astype(str).tolist(),
+                                 "CytoSPACE assigned references")
+    if len(assigned_refs) != total_slots or set(assigned_refs) != set(source_sampled_ids):
+        raise SystemExit("CytoSPACE hard assignment does not use the exact sampled unique reference pool")
+    assigned_spots = upstream_locations["SpotID"].astype(str).value_counts().to_dict()
+    expected_spots = {spot_id: int(capacities[index]) for index, spot_id in enumerate(spatial_ids)
+                      if capacities[index] > 0}
+    if assigned_spots != expected_spots:
+        raise SystemExit("CytoSPACE hard assignment does not fill the declared spot capacities")
+
+    score_semantics = ("negative_distance" if args.distance_metric == "Euclidean" else "similarity")
+    method_parameters = {
+        "solver_method": "lap_CSPR", "distance_metric": args.distance_metric,
+        "sampling_method": "duplicates", "single_cell": False,
+        "sampling_sub_spots": False, "downsample_off": bool(args.downsample_off),
+        "scRNA_max_transcripts_per_cell": 1500, "mean_cell_numbers": 5,
+        "number_of_processors": 1, "thread_limit": 1, "seed": int(args.seed),
+        "capacity_source": capacity_provenance["capacity_source"], "score_semantics": score_semantics,
+        "capacity_input": str(args.capacities.resolve()),
+        "cell_type_fraction_input": str(args.cell_type_fractions.resolve()),
+        "shared_features": features,
+        "cell_type_fractions": {label: float(value) for label, value in zip(fraction_labels, fractions)},
+        "support": "all native costs for sampled references and positive-capacity spots",
+    }
+    environment = {"python": platform.python_version(), "packages": {
+        "cytospace": version("cytospace"), "anndata": version("anndata"),
+        "numpy": version("numpy"), "pandas": version("pandas"),
+        "scipy": version("scipy"), "threadpoolctl": version("threadpoolctl"),
+        "ortools": version("ortools"), "datatable": version("datatable")},
+        "cytospace_source_url": cytospace_source_url}
+    write_graph(graph_dir, rows=rows, scores=scores,
+        spatial_ids=spatial_ids, reference_ids=reference_ids,
+        sampled_ids=sampled_ids, features=features, native_costs=native_costs,
+        location_repeat=location_repeat, capacities=capacities,
+        capacity_provenance=capacity_provenance,
+        method_parameters=method_parameters, environment=environment)
+    mapping_config_path = args.output_root / "mapping_config.json"
+    write_mapping_config(mapping_config_path, spatial_path=args.spatial,
+        reference_path=args.reference, graph_directory=graph_dir,
+        capacity_file=args.capacities, capacity_provenance=capacity_provenance,
+        budget={"memory_gib": args.memory_gib, "disk_gib": args.disk_gib,
+                "threads": 1, "timeout_seconds": args.mapping_timeout_seconds,
+                "max_output_gib": args.disk_gib})
+    result = {"status": "completed", "method_id": "CytoSPACE",
+        "source_version": CYTOSPACE_COMMIT, "spatial_units": len(spatial_ids),
+        "reference_cells": len(reference_ids), "sampled_reference_cells": len(sampled_ids),
+        "capacity_slots": total_slots, "shared_features": len(features),
+        "native_supported_edges": int(len(scores)), "truth_input_used": False,
+        "capacity_source": capacity_provenance["capacity_source"],
+        "capacity_provenance": capacity_provenance,
+        "mapping_config": str(mapping_config_path),
+        "wall_seconds": time.perf_counter() - started,
+        "static_memory_estimate_bytes": int(estimate), "static_disk_estimate_bytes": int(disk_estimate),
+        "resource_estimate_kind": "conservative_static_bound_not_measured_RSS",
+        "claim": "official unchunked CytoSPACE costs and hard assignment captured; SpatialMapKit decoding remains a separate adaptation"}
+    (args.output_root / "producer_result.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

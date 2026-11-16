@@ -69,6 +69,31 @@ spatialmapkit job-status NEW_JOB_DIRECTORY
 
 Run the separate evaluator only after the mapping supervisor reports completion. Preserve the source run, score graph, generated config, mapping, evaluator manifest/report and both resource records together. The M068 animal-12 saved native score artifact has completed the bridge and a standalone evaluator-only label report: all 5,787 assignments and scores match the retained native Tangram output, and the label report covers all 5,787 query cells (ARI 0.137574). This is score-graph interoperability and auxiliary label agreement, not identity accuracy, cross-method evidence, or a recommendation. The standalone report does not carry campaign split binding. A split-bound re-evaluation using the frozen split is separately prepared and remains pending; run it only after the registered remote Tangram retry is terminal and the compatible source can be installed without changing that job's runtime. See `IMPLEMENTATION_STATUS.md` for current evidence and boundaries.
 
+### Optional CytoSPACE spot-capacity producer
+
+`examples/method_plugin/run_cytospace_score_graph.py` provides an experimental adapter for the official CytoSPACE 1.1.0 source at commit `6dfc9bd37d8c52697d86d4affd144a427619c81a`. CytoSPACE is licensed for non-commercial use; use a separate environment only where that license permits, and do not bundle the upstream package in the SpatialMapKit core. The current repository does not yet provide a CytoSPACE environment lock or a completed upstream integration run, so this adapter is not a qualified or supported recommendation route.
+
+The adapter accepts spatial and reference H5ADs, a registered capacity CSV with dataset/slice/split selectors, and a two-column `cell_type,fraction` CSV. Cell-type fractions must come only from mapping-eligible inputs. The adapter requires the exact official source ZIP installation recorded in the Python distribution's `direct_url.json`, uses the unchunked bulk path, limits numerical thread pools to one, and rejects duplicate sampled reference IDs before CytoSPACE starts its solver. The adapter captures the official capacity-expanded native costs, verifies exact repeated rows, and keeps the full cost matrix in `cytospace_native_costs.npz`. Its score graph negates those costs because SpatialMapKit maximizes scores, retains the exact sampled reference subpool on complete input axes, and applies the existing project capacity decoder separately.
+
+```bash
+python examples/method_plugin/run_cytospace_score_graph.py \
+  --spatial TRAIN_SPATIAL.h5ad \
+  --reference TRAIN_REFERENCE.h5ad \
+  --capacities SOURCE_BACKED_CAPACITY.csv \
+  --capacity-dataset-id DATASET_ID \
+  --capacity-slice-id SLICE_ID \
+  --capacity-split-id SPLIT_ID \
+  --cell-type-fractions MAPPING_ONLY_TYPE_FRACTIONS.csv \
+  --output-root NEW_CYTOSPACE_DIRECTORY \
+  --memory-gib DECLARED_MEMORY_GIB --disk-gib DECLARED_DISK_GIB
+spatialmapkit inspect NEW_CYTOSPACE_DIRECTORY/mapping_config.json
+spatialmapkit submit NEW_CYTOSPACE_DIRECTORY/mapping_config.json \
+  --operation mapping --job-directory NEW_MAPPING_JOB
+spatialmapkit job-status NEW_MAPPING_JOB
+```
+
+The producer validates CytoSPACE's hard assignment against the exact unique sampled reference pool and all registered spot capacities before it writes the graph. The generated `mapping_config.json` carries the original capacity selectors into the separate SpatialMapKit decoding run. Run evaluator-only analysis only after the mapping job has a successful supervisor outcome. The focused unit tests cover adapter and score-graph contracts; they do not replace installation from the pinned source, a focused integration comparison against the upstream solver input, a measured resource run, or biological qualification.
+
 ## Admission checklist
 
 Before listing an external method as a recommendation, verify that its task direction and output match `cell_unique`, its source and full runtime are fixed, its license permits the intended internal use, its native scores/support and project adaptations are disclosed, and its resource needs are measured on qualified data. Then evaluate it on a fixed task with appropriate independent evidence. Until all of these conditions pass, list the method as experimental or ineligible and state the reason.
