@@ -20,6 +20,23 @@ The method catalog separates core-executable methods from `external_method_candi
 
 The platform catalogue reports the exact export versions and input layers covered by current audits, along with evidence scope and remaining qualification gaps. A version entered in an import configuration is provenance supplied by the user; it does not certify reader compatibility. The path audit checks only registered paths. It does not read data, check matrix contents or admit a dataset scientifically. Follow the dataset's source audit and task limitations before using it.
 
+### Import a supported platform export
+
+For native Visium, Visium HD, Xenium, CosMx, MERSCOPE/MERFISH or Stereo-seq inputs, start from a committed example in [`examples/platforms/`](../examples/platforms/) whose input layers match the export. The [`PLATFORM_SUPPORT_MATRIX.md`](PLATFORM_SUPPORT_MATRIX.md) defines the audited version/layer scope; the [ingestion guide](PLATFORM_INGESTION.md) documents reader-specific fields and limits. Do not treat a generic H5AD import or a table-only adapter as validation of images, transcripts, boundaries or segmentation.
+
+Copy the closest configuration beside the source data, then update `source`, `output`, `dataset_id`, `export_version`, spatial unit, coordinate declarations, reader options and resource budget. Paths resolve relative to the config file. Keep the output directory new. Use the platform environment described in the ingestion guide, then inspect before importing:
+
+```bash
+spatialmapkit inspect-platform CONFIG.json
+spatialmapkit import-platform CONFIG.json
+```
+
+Inspection checks the declared input and resource feasibility; it does not validate source values or biological eligibility. After import, compare the result with the platform-specific source audit when one is available. Record any unsupported layers and coordinate calibration limits. An import that completes is format/reader evidence only.
+
+The resulting H5AD can enter a mapping configuration only when its measured spatial unit matches the task: cell-level exports may be considered for `cell_unique`; spot or bin exports require `spot_capacity` and a separately justified integer capacity for every spot/bin. Do not reinterpret bins as cells or infer capacity from RNA totals. For Visium HD, complete the documented Bin2cell reconstruction path before treating reconstructed regions as cells, and preserve assigned and unassigned bin membership. Platform import alone does not qualify a mapping method or dataset for biological evaluation.
+
+The committed [`GSE346380 CosMx cell-table config`](../examples/platforms/gse346380_cosmx_cell_table.json) demonstrates a reproducible, table-only import using the project-relative data/output layout. Its named export has a passing value and axis audit, but the source has no matched reference or mapping eligibility; it is not a general CosMx recipe.
+
 ## 2. Choose the task
 
 - Use `cell_unique` when each measured or reconstructed spatial cell should select one distinct observed reference cell. Unused reference cells are allowed.
