@@ -166,6 +166,19 @@ def test_dataset_catalog_exposes_unadmitted_spatial_citeseq_candidate():
     assert "HUMAN_273 but contains 282 rows" in dataset["limitations"]
 
 
+def test_dataset_catalog_exposes_bounded_xenium_protein_candidate():
+    catalog = list_datasets()
+    dataset = next(item for item in catalog["datasets"]
+                   if item["id"] == "xenium_rcc_protein_spatial_cell_holdout_1pct_v1")
+    assert dataset["availability"] == "existing_gs150_source_only"
+    assert dataset["identity_truth"] is False
+    assert dataset["qualification"] == "unadmitted_candidate_not_for_recommendation"
+    assert dataset["inputs"]["source_hdf5"].endswith("cell_feature_matrix.h5")
+    assert dataset["inputs"]["cells_csv"].endswith("cells.csv.gz")
+    assert "871.95 GiB" in dataset["limitations"]
+    assert "fresh remote preflight" in dataset["limitations"]
+
+
 def test_spatial_citeseq_candidate_path_audit_checks_registered_files(tmp_path):
     dataset = next(item for item in list_datasets()["datasets"]
                    if item["id"] == "gse213264_human_tonsil_spatial_citeseq_candidate")
