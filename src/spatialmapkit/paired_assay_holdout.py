@@ -17,11 +17,11 @@ from .resources import Budget, preflight
 def load_assay_holdout_config(path):
     path = Path(path).resolve()
     config = json.loads(path.read_text(encoding="utf-8"))
-    required = {"schema_version", "source", "output", "budget"}
-    optional = {"dataset_id", "cells_csv", "test_fraction", "seed", "memory_gib", "mapping_budget"}
+    required = {"schema_version", "source", "output", "budget", "dataset_id"}
+    optional = {"cells_csv", "test_fraction", "seed", "memory_gib", "mapping_budget"}
     if (not isinstance(config, dict) or not required.issubset(config)
             or set(config) - required - optional or config["schema_version"] != 1):
-        raise ContractError("paired assay holdout config requires schema 1, source, output and budget")
+        raise ContractError("paired assay holdout config requires schema 1, source, output, dataset_id and budget")
     for key in ("source", "output"):
         if not isinstance(config[key], str) or not config[key].strip():
             raise ContractError(f"{key} must be a nonempty path")
@@ -30,7 +30,7 @@ def load_assay_holdout_config(path):
         if not isinstance(config["cells_csv"], str) or not config["cells_csv"].strip():
             raise ContractError("cells_csv must be a nonempty path")
         config["cells_csv"] = str((path.parent / config["cells_csv"]).resolve())
-    if "dataset_id" in config and (not isinstance(config["dataset_id"], str)
+    if (not isinstance(config["dataset_id"], str)
             or not re.fullmatch(r"[A-Za-z0-9_-]+", config["dataset_id"])):
         raise ContractError("dataset_id must contain only letters, numbers, underscores or hyphens")
     test_fraction = config.get("test_fraction", 0.1)

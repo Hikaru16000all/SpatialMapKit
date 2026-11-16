@@ -71,6 +71,12 @@ def test_mcp_paired_assay_holdout_preflight_and_job(tmp_path, monkeypatch):
         "budget": {"memory_gib": 2, "disk_gib": 0.01, "threads": 1,
                    "timeout_seconds": 30, "max_output_gib": 1}}))
     api = MappingTools(tmp_path)
+    missing_id = json.loads(config_path.read_text())
+    missing_id.pop("dataset_id")
+    (tmp_path / "missing_id.json").write_text(json.dumps(missing_id))
+    with pytest.raises(ContractError, match="requires schema 1.*dataset_id"):
+        api.call("inspect_operation", {"operation": "paired_assay_holdout_prepare",
+                                        "config_path": "missing_id.json"})
     inspection = api.call("inspect_operation", {"operation": "paired_assay_holdout_prepare",
                                                   "config_path": "holdout.json"})
     assert inspection["status"] == "passed" and inspection["query_cells"] == 1

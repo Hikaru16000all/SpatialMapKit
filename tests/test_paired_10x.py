@@ -73,6 +73,8 @@ def test_original_feature_types_and_barcodes_preserve_paired_values(tmp_path):
     assert info["rna_features"] == 2 and info["protein_features"] == 1
     imported = import_10x_reference(path, tmp_path / "reference")
     assert imported["cells"] == 2 and imported["excluded_non_gene_features"] == 1
+    with pytest.raises(ContractError, match="explicit dataset_id"):
+        prepare_assay_holdout(path, tmp_path / "missing_dataset_id")
     import anndata as ad
     np.testing.assert_array_equal(ad.read_h5ad(tmp_path / "reference/reference_rna.h5ad").X.toarray(), [[1, 3], [2, 4]])
     cells = tmp_path / "cells.csv.gz"

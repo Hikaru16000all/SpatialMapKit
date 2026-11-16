@@ -306,10 +306,8 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
         raise ContractError("test_fraction must be finite and strictly between zero and one")
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
         raise ContractError("seed must be a nonnegative integer")
-    if dataset_id is not None and (not isinstance(dataset_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", dataset_id)):
-        raise ContractError("dataset_id must contain only letters, numbers, underscores or hyphens")
-    if Path(source).is_dir() and dataset_id is None:
-        raise ContractError("matrix-directory holdout requires an explicit dataset_id")
+    if not isinstance(dataset_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", dataset_id):
+        raise ContractError("paired assay holdout requires an explicit dataset_id containing only letters, numbers, underscores or hyphens")
     root = Path(output).resolve()
     if root.exists() or not root.parent.is_dir():
         raise ContractError("holdout output must be new and have an existing parent")
@@ -372,14 +370,8 @@ def prepare_assay_holdout(source, output, *, test_fraction=0.1, seed=20261113, m
                 or (check.X != observed_protein.X).nnz):
             raise ContractError("written evaluator protein differs from original held-out assay")
         check.file.close()
-        split_version = root.name.removeprefix("pbmc_protein_holdout_")
-        if dataset_id is None:
-            dataset_id = f"pbmc_10k_protein_random_cell_holdout_{split_version}"
-            campaign_name = f"pbmc_protein_holdout_campaign_{split_version}"
-            evaluation_name = f"pbmc_protein_holdout_evaluation_{split_version}"
-        else:
-            campaign_name = f"{dataset_id}_campaign"
-            evaluation_name = f"{dataset_id}_evaluation"
+        campaign_name = f"{dataset_id}_campaign"
+        evaluation_name = f"{dataset_id}_evaluation"
         for method in ("cosine", "pearson"):
             config = {"schema_version": 1, "task": "cell_unique", "method": method,
                 "spatial": "query_rna.h5ad", "reference": "train_rna.h5ad",
