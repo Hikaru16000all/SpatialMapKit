@@ -80,7 +80,7 @@ def native_scores(spatial, reference, genes, parameters):
     native_support, flat_ids = _native_probability_support(values, spatial.obs_names)
     support = _decoder_probability_support(values, native_support, params["flat_tie_policy"])
     return values, support, {"method": "tangram", "method_status": "experimental_adapter",
-        "native_version": "1.0.4", "torch_version": torch.__version__,
+        "native_version": "1.0.4", "torch_version": str(torch.__version__),
         "score_semantics": "native_reference_to_spatial_probability_transposed",
         "native_orientation": "reference_by_spatial", "native_objective_preserved": True,
         "parameters": params, "training_features": list(ref.uns["training_genes"]),

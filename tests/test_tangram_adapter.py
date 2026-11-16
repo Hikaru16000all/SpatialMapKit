@@ -95,7 +95,7 @@ def test_legacy_failure_still_preserves_native_positive_support(tmp_path, monkey
         np.testing.assert_array_equal(saved["support"], [[True, True]])
 
 
-def test_actual_pinned_native_training_and_unique_decode():
+def test_actual_pinned_native_training_and_unique_decode(tmp_path):
     try:
         installed = version("tangram-sc")
     except PackageNotFoundError:
@@ -116,5 +116,12 @@ def test_actual_pinned_native_training_and_unique_decode():
     np.testing.assert_array_equal(support, repeated_support)
     assert len(set(result.reference_ids)) == 2
     assert result.provenance["native_version"] == "1.0.4"
+    assert type(result.provenance["torch_version"]) is str
     assert "经改编" in result.provenance["adaptation"]
+    artifact = ad.AnnData(np.zeros((1, 1)))
+    artifact.uns["spatialmapkit_assignment"] = result.provenance
+    artifact_path = tmp_path / "assignment.h5ad"
+    artifact.write_h5ad(artifact_path)
+    restored = ad.read_h5ad(artifact_path)
+    assert restored.uns["spatialmapkit_assignment"]["torch_version"] == result.provenance["torch_version"]
     np.testing.assert_array_equal(reference.X, before)
