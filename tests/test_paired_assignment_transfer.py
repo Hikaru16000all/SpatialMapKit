@@ -72,3 +72,29 @@ def test_transfer_rejects_mapping_axis_mismatch(tmp_path):
         assert "differs from the frozen query" in str(exc)
     else:
         raise AssertionError("mapping query axis mismatch should be rejected")
+
+
+def test_transfer_accepts_frozen_slidetags_split_manifest(tmp_path):
+    mapping_path = tmp_path / "mapping.json"
+    mapping_path.write_text(json.dumps({"task": "cell_unique", "assignments": [
+        {"spatial_id": "q1", "reference_id": "r1", "score": 0.8},
+        {"spatial_id": "q2", "reference_id": "r2", "score": 0.7}]}))
+    manifest = tmp_path / "slidetags_manifest.json"
+    manifest.write_text(json.dumps({"schema_version": 1, "status": "completed",
+        "task": "cell_unique", "operation": "slidetags_split_prepare",
+        "query_cell_ids": ["q1", "q2"], "identity_truth": False,
+        "input_truth_separate_files": True}))
+    reference_path = tmp_path / "atac.h5ad"
+    ad.AnnData(X=sparse.csr_matrix([[1], [2]]),
+        obs=pd.DataFrame(index=["r1", "r2"]), var=pd.DataFrame(index=["p1"])).write_h5ad(reference_path)
+    config = {"mapping": str(mapping_path), "query_manifest": str(manifest),
+        "paired_modality": str(reference_path), "modality": "atac",
+        "output": str(tmp_path / "transfer"),
+        "budget": {"memory_gib": 2, "disk_gib": 0.1, "threads": 1,
+            "timeout_seconds": 60, "max_output_gib": 0.1}}
+
+    result = inspect_assignment_transfer(config)
+
+    assert result["assignments"] == 2
+    assert result["all_selected_references_present"] is True
+    assert result["evaluator_truth_read"] is False

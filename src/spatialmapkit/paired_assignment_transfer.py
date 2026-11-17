@@ -58,12 +58,19 @@ def _query_manifest(path):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception as exc:
         raise ContractError(f"invalid frozen query manifest: {exc}") from exc
-    ids = data.get("query_ids") if isinstance(data, dict) else None
-    if (not isinstance(data, dict) or data.get("schema_version") != 1
-            or data.get("status") != "frozen_coordinate_only_split"
-            or data.get("task") != "cell_unique" or not isinstance(ids, list)
-            or data.get("query_sample_size") != len(ids)):
-        raise ContractError("paired transfer requires a frozen coordinate-only cell_unique manifest")
+    if not isinstance(data, dict) or data.get("schema_version") != 1 or data.get("task") != "cell_unique":
+        raise ContractError("paired transfer requires a frozen cell_unique query manifest")
+    if data.get("status") == "frozen_coordinate_only_split":
+        ids = data.get("query_ids")
+        if not isinstance(ids, list) or data.get("query_sample_size") != len(ids):
+            raise ContractError("coordinate-only query manifest has an invalid frozen query axis")
+    elif (data.get("status") == "completed" and data.get("operation") == "slidetags_split_prepare"
+            and data.get("identity_truth") is False and data.get("input_truth_separate_files") is True):
+        ids = data.get("query_cell_ids")
+        if not isinstance(ids, list):
+            raise ContractError("frozen Slide-tags query manifest has no query cell axis")
+    else:
+        raise ContractError("paired transfer requires a frozen coordinate-only or Slide-tags cell_unique manifest")
     return checked_ids(ids, "frozen query IDs")
 
 
