@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "mapping": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_latent_strict_run3_20261117_v1/mapping.json",
+  "prediction": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_latent_strict_run3_20261117_v1/transferred_rna.h5ad",
+  "query_manifest": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_strict_run3_20261117_prepared/manifest.json",
+  "reference_modality": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_strict_run3_20261117_prepared/inputs/reference_rna_holdout.h5ad",
+  "observed": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_strict_run3_20261117_prepared/truth/query_rna_holdout.h5ad",
+  "modality": "rna",
+  "evidence": "heldout_features",
+  "seed": 20261117,
+  "replicates": 99,
+  "block_features": 16,
+  "memory_mib": 1024,
+  "bootstrap_replicates": 999,
+  "bootstrap_seed": 20261118,
+  "output": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_latent_strict_run3_20261117_rna_null99_bootstrap999_v1",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 1
+  }
+}
