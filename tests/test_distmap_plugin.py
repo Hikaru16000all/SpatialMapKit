@@ -3,7 +3,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from examples.method_plugin.distmap_external import export_native_scores, inspect_inputs
+from examples.method_plugin.distmap_external import (
+    export_native_scores,
+    inspect_inputs,
+    prepare_distmap_inputs,
+)
 from spatialmapkit.resources import Budget
 from spatialmapkit.score_io import read_score_graph
 
@@ -11,6 +15,32 @@ from spatialmapkit.score_io import read_score_graph
 def _budget():
     return Budget(memory_gib=2, disk_gib=1, threads=1, timeout_seconds=60,
                   max_output_gib=1)
+
+
+def test_distmap_preprocesses_binary_spatial_and_mapping_only_reference_counts():
+    spatial = ad.AnnData(np.asarray([[0, 2, 0], [1, 0, 4]], dtype=np.float32),
+        obs=pd.DataFrame(index=["q1", "q2"]),
+        var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    reference = ad.AnnData(np.asarray([[2, 0, 0], [0, 4, 0]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1", "r2"]), var=spatial.var.copy())
+
+    query, raw, normalized = prepare_distmap_inputs(spatial, reference, scale_factor=10)
+
+    assert np.array_equal(query, np.asarray([[0, 1, 0], [1, 0, 1]], dtype=np.float64))
+    assert np.array_equal(raw, reference.X)
+    assert normalized[0, 0] == pytest.approx(np.log1p(10))
+    assert normalized[1, 1] == pytest.approx(np.log1p(10))
+    assert np.count_nonzero(normalized[:, 2]) == 0
+
+
+def test_distmap_rejects_noncount_reference_values_for_normalization():
+    spatial = ad.AnnData(np.asarray([[0, 1, 0]], dtype=np.float32),
+        obs=pd.DataFrame(index=["q1"]), var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    reference = ad.AnnData(np.asarray([[1.5, 2, 0]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1"]), var=spatial.var.copy())
+
+    with pytest.raises(ValueError, match="raw integer-valued counts"):
+        prepare_distmap_inputs(spatial, reference)
 
 
 def test_distmap_export_keeps_complete_support_and_column_major_orientation(tmp_path):

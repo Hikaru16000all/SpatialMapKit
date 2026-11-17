@@ -30,6 +30,7 @@ from spatialmapkit.workflow import write_json
 
 DISTMAP_COMMIT = "d416f5dcce051a588347fb4ab48c4dbbfa9fe9c5"
 QUANTILES = [0.15, 0.16]
+REFERENCE_SCALE_FACTOR = 10_000
 OVERHEAD_BYTES = 1 * 1024**3
 
 
@@ -86,13 +87,32 @@ def _dense_values(data):
     return value
 
 
+def prepare_distmap_inputs(spatial, reference, *, scale_factor=REFERENCE_SCALE_FACTOR):
+    """Prepare the binary in-situ atlas and normalized reference on mapping genes only."""
+    spatial_values = _dense_values(spatial)
+    reference_counts = _dense_values(reference)
+    if not np.equal(reference_counts, np.rint(reference_counts)).all():
+        raise ValueError("DistMap reference input must contain raw integer-valued counts")
+    library_sizes = reference_counts.sum(axis=1)
+    if not np.isfinite(library_sizes).all() or (library_sizes <= 0).any():
+        raise ValueError("DistMap reference mapping-feature library sizes must be finite and positive")
+    spatial_binary = (spatial_values > 0).astype(np.float64)
+    reference_normalized = np.log1p(reference_counts * (scale_factor / library_sizes[:, None]))
+    if not np.isfinite(reference_normalized).all():
+        raise ValueError("DistMap normalized reference values must be finite")
+    return spatial_binary, reference_counts, reference_normalized
+
+
 def _run_r(rscript, bridge, r_library, tmp_dir, upstream_dir, spatial_values,
-           reference_values, spatial_ids, reference_ids, features, *, preload, lib_path,
+           reference_counts, reference_normalized, spatial_ids, reference_ids, features, *, preload, lib_path,
            memory_gib, timeout_seconds):
-    query_path, reference_path = upstream_dir / "query.csv", upstream_dir / "reference.csv"
+    query_path = upstream_dir / "query_binary.csv"
+    reference_raw_path = upstream_dir / "reference_raw_counts.csv"
+    reference_normalized_path = upstream_dir / "reference_normalized.csv"
     score_path, metadata_path = upstream_dir / "native_scores.bin", upstream_dir / "r_metadata.txt"
     pd.DataFrame(spatial_values, index=spatial_ids, columns=features).to_csv(query_path)
-    pd.DataFrame(reference_values, index=reference_ids, columns=features).to_csv(reference_path)
+    pd.DataFrame(reference_counts, index=reference_ids, columns=features).to_csv(reference_raw_path)
+    pd.DataFrame(reference_normalized, index=reference_ids, columns=features).to_csv(reference_normalized_path)
     env = os.environ.copy()
     env.update({"R_LIBS_USER": str(r_library), "TMPDIR": str(tmp_dir),
         "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"})
@@ -100,8 +120,8 @@ def _run_r(rscript, bridge, r_library, tmp_dir, upstream_dir, spatial_values,
         env["LD_PRELOAD"] = str(preload)
     if lib_path:
         env["LD_LIBRARY_PATH"] = str(lib_path) + os.pathsep + env.get("LD_LIBRARY_PATH", "")
-    command = [str(rscript), "--vanilla", str(bridge), str(query_path), str(reference_path),
-        str(score_path), str(metadata_path)]
+    command = [str(rscript), "--vanilla", str(bridge), str(query_path),
+        str(reference_raw_path), str(reference_normalized_path), str(score_path), str(metadata_path)]
     process = subprocess.Popen(command, env=env)
     root = psutil.Process(os.getpid())
     peak = root.memory_info().rss
@@ -161,13 +181,18 @@ def export_native_scores(score_path, graph, spatial_ids, reference_ids, features
         spatial_ids=spatial_ids, reference_ids=reference_ids, method_id="distmap",
         source_version=f"DistMap 0.1.1 at {DISTMAP_COMMIT}", score_semantics="similarity",
         adaptation=("Run the pinned native DistMap query-adaptive binarization and exponentiated MCC scoring; "
-            "restore reference IDs to the upstream score columns in the unchanged input order because "
+            "binarize spatial in-situ measurements as detected when the frozen mapping-feature value is >0; "
+            "normalize raw reference counts by each cell's total over mapping-only features, scale to 10,000 "
+            "and apply natural log1p; restore reference IDs to the upstream score columns in the unchanged input order because "
             "mapCells does not name those columns; retain every dense query-reference score including "
             "MCC-zero pairs at score 1; apply SpatialMapKit's separate exact one-to-one decoder."),
         environment={"python": platform.python_version(), "R": runtime["r_version"],
             "DistMap": runtime["distmap_version"], "numpy": np.__version__,
             "anndata": version("anndata"), "spatialmapkit": version("spatialmapkit")},
         method_parameters={"quantiles": QUANTILES, "feature_ids": features,
+            "spatial_binarization": "mapping-feature measurement > 0",
+            "reference_normalization": "log1p(raw_count / mapping-feature library size * 10000)",
+            "normalization_feature_scope": "frozen mapping-only features; evaluator-only features excluded",
             "support": "all query-reference pairs, including exponentiated MCC-zero pairs",
             "query_adaptive_threshold_selection": True}, model_assets={}, feature_ids=features)
     return {"native_supported_edges": score_count, "native_score_minimum": minimum,
@@ -184,7 +209,7 @@ def produce(config):
         spatial_ids = _ids(spatial.obs_names, "spatial IDs")
         reference_ids = _ids(reference.obs_names, "reference IDs")
         features = _ids(spatial.var_names, "mapping features")
-        spatial_values, reference_values = _dense_values(spatial), _dense_values(reference)
+        spatial_values, reference_values, reference_normalized = prepare_distmap_inputs(spatial, reference)
     finally:
         spatial.file.close()
         reference.file.close()
@@ -194,7 +219,7 @@ def produce(config):
     started = time.perf_counter()
     runtime, score_path = _run_r(Path(config["rscript"]), Path(config["bridge"]),
         Path(config["r_library"]), Path(config["tmp_dir"]), upstream,
-        spatial_values, reference_values, spatial_ids, reference_ids, features,
+        spatial_values, reference_values, reference_normalized, spatial_ids, reference_ids, features,
         preload=config.get("preload_libstdcxx"), lib_path=config.get("library_path"),
         memory_gib=config["producer_budget"]["memory_gib"],
         timeout_seconds=config["producer_budget"]["timeout_seconds"])
