@@ -1,9 +1,12 @@
+import json
+
 import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
 
 from examples.method_plugin.distmap_external import (
+    _attach_supervisor_record,
     export_native_scores,
     inspect_inputs,
     prepare_distmap_inputs,
@@ -41,6 +44,17 @@ def test_distmap_rejects_noncount_reference_values_for_normalization():
 
     with pytest.raises(ValueError, match="raw integer-valued counts"):
         prepare_distmap_inputs(spatial, reference)
+
+
+def test_distmap_supervisor_attaches_record_to_existing_worker_result(tmp_path):
+    result_path = tmp_path / "producer_result.json"
+    result_path.write_text('{"status":"completed"}\n', encoding="utf-8")
+    record = {"worker_exit_code": 0, "wall_seconds": 1.0}
+
+    result = _attach_supervisor_record(result_path, record)
+
+    assert result["supervisor"] == record
+    assert json.loads(result_path.read_text(encoding="utf-8"))["supervisor"] == record
 
 
 def test_distmap_export_keeps_complete_support_and_column_major_orientation(tmp_path):

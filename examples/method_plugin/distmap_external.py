@@ -200,6 +200,16 @@ def export_native_scores(score_path, graph, spatial_ids, reference_ids, features
         "support": "complete query-reference matrix"}
 
 
+def _attach_supervisor_record(result_path, record):
+    result_path = Path(result_path)
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    result["supervisor"] = record
+    with result_path.open("w", encoding="utf-8") as stream:
+        json.dump(result, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.write("\n")
+    return result
+
+
 def produce(config):
     output = Path(config["output_root"]).resolve()
     preflight_report = inspect_inputs(config["spatial"], config["reference"],
@@ -322,9 +332,8 @@ def _supervise(config):
             "preflight": inspection}
         write_json(output.with_name(output.name + ".failure.json"), failure)
     if output.is_dir() and (output / "producer_result.json").is_file():
-        result = json.loads((output / "producer_result.json").read_text(encoding="utf-8"))
-        result["supervisor"] = record
-        write_json(output / "producer_result.json", result)
+        result_path = output / "producer_result.json"
+        _attach_supervisor_record(result_path, record)
     if reason or process.returncode != 0:
         raise RuntimeError(reason or f"DistMap producer worker exited with code {process.returncode}")
     return json.loads((output / "producer_result.json").read_text(encoding="utf-8"))
