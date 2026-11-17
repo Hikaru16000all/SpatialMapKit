@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "cosine",
+  "spatial": "../../outputs/m068_animal12_feature_holdout_seed20261117_v1/mapping_inputs/spatial_training.h5ad",
+  "reference": "../../outputs/m068_animal12_feature_holdout_seed20261117_v1/mapping_inputs/reference_training.h5ad",
+  "paired_modalities": {
+    "rna": "../../data/acceptance_m068_20261117/reference_train.h5ad"
+  },
+  "output": "../../outputs/m068_animal12_feature_holdout_cosine_v1",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 3
+  }
+}
