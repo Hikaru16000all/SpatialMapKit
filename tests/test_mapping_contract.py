@@ -43,6 +43,22 @@ def test_complete_support_assignment_reuses_scores_without_mutating_input():
     np.testing.assert_array_equal(scores, original)
 
 
+def test_complete_dense_positive_ties_decode_to_exact_unique_assignment():
+    scores = np.ones((3, 5), dtype=float)
+    original = scores.copy()
+    spatial_ids = ["s1", "s2", "s3"]
+    reference_ids = ["r1", "r2", "r3", "r4", "r5"]
+
+    result = assign_cells(scores, np.ones(scores.shape, dtype=bool), spatial_ids, reference_ids)
+
+    assert set(result.spatial_ids) == set(spatial_ids)
+    assert len(result.reference_ids) == len(spatial_ids)
+    assert len(set(result.reference_ids)) == len(spatial_ids)
+    assert set(result.reference_ids) <= set(reference_ids)
+    assert sum(result.scores) == pytest.approx(3.0)
+    np.testing.assert_array_equal(scores, original)
+
+
 def test_hall_deficiency_is_not_repaired():
     with pytest.raises(InfeasibleMapping):
         assign_cells([[1, 9], [2, 8]], np.array([[True, False], [True, False]]), ["a", "b"], ["x", "y"])
