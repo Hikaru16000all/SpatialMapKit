@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "mapping": "../../../outputs/dbitplus_spot_rna_holdout_tangram_threads8_20261117/tangram/mapping.json",
+  "prediction": "../../../outputs/dbitplus_spot_rna_holdout_tangram_threads8_20261117/tangram/transferred_rna.h5ad",
+  "query_manifest": "../../../outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/manifest.json",
+  "reference_modality": "../../../data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
+  "observed": "../../../outputs/dbitplus_rna_feature_holdout_v3/evaluator_only/spatial_heldout_features.h5ad",
+  "modality": "rna",
+  "evidence": "heldout_features",
+  "seed": 20261117,
+  "replicates": 99,
+  "block_features": 64,
+  "memory_mib": 2048,
+  "output": "../../../outputs/dbitplus_spot_rna_holdout_tangram_null_threads8_20261117",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 1
+  }
+}
