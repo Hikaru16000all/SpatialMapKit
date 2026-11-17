@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "spatial_source": "../../data/acceptance_m068_20261117/spatial_test_animal_12.h5ad",
+  "reference_source": "../../data/acceptance_m068_20261117/reference_train.h5ad",
+  "dataset_id": "M068_animal12_animal_held_out",
+  "feature_seed": 20261117,
+  "holdout_fraction": 0.2,
+  "output": "../../outputs/m068_animal12_feature_holdout_seed20261117_v1",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 900,
+    "max_output_gib": 1
+  }
+}

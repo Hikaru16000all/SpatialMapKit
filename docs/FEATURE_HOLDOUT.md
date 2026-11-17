@@ -29,3 +29,11 @@ spatialmapkit submit examples/benchmark/dbitplus_spot_rna_holdout_baseline_run_v
 ```
 
 Run the Tangram operation with `runtime/tangram-py312-v1/bin/python3` and the `tangram-py312-v1` environment. The campaign budgets are explicit and sequential. Submit the evaluation manifest only after both run campaigns have supervisor-verified completion. The scores describe spot-level held-out RNA recovery for this section. They do not establish cell identity, independent donor replication, protein/ATAC transfer, or a general ranking.
+
+## M068 animal-12 cell-level RNA holdout
+
+The existing M068 animal-12 mapping used all 155 exact shared query/reference features. The query has 161 features, but the six outside that shared axis are `Blank_1` through `Blank_5` and `Krt90`; none is present in the reference. Therefore the existing mapping has no eligible held-out RNA feature and its auxiliary label evaluation does not count as RNA-transfer validation.
+
+The frozen replacement split is declared in `examples/benchmark/m068_animal12_feature_holdout_prepare_v1.json`: seed `20261117`, 20% held out, 124 matching features and 31 evaluator-only measured features. The configuration covers all 5,787 animal-12 query cells and 14,284 reference cells; the eventual saved-axis and source-value audit remains pending. The metadata-only preflight passed under an 8 GiB memory budget with a 5,336,084,096-byte working-set estimate; it wrote no output data and ran no mapping or evaluation. The estimate is not a measured peak.
+
+After the registered DBiT-Plus Tangram job is terminal, run this preparation once and require its source-value and axis audit to pass. Use the resulting 124-feature matrices for every method in the M068 comparison; transfer measured RNA from the complete paired reference only after each assignment is fixed, and keep the 31-feature spatial H5AD evaluator-only. Do not reuse the old 155-feature mapping, choose a different split after seeing scores, or claim generalization beyond this animal-held-out sample and its 31 measured features.
