@@ -65,7 +65,7 @@ args = [
 
 ### 当前配置与桌面会话复核（2026-11-17）
 
-通过 Python `tomllib` 读取当前 `%USERPROFILE%\.codex\config.toml` 中的 SpatialMapKit MCP 命令和参数后，确认 `spatialmapkit` 服务调用 WSL2 内的 `runtime/current-source-mcp-tangram-acceptance-20261116/env/bin/python`，并从当前仓库的 `src/spatialmapkit` 导入 `0.1.0.dev1`。该环境登记 35 个操作，`pip check` 通过。`spatialmapkit` 和 `spatialmapkit_scvi` 共用隔离根 `runtime/package-wheel-wsl-py312-v3/mcp-root`；该根目录目前只有 `host_acceptance_synthetic_cell_20261116` 与 `host_acceptance_synthetic_spot_20261116` 两个合成验收目录。
+通过 Python `tomllib` 读取当前 `%USERPROFILE%\.codex\config.toml` 中的 SpatialMapKit MCP 命令和参数后，确认 `spatialmapkit` 服务调用 WSL2 内的 `runtime/current-source-mcp-tangram-acceptance-20261116/env/bin/python`，并从当前仓库的 `src/spatialmapkit` 导入 `0.1.0.dev1`。`pip check` 通过。2026-11-17 使用配置中的隔离解释器直接核验源码注册表和 MCP 工具 schema：两者均暴露 36 个操作且 ID 完全相同；CLI 也从同一 `OPERATIONS` 注册表生成可选项。此处证明的是当前配置 runtime 的接口定义，不证明已运行的 Codex 桌面 MCP 进程已刷新该目录。`spatialmapkit` 和 `spatialmapkit_scvi` 共用隔离根 `runtime/package-wheel-wsl-py312-v3/mcp-root`；该根目录目前只有 `host_acceptance_synthetic_cell_20261116` 与 `host_acceptance_synthetic_spot_20261116` 两个合成验收目录。
 
 当前会话的 MCP 目录与本地 CLI 目录一致：5 个方法 ID、6 个平台名、2 个任务 ID、28 个数据集 ID。MCP `get_run_status` 从根内读到合成 spot 运行完成，记录 3 个唯一参考细胞、容量 `[2, 0, 1]`、`truth_read=false`，worker exit code 为 0，采样峰值进程树内存为 238,002,176 字节。对根外绝对路径的查询返回 `path escapes configured MCP data root`。这些检查证明当前服务的目录同步、根隔离和合成运行状态读取；它们不证明该根能够读取 gs150 产物，也不证明真实数据 mapping、干净 wheel 安装或重启后的 Skill 自动发现。正式用户工作流仍须使用用户明确配置的数据根，并在目标环境完成验收。
 
