@@ -17,7 +17,9 @@ def test_detached_job_completes_with_verified_supervisor(tmp_path, monkeypatch):
     create_example(example)
     submitted = submit_job(example / "mapping.json", tmp_path / "job")
     assert submitted["state"] == "submitted"
-    deadline = time.monotonic() + 30
+    # Job startup plus a tiny mapping can exceed 30 seconds on a loaded WSL2 host.
+    # This test asserts detached completion and supervisor evidence, not a latency SLA.
+    deadline = time.monotonic() + 90
     states = []
     while time.monotonic() < deadline:
         status = job_status(tmp_path / "job")
