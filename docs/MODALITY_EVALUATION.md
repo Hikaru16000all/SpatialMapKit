@@ -53,6 +53,43 @@ Evidence is explicitly `paired_measured_modality`, `heldout_features` or `genera
 
 Reports retain feature IDs, spatial IDs, per-feature Pearson/Spearman/MSE, overall MSE and valid/undefined counts. They also report per-feature detection average precision and AUROC, defining an observed positive as `value > 0` and using the predicted nonnegative measured value as the ranking score. AP is accumulated at tied-score thresholds; AUROC uses average ranks for ties. Features whose observed values contain only positives or only negatives have undefined detection metrics and remain JSON null. These are per-feature detection auxiliaries (useful for sparse ATAC), not identity accuracy. Constant correlations remain JSON null and are excluded only from the explicitly reported valid-feature mean. Counts are not normalized, binarized, clipped or rescaled; depth affects raw MSE. Identity-truth benchmark campaigns report a separate common-query comparison for successfully scored cases sharing a dataset ID, excluding missing or conflicting annotations.
 
+## Assignment null distributions
+
+Use the registered `random_null_evaluation` operation after a completed mapping and exact paired-modality transfer exist. Its frozen query manifest, mapping result, transferred prediction, paired-reference modality and evaluator-only truth must all describe the same task and ordered assignment slots. The operation verifies the saved transferred values against the selected rows in the paired reference before reporting null scores.
+
+The operation reports two distinct controls. `uniform_injection` samples without replacement from the complete eligible reference pool, independently of expression features. For `cell_unique`, it draws one reference per query cell; for `spot_capacity`, it draws distinct references across all source-backed capacity slots and restores the declared spot aggregation. `conditional_permutation` shuffles the method-selected reference IDs across every query or capacity slot, retaining the selected set. A within-spot shuffle is not used because it leaves spot sums unchanged. Both assignment ensembles are fixed before the evaluator reads truth values.
+
+The config declares `modality` and `evidence`, a fixed `seed`, `replicates` (99 for a formal run), `block_features`, `memory_mib`, a new output directory and the standard resource budget. RNA uses mean per-feature Pearson, protein uses mean per-feature Spearman, and ATAC uses mean per-feature detection AUROC as the primary score. The operation reports the score distribution, empirical upper-tail probability, 95th percentile, central 95 percentile interval, common-defined feature axis and per-feature undefined counts. It writes only the score table and feature summary; it does not write one prediction H5AD per replicate. The 95th percentile is descriptive evidence, not a universal pass threshold. Freeze one primary metric before examining the results and interpret it with effect size, coverage, uncertainty, source qualification and resource use.
+
+Example registered-operation config:
+
+```json
+{
+  "schema_version": 1,
+  "mapping": "mapping.json",
+  "prediction": "transferred_rna.h5ad",
+  "query_manifest": "frozen_query_or_spot_holdout_manifest.json",
+  "reference_modality": "paired_reference_rna.h5ad",
+  "observed": "evaluator_only_spatial_rna.h5ad",
+  "modality": "rna",
+  "evidence": "heldout_features",
+  "seed": 20261117,
+  "replicates": 99,
+  "block_features": 32,
+  "memory_mib": 512,
+  "output": "random_null_report",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 1
+  }
+}
+```
+
+Run `spatialmapkit inspect-operation CONFIG.json --operation random_null_evaluation` before `run-operation`. Python exposes the same registered operation through `inspect_operation` and `run_operation`; MCP exposes it through `inspect_operation` and `submit_operation`. The operation evaluates the completed method output and does not establish identity accuracy, a second biological source, or generalization beyond the named case.
+
 Campaign evaluations also report common-domain modality summaries when at least two successfully scored cases share the same `dataset_id`, modality, evidence declaration and resolved observed-truth path. Individual modality evaluation requires exact feature-axis agreement; spatial axes must match exactly by default, or may use an explicitly declared observed subset. Common-domain summaries use only scored spatial IDs. The report retains common spatial and feature IDs. Pearson, AP and AUROC summaries use only features where that metric is defined for every case; MSE uses the common complete feature axis. Different truth files or evidence types are never merged. These summaries compare cases only within that declared domain and do not produce a cross-dataset ranking. Stability and location/region metrics remain pending. No metric is a universal composite score.
 
 H5ADs use backed access for ID/shape inspection, then materialize the selected sparse rows once and evaluate dense feature blocks. The memory preflight estimates selected-row sparse storage from H5AD metadata (or the full sparse payload when CSC row slicing may require it), plus block work arrays. This estimate is not a kernel memory quota and does not make the evaluator universally scalable. Both files are closed on failure. Nonfinite input, negative measurements and error overflow fail rather than being replaced.
