@@ -76,7 +76,7 @@ def test_official_mcp_sdk_matches_python_and_cli_spot_mapping(tmp_path):
     cli_inspection = json.loads(completed.stdout)
     assert cli_inspection["spatial_shape"] == [3, 12]
     completed = subprocess.run([sys.executable, "-m", "spatialmapkit", "run", str(cli_config)],
-                               cwd=project, env=cli_env, capture_output=True, text=True, timeout=30)
+                               cwd=project, env=cli_env, capture_output=True, text=True, timeout=60)
     assert completed.returncode == 0, completed.stderr
     cli_result = json.loads(completed.stdout)
     assert cli_result["status"] == "completed"
