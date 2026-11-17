@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "mapping": "../../outputs/m068_animal12_feature_holdout_cosine_v1/mapping.json",
+  "prediction": "../../outputs/m068_animal12_feature_holdout_cosine_v1/transferred_rna.h5ad",
+  "query_manifest": "../../outputs/m068_animal12_feature_holdout_seed20261117_v1/query_manifest.json",
+  "reference_modality": "../../data/acceptance_m068_20261117/reference_train.h5ad",
+  "observed": "../../outputs/m068_animal12_feature_holdout_seed20261117_v1/evaluator_only/spatial_heldout_features.h5ad",
+  "modality": "rna",
+  "evidence": "heldout_features",
+  "seed": 20261117,
+  "replicates": 99,
+  "block_features": 16,
+  "memory_mib": 1024,
+  "output": "../../outputs/m068_animal12_feature_holdout_cosine_null99_v1",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 1
+  }
+}
