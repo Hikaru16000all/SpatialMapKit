@@ -1,0 +1,17 @@
+# M068 animal-12 Tangram held-out RNA design
+
+## Frozen question
+
+Does the already implemented Tangram route recover measured, evaluator-only RNA features after `cell_unique` assignment on the existing M068 animal-12 split, beyond both assignment nulls? This tests a candidate route on a fixed case; it is not a direct identity test and cannot alone qualify Tangram across sources.
+
+The feature split is the existing seed-20261117 design: 124 mapping genes and 31 evaluator-only genes. The query has 5,787 cells and the complete eligible reference has 14,284 cells. The held-out gene values remain evaluator-only. Mapping retains the previously used native Tangram settings (1,000 epochs, seed 0, learning rate 0.1), followed by the disclosed project exact unique decoder; no feature, cell or reference pool is removed.
+
+## Frozen evaluation rule
+
+The primary metric is mean Pearson correlation over the evaluator-only spatial RNA features, with undefined features and coverage reported. Compare the observed score with both 99-replicate controls on the common-defined feature axis: uniform injection from the complete eligible reference pool and conditional permutation of the method-selected references. Require the observed score to exceed both null q95 values and have empirical upper-tail p ≤ 0.05. Before opening the result, set the minimum useful signal for this case to mean Pearson ≥ 0.05 on the common-defined axis and at least 25/31 (80%) held-out features defined. The threshold is a case-specific screening criterion, not a universal biological standard. A 999-replicate spatial-query-row bootstrap interval is reported as within-case sampling uncertainty. Pearson and Cosine remain comparator baselines; their existing scores are reported on the same held-out feature domain, without declaring a winner from this one case.
+
+A run qualifies only if the mapping completes with all query IDs assigned to distinct references, mapping truth remains unread, exact paired RNA transfer passes, both null operations complete, and the frozen metric/coverage/resource conditions are satisfied. Failure or a score below these criteria is retained without parameter, split, feature-axis or budget changes for a same-design retry. Even a positive result remains limited to this M068 source and does not establish identity accuracy or cross-source generalization.
+
+## Resource and provenance
+
+The mapping budget is one CPU, 16 GiB process-tree memory, 4 GiB disk/output and 10,800 seconds. It reuses the existing gs150 Tangram 1.0.4 environment and the already staged animal-12 source H5ADs; no data or environment is copied. A local-only preflight estimated 12.03 GiB and failed against the WSL host’s 8.65 GiB available memory, so the job is assigned to gs150. At the remote resource check, 514.5 GB memory was available and 4.2 TiB disk was free; the 16 GiB cap stays well below half of available memory. A prior 1,000-epoch M068 Tangram run on the full shared feature axis completed in 6,437 seconds with sampled peak tree RSS 3,187,458,048 bytes; this is a planning reference, not a guarantee. The separate null/bootstrap budget is one CPU, 4 GiB memory, 1 GiB disk/output and 1,800 seconds. The remote preparation config is `m068_animal12_feature_holdout_prepare_gs150_v1.json`; mapping and null configs are `m068_animal12_feature_holdout_tangram_v1.json` and `m068_animal12_feature_holdout_tangram_null99_v1.json`.

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "mapping": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_v1/mapping.json",
+  "prediction": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_v1/transferred_rna.h5ad",
+  "query_manifest": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_seed20261117_v1/query_manifest.json",
+  "reference_modality": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/prepared/benchmark_split_v1/reference_train.h5ad",
+  "observed": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_seed20261117_v1/evaluator_only/spatial_heldout_features.h5ad",
+  "modality": "rna",
+  "evidence": "heldout_features",
+  "seed": 20261117,
+  "replicates": 99,
+  "block_features": 16,
+  "memory_mib": 1024,
+  "bootstrap_replicates": 999,
+  "bootstrap_seed": 20261118,
+  "output": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_null99_v1",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1800,
+    "max_output_gib": 1
+  }
+}

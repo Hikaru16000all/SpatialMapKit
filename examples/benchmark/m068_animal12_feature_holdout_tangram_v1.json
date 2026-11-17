@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "tangram",
+  "spatial": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_seed20261117_v1/mapping_inputs/spatial_training.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_seed20261117_v1/mapping_inputs/reference_training.h5ad",
+  "paired_modalities": {
+    "rna": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/prepared/benchmark_split_v1/reference_train.h5ad"
+  },
+  "output": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_v1",
+  "method_parameters": {
+    "num_epochs": 1000,
+    "seed": 0,
+    "learning_rate": 0.1
+  },
+  "budget": {
+    "memory_gib": 16,
+    "disk_gib": 4,
+    "threads": 1,
+    "timeout_seconds": 10800,
+    "max_output_gib": 4
+  }
+}
