@@ -22,6 +22,19 @@ The primary metric is mean Pearson correlation over evaluator-only genes. The nu
 
 Tangram defined all 31 held-out features; the common null axis defined 30. Its all-defined mean was 0.11317. The predeclared case-specific screening thresholds (common-axis mean at least 0.05, at least 25/31 common-defined features, and score above both null q95 values with empirical p no greater than 0.05) were met. The 0.01 p value is the minimum resolvable with 99 replicates. The bootstrap interval describes query-row sampling uncertainty conditional on this source and split; it is not independent-source uncertainty.
 
+## Native soft projection and unique-decoder effect
+
+To quantify the decoder's effect without retraining, the saved native Tangram probabilities were projected onto the same 31 held-out RNA features with Tangram's native expression-transfer formula. The saved score matrix is query-by-reference, so the projection is `native_scores @ paired_reference_heldout_RNA`; no row normalization, score reweighting, or unique decoding was applied. Query and feature IDs exactly matched the decoded evaluation. The existing `evaluate-modality` evaluator scored both predictions on the full axis.
+
+| Prediction | Mean Pearson (31 genes) | Mean Pearson (common 30) | MSE (31-gene matrix) | Mean AP | Mean AUROC |
+|---|---:|---:|---:|---:|---:|
+| Native Tangram soft projection | 0.22239 | 0.22930 | 13.3512 | 0.48376 | 0.58553 |
+| Project unique decoder | 0.11317 | 0.11717 | 18.4730 | 0.42448 | 0.51567 |
+
+Tangram's native reference-to-spatial probabilities sum to one across query locations for each reference cell (maximum absolute column-sum error `9.4e-6`). Their total mass per query is not constrained to one: mean 2.468 references, range 0.00494–23.05. The native projection is therefore an aggregate of probability-weighted reference measurements, while the decoded output transfers one distinct reference row per query. On this case, decoding reduced mean held-out Pearson by 0.10922 across all 31 genes (0.11213 on the common 30) and increased matrix MSE by 38.4% relative to native soft projection.
+
+The soft projection does not meet the `cell_unique` assignment contract and has no separately calibrated assignment-null comparison. Its higher descriptive feature-recovery metrics do not replace the decoded result's frozen null test or qualify the soft projection as a mapping route. Treat this as a case-specific measurement of the adaptation's effect. Machine-readable projections and metrics are in `/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_native_projection_v1/` (`projection_manifest.json`, `evaluation.json`, `decoded_evaluation.json`, and `comparison.json`).
+
 ## Interpretation limits
 
 - This is one held-out animal within one MERFISH source. It is not cross-source replication, identity accuracy, location accuracy, or a general method ranking.
