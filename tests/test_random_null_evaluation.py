@@ -23,7 +23,7 @@ def _budget():
             "timeout_seconds": 60, "max_output_gib": 0.1}
 
 
-def _write_cell_case(root):
+def _write_cell_case(root, modality_name="protein"):
     query_ids = ["q1", "q2", "q3", "q4"]
     reference_ids = ["r1", "r2", "r3", "r4", "r5"]
     feature_ids = ["g1", "g2", "g3"]
@@ -34,7 +34,7 @@ def _write_cell_case(root):
     reference.write_h5ad(reference_path)
     result = MappingResult(tuple(query_ids), tuple(reference_ids[:4]), (1., 1., 1., 1.),
         "cell_unique", {"method": "fixture", "method_id": "fixture"})
-    prediction = transfer_paired(result, reference[:4, :], modality_name="protein",
+    prediction = transfer_paired(result, reference[:4, :], modality_name=modality_name,
                                  paired_reference_ids=reference_ids[:4])
     prediction_path = root / "prediction.h5ad"
     prediction.write_h5ad(prediction_path)
@@ -91,13 +91,17 @@ def _write_spot_case(root):
     return mapping_path, prediction_path, manifest_path, reference_path, observed_path
 
 
-def _config(root, inputs, *, modality, evidence, seed=13, replicates=5):
+def _config(root, inputs, *, modality, evidence, seed=13, replicates=5,
+            bootstrap_replicates=0, bootstrap_seed=None):
     mapping, prediction, manifest, reference, observed = inputs
     config = {"schema_version": 1, "mapping": str(mapping), "prediction": str(prediction),
         "query_manifest": str(manifest), "reference_modality": str(reference),
         "observed": str(observed), "modality": modality, "evidence": evidence,
         "seed": seed, "replicates": replicates, "block_features": 2,
         "memory_mib": 256, "output": str(root / "null-report"), "budget": _budget()}
+    if bootstrap_replicates:
+        config["bootstrap_replicates"] = bootstrap_replicates
+        config["bootstrap_seed"] = seed + 1 if bootstrap_seed is None else bootstrap_seed
     config_path = root / "config.json"
     write_json(config_path, config)
     return config_path
@@ -131,6 +135,25 @@ def test_random_null_evaluation_is_registered_and_reproducible(tmp_path):
     repeated = evaluate_random_null(repeat_config)
     for model in result["null_distributions"]:
         assert result["null_distributions"][model]["scores"] == repeated["null_distributions"][model]["scores"]
+
+
+def test_rna_null_reports_query_bootstrap_interval_and_effect_sizes(tmp_path):
+    inputs = _write_cell_case(tmp_path, modality_name="rna")
+    config_path = _config(tmp_path, inputs, modality="rna",
+        evidence="paired_measured_modality", seed=41, replicates=5,
+        bootstrap_replicates=40, bootstrap_seed=501)
+    config = load_random_null_config(config_path)
+
+    inspection = inspect_random_null(config)
+    result = evaluate_random_null(config)
+
+    assert inspection["bootstrap_replicates"] == 40
+    assert result["method_score_bootstrap"]["seed"] == 501
+    assert result["method_score_bootstrap"]["valid_replicates"] == 40
+    interval = result["method_score_bootstrap"]["percentile_95_interval"]
+    assert len(interval) == 2 and interval[0] <= interval[1]
+    assert all("method_minus_null_mean" in row
+               for row in result["null_distributions"].values())
 
 
 def test_random_null_evaluation_preserves_spot_capacities_and_aggregates(tmp_path):

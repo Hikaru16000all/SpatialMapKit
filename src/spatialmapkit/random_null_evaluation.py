@@ -31,7 +31,9 @@ def load_random_null_config(path):
     required = {"schema_version", "mapping", "prediction", "query_manifest", "reference_modality",
                 "observed", "modality", "evidence", "seed", "replicates", "block_features",
                 "memory_mib", "output", "budget"}
-    if not isinstance(config, dict) or set(config) != required or config.get("schema_version") != 1:
+    optional = {"bootstrap_replicates", "bootstrap_seed"}
+    if (not isinstance(config, dict) or set(config) - required - optional
+            or required - set(config) or config.get("schema_version") != 1):
         raise ContractError("random null config requires schema 1, frozen assignment and prediction, query manifest, paired reference, evaluator truth, modality, evidence, seed, replicates, block size, memory limit, output and budget")
     for key in ("mapping", "prediction", "query_manifest", "reference_modality", "observed", "output"):
         if not isinstance(config[key], str) or not config[key].strip():
@@ -43,12 +45,21 @@ def load_random_null_config(path):
         raise ContractError("evidence must be paired_measured_modality or heldout_features")
     if config["evidence"] == "heldout_features" and config["modality"] != "rna":
         raise ContractError("heldout_features evidence is currently defined for RNA only")
-    for name in ("seed", "replicates", "block_features", "memory_mib"):
+    if not isinstance(config.get("seed"), int) or isinstance(config.get("seed"), bool):
+        raise ContractError("seed must be a nonnegative integer")
+    config.setdefault("bootstrap_replicates", 0)
+    config.setdefault("bootstrap_seed", config["seed"] + 1)
+    for name in ("seed", "replicates", "block_features", "memory_mib",
+                 "bootstrap_replicates", "bootstrap_seed"):
         value = config[name]
         if not isinstance(value, int) or isinstance(value, bool):
             raise ContractError(f"{name} must be an integer")
-    if config["seed"] < 0 or config["replicates"] < 1 or config["block_features"] < 1 or config["memory_mib"] < 1:
-        raise ContractError("seed must be nonnegative; replicates, block_features and memory_mib must be positive")
+    if (config["seed"] < 0 or config["bootstrap_seed"] < 0
+            or config["replicates"] < 1 or config["block_features"] < 1 or config["memory_mib"] < 1
+            or config["bootstrap_replicates"] < 0):
+        raise ContractError("seeds must be nonnegative; replicates, block_features and memory_mib must be positive; bootstrap_replicates may be zero to disable the interval")
+    if config["bootstrap_replicates"] and config["modality"] != "rna":
+        raise ContractError("query-row bootstrap intervals are currently defined for the RNA Pearson primary metric")
     if not isinstance(config["budget"], dict):
         raise ContractError("budget must be an object")
     budget = Budget(**config["budget"])
@@ -222,7 +233,11 @@ def inspect_random_null(config):
     assignment_bytes = 4 * config["replicates"] * n_slots * 8
     feature_metric_bytes = 2 * config["replicates"] * n_features * 8
     matrix_block_bytes = (union_rows + 2 * n_slots + 2 * n_query) * block * 16
-    estimate = assignment_bytes + feature_metric_bytes + matrix_block_bytes + 256 * 1024**2
+    bootstrap_bytes = 0
+    if config["bootstrap_replicates"]:
+        bootstrap_bytes = (config["bootstrap_replicates"] * (n_features + n_query) * 8
+            + 6 * min(16, config["bootstrap_replicates"]) * n_query * block * 8)
+    estimate = assignment_bytes + feature_metric_bytes + matrix_block_bytes + bootstrap_bytes + 256 * 1024**2
     resources = preflight(estimate, Budget(**config["budget"]), output.parent)
     output_estimate = max(16 * 1024**2, n_features * 512 + config["replicates"] * 4096)
     if output_estimate > config["budget"]["max_output_gib"] * 1024**3:
@@ -232,6 +247,7 @@ def inspect_random_null(config):
         "queries": n_query, "assignment_slots": n_slots,
         "reference_cells": axes["reference_modality"]["n_obs"], "features": n_features,
         "replicates_per_null": config["replicates"], "feature_block": block,
+        "bootstrap_replicates": config["bootstrap_replicates"],
         "primary_metric": _PRIMARY_METRIC[config["modality"]],
         "truth_values_read": False, "metadata_only_preflight": True,
         "reference_assignments_present": len(reference_lookup) >= len(assignment["reference_ids"]),
@@ -251,6 +267,23 @@ def _primary_values(predicted, observed, metric):
     y = obs_sparse.toarray()
     values = feature_metrics(x, y)
     return values[metric]
+
+
+def _bootstrap_pearson_block(predicted, observed, indices):
+    """Return per-feature Pearson metrics for query-row bootstrap samples."""
+    x = sparse.csr_matrix(predicted).toarray() if sparse.issparse(predicted) else np.asarray(predicted, dtype=float)
+    y = sparse.csr_matrix(observed).toarray() if sparse.issparse(observed) else np.asarray(observed, dtype=float)
+    values = np.full((len(indices), x.shape[1]), np.nan, dtype=np.float64)
+    for start in range(0, len(indices), 16):
+        stop = min(start + 16, len(indices))
+        sample = indices[start:stop]
+        xb, yb = x[sample, :], y[sample, :]
+        xc = xb - xb.mean(axis=1, keepdims=True)
+        yc = yb - yb.mean(axis=1, keepdims=True)
+        covariance = np.mean(xc * yc, axis=1)
+        denominator = np.sqrt(np.mean(xc * xc, axis=1) * np.mean(yc * yc, axis=1))
+        np.divide(covariance, denominator, out=values[start:stop], where=denominator > 0)
+    return values
 
 
 def _make_aggregate(query):
@@ -332,6 +365,16 @@ def evaluate_random_null(config):
     aggregate = _make_aggregate(query)
     n_features = len(features)
     null_metrics = np.full((2, config["replicates"], n_features), np.nan, dtype=np.float64)
+    bootstrap_metrics = None
+    bootstrap_indices = None
+    if config["bootstrap_replicates"]:
+        if metric != "pearson":
+            raise ContractError("query-row bootstrap intervals are currently defined for the RNA Pearson primary metric")
+        bootstrap_rng = np.random.default_rng(config["bootstrap_seed"])
+        bootstrap_indices = bootstrap_rng.integers(0, len(query["spatial_ids"]),
+            size=(config["bootstrap_replicates"], len(query["spatial_ids"])), dtype=np.int64)
+        bootstrap_metrics = np.full((config["bootstrap_replicates"], n_features),
+                                    np.nan, dtype=np.float64)
 
     output = Path(config["output"])
     output.mkdir()
@@ -347,6 +390,11 @@ def evaluate_random_null(config):
             selected_reference_values = reference_values[union_lookup[selected_rows], :]
             if not _exact_matrix(transferred_values, selected_reference_values):
                 raise ContractError("transferred method values differ from the selected original paired-reference measurements")
+            if bootstrap_metrics is not None:
+                method_prediction = (aggregate @ transferred_values
+                                     if aggregate is not None else transferred_values)
+                bootstrap_metrics[:, start:stop] = _bootstrap_pearson_block(
+                    method_prediction, truth, bootstrap_indices)
             for model_index in range(2):
                 for replicate_index in range(config["replicates"]):
                     selected = reference_values[union_assignments[model_index][replicate_index], :]
@@ -366,6 +414,7 @@ def evaluate_random_null(config):
                             (1 + config["replicates"]))
             summaries[model] = {"scores": scores.astype(float).tolist(),
                 "mean": float(np.mean(scores)), "median": float(np.median(scores)),
+                "method_minus_null_mean": float(observed_score - np.mean(scores)),
                 "q95": float(np.percentile(scores, 95)),
                 "central_95_percentile_interval": [float(np.percentile(scores, 2.5)),
                     float(np.percentile(scores, 97.5))],
@@ -378,6 +427,28 @@ def evaluate_random_null(config):
                 replicate_rows.append({"null_model": model, "replicate": replicate_index + 1,
                     "replicate_seed": replicate_seeds[model_index][replicate_index],
                     "primary_metric": metric, "score": float(score)})
+
+        bootstrap = None
+        if bootstrap_metrics is not None:
+            selected_bootstrap = bootstrap_metrics[:, common]
+            defined_per_replicate = np.isfinite(selected_bootstrap).sum(axis=1)
+            sums = np.nansum(selected_bootstrap, axis=1)
+            bootstrap_scores = np.divide(sums, defined_per_replicate,
+                out=np.full(len(defined_per_replicate), np.nan, dtype=np.float64),
+                where=defined_per_replicate > 0)
+            valid_bootstrap = bootstrap_scores[np.isfinite(bootstrap_scores)]
+            if not len(valid_bootstrap):
+                raise ContractError("query-row bootstrap produced no defined Pearson metric")
+            bootstrap = {"unit": "spatial query rows resampled with replacement",
+                "seed": config["bootstrap_seed"], "replicates": config["bootstrap_replicates"],
+                "metric": metric, "feature_axis": "method and all null replicates common-defined features",
+                "mean": float(np.mean(valid_bootstrap)),
+                "percentile_95_interval": [float(np.percentile(valid_bootstrap, 2.5)),
+                    float(np.percentile(valid_bootstrap, 97.5))],
+                "defined_feature_count_interval": [int(np.percentile(defined_per_replicate, 2.5)),
+                    int(np.percentile(defined_per_replicate, 97.5))],
+                "valid_replicates": int(len(valid_bootstrap)),
+                "claim": "within-source query-sampling uncertainty conditional on the frozen split; not independent-source generalization"}
 
         uniform_defined = np.isfinite(null_metrics[0]).sum(axis=0)
         conditional_defined = np.isfinite(null_metrics[1]).sum(axis=0)
@@ -404,6 +475,7 @@ def evaluate_random_null(config):
             "reference_modality": str(Path(config["reference_modality"]).resolve()),
             "primary_metric": metric, "method_score_common_features": observed_score,
             "method_score_all_defined_features": float(np.nanmean(method_values)),
+            "method_score_bootstrap": bootstrap,
             "common_defined_features": int(common.sum()), "total_features": n_features,
             "common_feature_coverage": float(common.sum() / n_features),
             "common_feature_ids": [features[index] for index in np.flatnonzero(common)],
