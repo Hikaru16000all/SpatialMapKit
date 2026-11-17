@@ -1,0 +1,31 @@
+# M068 animal-12 Tangram held-out RNA results
+
+Status: completed as one case-specific `cell_unique` modality-recovery evaluation. Tangram remains experimental and is not qualified by this result.
+
+## Frozen split and mapping
+
+This evaluation used the seed-`20261117` feature split on the 5,787-cell animal-12 query and the complete 14,284-cell reference. Of 155 shared genes, 124 were available to mapping and 31 were held out for evaluation. The registered preparation operation passed its value and axis audit and recorded that held-out values were excluded from mapping inputs. The local and remote preparation manifests were compared before mapping; query order and ordered training/held-out feature IDs matched exactly.
+
+Tangram used its pinned 1.0.4 environment, 1,000 epochs, seed 0 and learning rate 0.1, followed by the project's disclosed unique decoder. All 5,787 query cells received distinct references; the mapping record reports `truth_read=false`. The run used clean source commit `7a46109ce88e04191ca3f92cf7e9086e690d02d2`, one enforced CPU, 4,681.79 seconds of worker time, 2,880,397,312 bytes sampled peak process-tree RSS, and 411,696,666 output bytes. The frozen 16 GiB memory and 10,800 second time limits were not exceeded.
+
+The independent paired-RNA transfer audit checked all 5,787 selected rows over the full 27,998-feature reference RNA axis and found exact equality to original measured values by stable reference IDs. This verifies transfer fidelity, not assignment accuracy.
+
+## Held-out feature results
+
+The primary metric is mean Pearson correlation over evaluator-only genes. The null comparison uses the common axis defined across Tangram and both null families: 30 of 31 held-out genes. Both nulls used 99 replicates; the query-row bootstrap used 999 replicates.
+
+| Method | Mean on common 30-gene axis | Full-pool uniform-injection q95 | Selected-reference permutation q95 | Empirical upper-tail p for both | 999-query bootstrap 95% interval |
+|---|---:|---:|---:|---:|---:|
+| Tangram | 0.11717 | 0.00472 | 0.00366 | 0.01 | [0.07573, 0.13019] |
+| Pearson baseline | 0.09477 | 0.00472 | 0.00365 | 0.01 | — |
+| Cosine baseline | 0.10655 | 0.00472 | 0.00386 | 0.01 | — |
+
+Tangram defined all 31 held-out features; the common null axis defined 30. Its all-defined mean was 0.11317. The predeclared case-specific screening thresholds (common-axis mean at least 0.05, at least 25/31 common-defined features, and score above both null q95 values with empirical p no greater than 0.05) were met. The 0.01 p value is the minimum resolvable with 99 replicates. The bootstrap interval describes query-row sampling uncertainty conditional on this source and split; it is not independent-source uncertainty.
+
+## Interpretation limits
+
+- This is one held-out animal within one MERFISH source. It is not cross-source replication, identity accuracy, location accuracy, or a general method ranking.
+- The positive held-out RNA signal supports Tangram as a promising candidate for this `cell_unique` case, while its DBiT-Plus `spot_capacity` result remains a valid negative case. Task fit matters; these results do not qualify one universal Tangram route.
+- Tangram's unique decoder is a disclosed project adaptation. Keep this result identified as Tangram with the project decoder, and do not mix it with untouched native Tangram outputs.
+- The paired measurements and the feature holdout do not resolve source-export processing differences or establish physical coordinate-unit validity.
+- Outputs and job records remain outside version control under `/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_v1/`, `/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_null99_v1/`, and `/data/linzishu/spatialmapkit/jobs/m068_tangram_feature_holdout_map_20261117/`.
