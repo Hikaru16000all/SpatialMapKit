@@ -100,6 +100,19 @@ def prepare_distmap_inputs(spatial, reference, *, scale_factor=REFERENCE_SCALE_F
     reference_normalized = np.log1p(reference_counts * (scale_factor / library_sizes[:, None]))
     if not np.isfinite(reference_normalized).all():
         raise ValueError("DistMap normalized reference values must be finite")
+    features = np.asarray(reference.var_names, dtype=str)
+    constant_query = np.ptp(spatial_binary, axis=0) == 0
+    thresholdable_reference = np.asarray([
+        np.ptp(column[column > 0]) > 0 if np.any(column > 0) else False
+        for column in reference_normalized.T
+    ])
+    incompatible = features[constant_query | ~thresholdable_reference]
+    if incompatible.size:
+        raise ValueError(
+            "DistMap adaptive correlation thresholding requires variable spatial detections "
+            "and at least two distinct positive reference values per mapping feature; "
+            f"incompatible features: {incompatible.tolist()}"
+        )
     return spatial_binary, reference_counts, reference_normalized
 
 

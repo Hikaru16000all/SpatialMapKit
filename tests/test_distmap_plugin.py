@@ -24,16 +24,16 @@ def test_distmap_preprocesses_binary_spatial_and_mapping_only_reference_counts()
     spatial = ad.AnnData(np.asarray([[0, 2, 0], [1, 0, 4]], dtype=np.float32),
         obs=pd.DataFrame(index=["q1", "q2"]),
         var=pd.DataFrame(index=["g1", "g2", "g3"]))
-    reference = ad.AnnData(np.asarray([[2, 0, 0], [0, 4, 0]], dtype=np.float32),
-        obs=pd.DataFrame(index=["r1", "r2"]), var=spatial.var.copy())
+    reference = ad.AnnData(np.asarray([[2, 0, 1], [0, 4, 1], [1, 1, 0]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=spatial.var.copy())
 
     query, raw, normalized = prepare_distmap_inputs(spatial, reference, scale_factor=10)
 
     assert np.array_equal(query, np.asarray([[0, 1, 0], [1, 0, 1]], dtype=np.float64))
     assert np.array_equal(raw, reference.X)
-    assert normalized[0, 0] == pytest.approx(np.log1p(10))
-    assert normalized[1, 1] == pytest.approx(np.log1p(10))
-    assert np.count_nonzero(normalized[:, 2]) == 0
+    assert normalized[0, 0] == pytest.approx(np.log1p(10 * 2 / 3))
+    assert normalized[1, 1] == pytest.approx(np.log1p(10 * 4 / 5))
+    assert np.count_nonzero(normalized[:, 2]) == 2
 
 
 def test_distmap_rejects_noncount_reference_values_for_normalization():
@@ -43,6 +43,17 @@ def test_distmap_rejects_noncount_reference_values_for_normalization():
         obs=pd.DataFrame(index=["r1"]), var=spatial.var.copy())
 
     with pytest.raises(ValueError, match="raw integer-valued counts"):
+        prepare_distmap_inputs(spatial, reference)
+
+
+def test_distmap_rejects_constant_reference_feature_instead_of_dropping_it():
+    spatial = ad.AnnData(np.asarray([[0, 1, 0], [1, 0, 1]], dtype=np.float32),
+        obs=pd.DataFrame(index=["q1", "q2"]),
+        var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    reference = ad.AnnData(np.asarray([[2, 0, 0], [0, 4, 0], [1, 1, 0]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=spatial.var.copy())
+
+    with pytest.raises(ValueError, match="incompatible features:.*g3"):
         prepare_distmap_inputs(spatial, reference)
 
 
