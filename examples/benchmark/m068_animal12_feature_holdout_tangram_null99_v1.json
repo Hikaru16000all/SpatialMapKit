@@ -2,7 +2,7 @@
   "schema_version": 1,
   "mapping": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_v1/mapping.json",
   "prediction": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_v1/transferred_rna.h5ad",
-  "query_manifest": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_seed20261117_v1/query_manifest.json",
+  "query_manifest": "/data/linzishu/spatialmapkit/jobs/m068_tangram_feature_holdout_prepare_20261117/local_reference/query_manifest.json",
   "reference_modality": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/prepared/benchmark_split_v1/reference_train.h5ad",
   "observed": "/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_seed20261117_v1/evaluator_only/spatial_heldout_features.h5ad",
   "modality": "rna",
