@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "total_timeout_seconds": 90000,
+  "cases": [
+    {
+      "case_id": "tangram",
+      "dataset_id": "gse308167_gsm9239734_spot_rna_feature_holdout_v1",
+      "config": "dbitplus_spot_rna_holdout_tangram_threads8_20261117.json"
+    }
+  ]
+}

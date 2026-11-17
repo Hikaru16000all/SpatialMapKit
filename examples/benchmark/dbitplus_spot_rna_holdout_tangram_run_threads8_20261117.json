@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "dbitplus_spot_rna_holdout_tangram_campaign_threads8_20261117.json",
+  "output": "../../../outputs/dbitplus_spot_rna_holdout_tangram_threads8_20261117",
+  "budget": {
+    "memory_gib": 80.5,
+    "disk_gib": 15.5,
+    "threads": 8,
+    "timeout_seconds": 90060,
+    "max_output_gib": 5.1
+  }
+}
