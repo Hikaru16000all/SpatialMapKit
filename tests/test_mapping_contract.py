@@ -32,6 +32,17 @@ def test_exact_assignment_matches_exhaustive_search():
                 assert len(set(result.reference_ids)) == n
 
 
+def test_complete_support_assignment_reuses_scores_without_mutating_input():
+    scores = np.array([[8.0, 7.0, 1.0, 0.0], [0.0, 2.0, 8.0, 7.0]])
+    original = scores.copy()
+    result = assign_cells(scores, np.ones(scores.shape, dtype=bool),
+                          ["s1", "s2"], ["r1", "r2", "r3", "r4"])
+
+    assert result.reference_ids == ("r1", "r3")
+    assert sum(result.scores) == pytest.approx(16.0)
+    np.testing.assert_array_equal(scores, original)
+
+
 def test_hall_deficiency_is_not_repaired():
     with pytest.raises(InfeasibleMapping):
         assign_cells([[1, 9], [2, 8]], np.array([[True, False], [True, False]]), ["a", "b"], ["x", "y"])

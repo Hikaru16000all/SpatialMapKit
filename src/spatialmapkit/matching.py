@@ -74,8 +74,13 @@ def assign_cells(scores, support, spatial_ids, reference_ids, *, provenance=None
         raise ContractError("supported scores must be finite")
     if not edges.any(axis=1).all():
         raise InfeasibleMapping("a spatial cell has no supported reference")
-    objective = np.full(values.shape, -np.inf)
-    objective[edges] = values[edges]
+    if edges.all():
+        # Complete support already defines every score as feasible. Reuse the
+        # score matrix instead of allocating another dense objective matrix.
+        objective = values
+    else:
+        objective = np.full(values.shape, -np.inf)
+        objective[edges] = values[edges]
     try:
         rows, columns = linear_sum_assignment(objective, maximize=True)
     except ValueError as exc:
