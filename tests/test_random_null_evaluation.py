@@ -141,6 +141,42 @@ def test_random_null_evaluation_preserves_spot_capacities_and_aggregates(tmp_pat
     assert len(result["null_distributions"]["uniform_injection"]["scores"]) == 3
 
 
+def test_heldout_rna_null_accepts_full_paired_reference_axes(tmp_path):
+    inputs = _write_cell_case(tmp_path)
+    mapping_path, prediction_path, manifest_path, reference_path, observed_path = inputs
+    prediction = ad.read_h5ad(prediction_path)
+    prediction.uns["spatialmapkit_transfer"]["feature_holdout"] = {
+        "operation": "spatial_feature_holdout_prepare", "schema_version": 1,
+        "dataset_id": "cell-fixture", "role": "mapping_input_spatial_training_features",
+        "feature_seed": 23, "holdout_fraction": 0.34,
+        "training_feature_ids": ["g1", "g2"], "heldout_feature_ids": ["g3"],
+        "mapping_input_forbidden": False}
+    prediction.uns["spatialmapkit_assignment"]["shared_features"] = ["g1", "g2"]
+    prediction.write_h5ad(prediction_path)
+    observed = ad.read_h5ad(observed_path)
+    observed = observed[:, ["g3"]].copy()
+    observed.uns["spatialmapkit_feature_holdout"] = {
+        "operation": "spatial_feature_holdout_prepare", "schema_version": 1,
+        "dataset_id": "cell-fixture", "role": "evaluator_only_spatial_features",
+        "feature_seed": 23, "holdout_fraction": 0.34,
+        "training_feature_ids": ["g1", "g2"], "heldout_feature_ids": ["g3"],
+        "mapping_input_forbidden": True}
+    observed.write_h5ad(observed_path)
+    config_path = _config(tmp_path, inputs, modality="rna", evidence="heldout_features",
+        seed=37, replicates=3)
+    config = load_random_null_config(config_path)
+
+    inspection = inspect_random_null(config)
+    result = evaluate_random_null(config)
+
+    assert inspection["features"] == 1
+    assert result["common_defined_features"] == 1
+    assert np.isclose(result["method_score_common_features"], 1.0)
+    assert result["transfer_values_exact"] is True
+    assert result["null_distributions"]["uniform_injection"]["assignment_law"].startswith(
+        "uniform injection from the full eligible reference pool")
+
+
 def test_random_null_evaluation_rejects_mismatched_mapping_axis(tmp_path):
     inputs = _write_cell_case(tmp_path)
     mapping, prediction, manifest, reference, observed = inputs

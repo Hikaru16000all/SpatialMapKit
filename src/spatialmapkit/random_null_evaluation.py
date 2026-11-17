@@ -138,10 +138,16 @@ def _h5ad_axis(path, label):
 
 def _validate_transfer(config, query, assignment, prediction_axis, reference_axis, observed_axis):
     task = query["task"]
-    if set(prediction_axis["feature_ids"]) != set(observed_axis["feature_ids"]):
-        raise ContractError("method prediction and evaluator truth must have the same scored feature IDs")
-    if set(reference_axis["feature_ids"]) != set(observed_axis["feature_ids"]):
-        raise ContractError("paired reference and evaluator truth must have the same scored feature IDs")
+    observed_features = set(observed_axis["feature_ids"])
+    if config["evidence"] == "heldout_features":
+        if (not observed_features.issubset(prediction_axis["feature_ids"])
+                or not observed_features.issubset(reference_axis["feature_ids"])):
+            raise ContractError("heldout evaluator feature IDs must be present in the transferred prediction and paired reference")
+    else:
+        if set(prediction_axis["feature_ids"]) != observed_features:
+            raise ContractError("method prediction and evaluator truth must have the same scored feature IDs")
+        if set(reference_axis["feature_ids"]) != observed_features:
+            raise ContractError("paired reference and evaluator truth must have the same scored feature IDs")
     transfer = prediction_axis["transfer"]
     if transfer.get("task") != task:
         raise ContractError("transferred prediction task differs from the frozen query")
