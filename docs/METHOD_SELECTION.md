@@ -22,6 +22,10 @@ The machine-readable catalog exposes each route's `qualification`, `evidence_lev
 
 The registered 1,000-epoch retry on the frozen DBiT-Plus split terminated after its 86,400-second mapping limit. Its outcome records 0/1 cases complete, one enforced CPU, 11,202,084,864 bytes sampled peak tree RSS, worker exit `-9`, and no formal result. The worker log ends after training begins on 7,722 retained genes from 7,768 supplied features. A direct audit confirmed that all 46 excluded features have zero totals across the 1,991 spatial units and none are zero across the 73,260 reference cells. The pinned CPU PyTorch runtime accepts the project's one- and eight-thread OMP/MKL settings, although end-to-end Tangram speedup remains unmeasured. Do not repeat the one-CPU configuration. Any resource-adjusted retry must preserve the frozen split, model parameters and evaluator, and use a new output path after a fresh budget check. The failure and resource evidence are recorded in `DBITPLUS_TANGRAM_RETRY_RESULTS_20261117.md`. This single specimen cannot establish independent-source validity or a method recommendation.
 
+### Active resource-adjusted Tangram attempt
+
+A single full 1,000-epoch retry has been submitted through the registered supervisor at `/data/linzishu/spatialmapkit/jobs/dbitplus-spot-rna-holdout-tangram-threads8-20261117`, using source commit `ade769ba`. Only the thread budget changed, from one to eight; the frozen split, features, native parameters, capacities, decoder and evaluator are unchanged. The new campaign preflight passed truth-free. The job-status API verified the supervisor process alive as PID 27018. Do not inspect partial outputs or evaluate until a terminal outcome is recorded. The committed run/evaluator configs are `examples/benchmark/dbitplus_spot_rna_holdout_tangram_run_threads8_20261117.json` and `examples/benchmark/dbitplus_spot_rna_holdout_evaluation_threads8_20261117.json`.
+
 ## Candidates to qualify
 
 ### Spatial RNA/ATAC candidate: Slide-tags melanoma
