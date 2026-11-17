@@ -35,10 +35,24 @@ def test_disjoint_split_preserves_paired_values_and_hides_truth(tmp_path, monkey
     ref_atac = ad.read_h5ad(tmp_path / "output/inputs/reference_atac.h5ad")
     truth = ad.read_h5ad(tmp_path / "output/truth/query_atac.h5ad")
     held = ad.read_h5ad(tmp_path / "output/truth/query_rna_holdout.h5ad")
+    manifest = json.loads((tmp_path / "output/manifest.json").read_text())
     assert set(query.obs_names).isdisjoint(reference.obs_names)
     assert list(ref_atac.obs_names) == list(reference.obs_names)
     assert list(truth.obs_names) == list(query.obs_names)
     assert set(query.var_names).isdisjoint(held.var_names)
     assert report["identity_truth"] is False
+    query_holdout = query.uns["spatialmapkit_feature_holdout"]
+    truth_holdout = held.uns["spatialmapkit_feature_holdout"]
+    assert query_holdout["role"] == "mapping_input_spatial_training_features"
+    assert not query_holdout["mapping_input_forbidden"]
+    assert truth_holdout["role"] == "evaluator_only_spatial_features"
+    assert truth_holdout["mapping_input_forbidden"]
+    assert list(query_holdout["training_feature_ids"]) == list(truth_holdout["training_feature_ids"])
+    assert list(query_holdout["heldout_feature_ids"]) == list(truth_holdout["heldout_feature_ids"])
+    assert manifest["status"] == "completed"
+    assert manifest["task"] == "cell_unique"
+    assert manifest["dataset_id"] == "test"
+    assert manifest["query_cell_ids"] == list(query.obs_names)
+    assert manifest["reference_cell_ids"] == list(reference.obs_names)
     for row, cell in enumerate(truth.obs_names):
         np.testing.assert_array_equal(truth.X[row].toarray().ravel(), atac[:, cells.index(cell)])

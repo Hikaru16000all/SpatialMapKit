@@ -84,7 +84,7 @@ def execute_split(config):
     output.mkdir()
     (output / "inputs").mkdir()
     (output / "truth").mkdir()
-    def save(matrix, rows, cols, features, path, spatial=False):
+    def save(matrix, rows, cols, features, path, spatial=False, feature_holdout_role=None):
         obs = pd.DataFrame(index=pd.Index([cell_ids[i] for i in rows], name="cell_id"))
         var = pd.DataFrame(index=pd.Index([features[i] for i in cols], name="feature_id"))
         obj = ad.AnnData(matrix[rows, :][:, cols], obs=obs, var=var)
@@ -93,15 +93,28 @@ def execute_split(config):
         obj.uns["spatialmapkit_source"] = {"dataset_id": config["dataset_id"],
             "value_semantics": "source integer-valued measurements; raw-count provenance unverified",
             "coordinate_unit": "source_unit_unverified"}
+        if feature_holdout_role is not None:
+            mapping_forbidden = feature_holdout_role == "evaluator_only_spatial_features"
+            obj.uns["spatialmapkit_feature_holdout"] = {
+                "operation": "spatial_feature_holdout_prepare", "schema_version": 1,
+                "dataset_id": config["dataset_id"], "role": feature_holdout_role,
+                "source_path": str(source.resolve()), "mapping_input_forbidden": mapping_forbidden,
+                "feature_seed": config["feature_seed"], "holdout_fraction": config["holdout_fraction"],
+                "training_feature_ids": [genes[i] for i in matching],
+                "heldout_feature_ids": [genes[i] for i in held]}
         obj.write_h5ad(output / path, compression="gzip")
     all_peaks = np.arange(len(peaks))
-    save(rna, query, matching, genes, "inputs/query_rna.h5ad", True)
+    save(rna, query, matching, genes, "inputs/query_rna.h5ad", True,
+         "mapping_input_spatial_training_features")
     save(rna, reference, matching, genes, "inputs/reference_rna.h5ad")
     save(atac, reference, all_peaks, peaks, "inputs/reference_atac.h5ad")
     save(rna, reference, held, genes, "inputs/reference_rna_holdout.h5ad")
     save(atac, query, all_peaks, peaks, "truth/query_atac.h5ad", True)
-    save(rna, query, held, genes, "truth/query_rna_holdout.h5ad", True)
-    manifest = {"operation": "slidetags_split_prepare", "code_version": code_identity(), "config": config,
+    save(rna, query, held, genes, "truth/query_rna_holdout.h5ad", True,
+         "evaluator_only_spatial_features")
+    manifest = {"schema_version": 1, "status": "completed", "task": "cell_unique",
+        "operation": "slidetags_split_prepare", "dataset_id": config["dataset_id"],
+        "code_version": code_identity(), "config": config,
         "query_cell_ids": [cell_ids[i] for i in query], "reference_cell_ids": [cell_ids[i] for i in reference],
         "matching_rna_features": [genes[i] for i in matching], "heldout_rna_features": [genes[i] for i in held],
         "atac_features": peaks, "identity_truth": False, "input_truth_separate_files": True,
@@ -111,6 +124,6 @@ def execute_split(config):
     result = {"operation": "slidetags_split_prepare", "code_version": manifest["code_version"],
               "query_cells": len(query), "reference_cells": len(reference), "matching_rna_features": len(matching),
               "heldout_rna_features": len(held), "atac_features": len(peaks), "identity_truth": False,
-              "claim": "fixed disjoint inputs and evaluator files; biological admission pending"}
+        "claim": "fixed disjoint inputs and evaluator files for the named spatial export subset; no identity claim"}
     write_json(output / "result.json", result)
     return result

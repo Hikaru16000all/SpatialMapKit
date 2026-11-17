@@ -44,8 +44,12 @@ def _write_cell_case(root):
     mapping_path = root / "mapping.json"
     write_json(mapping_path, result.as_dict())
     manifest_path = root / "query.json"
-    write_json(manifest_path, {"schema_version": 1, "status": "frozen_coordinate_only_split",
-        "task": "cell_unique", "query_sample_size": len(query_ids), "query_ids": query_ids})
+    write_json(manifest_path, {"schema_version": 1, "status": "completed",
+        "operation": "slidetags_split_prepare", "dataset_id": "cell-fixture",
+        "config": {"dataset_id": "cell-fixture", "query_cells": len(query_ids)},
+        "task": "cell_unique", "query_cell_ids": query_ids,
+        "reference_cell_ids": reference_ids, "identity_truth": False,
+        "input_truth_separate_files": True})
     return mapping_path, prediction_path, manifest_path, reference_path, observed_path
 
 
@@ -191,6 +195,22 @@ def test_random_null_evaluation_rejects_mismatched_mapping_axis(tmp_path):
         assert "mapping cell order" in str(exc)
     else:
         raise AssertionError("mismatched mapping IDs should fail closed")
+
+
+def test_random_null_evaluation_requires_full_frozen_reference_axis(tmp_path):
+    inputs = _write_cell_case(tmp_path)
+    mapping, prediction, manifest, reference, observed = inputs
+    reference_data = ad.read_h5ad(reference)
+    reference_data = reference_data[:-1, :].copy()
+    reference_data.write_h5ad(reference)
+    config = load_random_null_config(_config(tmp_path, inputs, modality="protein",
+        evidence="paired_measured_modality"))
+    try:
+        inspect_random_null(config)
+    except Exception as exc:
+        assert "reference cell axis/order" in str(exc)
+    else:
+        raise AssertionError("a narrowed reference axis must fail against the frozen split manifest")
 
 
 def test_random_null_evaluation_audits_transferred_values_against_reference(tmp_path):

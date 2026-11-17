@@ -72,12 +72,30 @@ def _query_contract(path):
     if manifest.get("schema_version") != 1:
         raise ContractError("query manifest must use schema 1")
     if manifest.get("task") == "cell_unique":
+        if (manifest.get("operation") == "slidetags_split_prepare"
+                and manifest.get("status") == "completed"):
+            ids = checked_ids(manifest.get("query_cell_ids", []), "frozen query IDs")
+            references = checked_ids(manifest.get("reference_cell_ids", []), "frozen reference IDs")
+            config = manifest.get("config", {})
+            if (manifest.get("schema_version") != 1
+                    or not isinstance(manifest.get("dataset_id"), str)
+                    or not manifest["dataset_id"].strip()
+                    or config.get("dataset_id") != manifest["dataset_id"]
+                    or config.get("query_cells") != len(ids)
+                    or set(ids).intersection(references)
+                    or manifest.get("identity_truth") is not False
+                    or manifest.get("input_truth_separate_files") is not True):
+                raise ContractError("Slide-tags null evaluation requires a completed, disjoint, truth-separated cell split manifest")
+            return {"task": "cell_unique", "spatial_ids": ids,
+                "reference_ids": references, "capacities": None,
+                "capacity_source": None, "manifest": manifest}
         ids = manifest.get("query_ids")
         if (manifest.get("status") != "frozen_coordinate_only_split"
                 or not isinstance(ids, list) or manifest.get("query_sample_size") != len(ids)):
             raise ContractError("cell null evaluation requires a frozen coordinate-only cell_unique query manifest")
         return {"task": "cell_unique", "spatial_ids": checked_ids(ids, "frozen query IDs"),
-                "capacities": None, "capacity_source": None, "manifest": manifest}
+                "reference_ids": None, "capacities": None,
+                "capacity_source": None, "manifest": manifest}
     if (manifest.get("operation") == "spot_rna_holdout_prepare" and manifest.get("status") == "completed"
             and manifest.get("task", "spot_capacity") == "spot_capacity"):
         ids = checked_ids(manifest.get("spatial_ids", []), "frozen spot IDs")
@@ -91,7 +109,7 @@ def _query_contract(path):
                 or manifest.get("mapping_truth_separated") is not True):
             raise ContractError("spot null evaluation requires a completed frozen manifest with source-backed integer capacities")
         return {"task": "spot_capacity", "spatial_ids": ids, "capacities": tuple(capacities),
-                "capacity_source": manifest["capacity_source"], "manifest": manifest}
+                "reference_ids": None, "capacity_source": manifest["capacity_source"], "manifest": manifest}
     raise ContractError("query manifest must describe a frozen cell_unique split or completed spot_rna_holdout_prepare task")
 
 
@@ -171,6 +189,9 @@ def _validate_transfer(config, query, assignment, prediction_axis, reference_axi
         raise ContractError("evaluator cell IDs/order differ from the frozen query manifest")
     if set(reference_axis["obs_ids"]).intersection(query["spatial_ids"]):
         raise ContractError("reference and spatial query IDs must be disjoint")
+    if (query.get("reference_ids") is not None
+            and reference_axis["obs_ids"] != query["reference_ids"]):
+        raise ContractError("paired reference cell axis/order differs from the frozen split manifest")
     reference_lookup = {value: index for index, value in enumerate(reference_axis["obs_ids"])}
     if any(value not in reference_lookup for value in assignment["reference_ids"]):
         raise ContractError("paired reference modality lacks an assigned reference ID")
