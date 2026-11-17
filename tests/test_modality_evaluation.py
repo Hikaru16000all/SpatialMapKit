@@ -40,6 +40,13 @@ def test_both_axes_align_by_ids_and_constants_remain_undefined(tmp_path):
     assert report["provenance_verified_against_reference"] is False
 
 
+def test_heldout_evidence_rejects_full_axis_without_frozen_split(tmp_path):
+    make_pair(tmp_path)
+    with pytest.raises(ContractError, match="frozen mapping and evaluator split provenance"):
+        evaluate_modality(tmp_path / "predicted.h5ad", tmp_path / "truth.h5ad",
+                          evidence="heldout_features")
+
+
 def test_csr_truth_cache_matches_bounded_reads_with_reordered_axes(tmp_path, monkeypatch):
     import spatialmapkit.modality_evaluation as evaluator
 

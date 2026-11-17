@@ -339,6 +339,8 @@ def evaluate_modality(predicted_path, observed_path, *, evidence, block_features
                 features = truth_features
                 prediction_columns_by_id = {value: i for i, value in enumerate(prediction_features)}
                 prediction_feature_order = [prediction_columns_by_id[value] for value in features]
+            elif evidence == "heldout_features" and not spot_task:
+                raise ContractError("cell heldout feature evaluation requires frozen mapping and evaluator split provenance")
             else:
                 features = prediction_features
                 if set(features) != set(truth_features):
