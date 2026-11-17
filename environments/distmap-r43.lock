@@ -1,0 +1,14 @@
+# External DistMap candidate runtime. The package source is not patched.
+R=4.3.3
+DistMap=0.1.1
+DistMap_source=https://codeload.github.com/rajewsky-lab/distmap/zip/d416f5dcce051a588347fb4ab48c4dbbfa9fe9c5
+DistMap_license=MIT
+ggplot2=3.5.2
+
+# Current gs150 staging used the existing R runtime under
+# /home/ug1128u9/single_cell_st_mapping_benchmark/runtime_CellMap_R43_CytoSPACE_v2
+# and the project-owned DistMap library under
+# /data/linzishu/spatialmapkit/runtime/distmap_screen_20261117/library.
+# Its R process required LD_PRELOAD of that runtime's lib/libstdc++.so.6 because
+# the server system libstdc++ lacks GLIBCXX_3.4.30. Replace this shared runtime
+# with a clean project-owned Linux runtime before release acceptance.

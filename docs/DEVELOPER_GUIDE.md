@@ -8,6 +8,8 @@ Install the locked core environment and the method's pinned runtime separately. 
 
 The runnable producer is [examples/method_plugin/native_score_graph.py](../examples/method_plugin/native_score_graph.py). Its toy and bounded H5AD examples validate interchange mechanics only, not biological quality or method recommendation.
 
+The pinned [DistMap external adapter](../examples/method_plugin/distmap_external.py) demonstrates an R-based method plugin that keeps the method environment separate, exports the complete native support, and produces a standard `native_score_graph` mapping configuration. Its query-adaptive threshold selection is disclosed in [DISTMAP_ADAPTATION.md](DISTMAP_ADAPTATION.md). The adapter remains experimental until its full M068 producer, mapping and held-out evaluation complete; see [distmap-r43.lock](../environments/distmap-r43.lock) for the current staging runtime limitation.
+
 ## Export native scores
 
 Call spatialmapkit.score_io.write_score_graph with:
