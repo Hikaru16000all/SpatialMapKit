@@ -228,7 +228,10 @@ def inspect_run(config):
     elif config["method"] == "scvi_latent":
         estimated += (ns + nr) * max(gs, gr) * 32 + ns * nr * 16 + 2 * 1024**3
     # Bound original paired storage plus selected rows without assuming all assays are dense.
-    for path in config.get("paired_modalities", {}).values():
+    for name, path in config.get("paired_modalities", {}).items():
+        if name == "rna" and path == config["reference"]:
+            # The mapping reference is already included in the base estimate.
+            continue
         storage = matrix_storage(path)
         rows, columns = storage["shape"]
         selected = slots if slots is not None else ns
@@ -430,7 +433,8 @@ def execute(config):
             reconstruction.obsm["spatial"] = np.asarray(spatial.obsm["spatial"])[[by_id[s] for s in result.spatial_ids]]
         reconstruction.write_h5ad(output / "selected_reference_rna.h5ad")
         for name, path in config.get("paired_modalities", {}).items():
-            paired = read_matrix(path)
+            same_reference_rna = name == "rna" and path == config["reference"]
+            paired = reference if same_reference_rna else read_matrix(path)
             if feature_split is not None and name == "rna":
                 paired_split = paired.uns.get("spatialmapkit_feature_split")
                 if (not isinstance(paired_split, dict)
@@ -440,8 +444,9 @@ def execute(config):
                         or list(map(str, paired_split.get("heldout_features", []))) != feature_split["heldout_features"]
                         or list(map(str, paired_split.get("matching_features", []))) != feature_split["matching_features"]):
                     raise ContractError("paired RNA must match the frozen split and contain only post-assignment held-out features")
-            transferred = transfer_paired(result, paired, modality_name=name)
-            if "spatial" in reconstruction.obsm:
+            transferred = (reconstruction if same_reference_rna
+                           else transfer_paired(result, paired, modality_name=name))
+            if not same_reference_rna and "spatial" in reconstruction.obsm:
                 transferred.obsm["spatial"] = reconstruction.obsm["spatial"].copy()
             transferred.write_h5ad(output / f"transferred_{name}.h5ad")
         report = {"status": "completed", "task": result.task, "assignments": len(result.reference_ids),

@@ -65,6 +65,41 @@ def test_run_preserves_original_values_and_coordinates(tmp_path):
         execute(config)
 
 
+def test_rna_transfer_reuses_reference_when_same_configured_path(tmp_path, monkeypatch):
+    path = make_case(tmp_path)
+    config_data = json.loads(path.read_text())
+    config_data.update(paired_modalities={"rna": "reference.h5ad"}, output="rna_reuse_run")
+    path.write_text(json.dumps(config_data))
+    config = load_config(path)
+
+    baseline_data = dict(config, paired_modalities={}, output=str(tmp_path / "baseline_run"))
+    baseline = inspect_run(baseline_data)
+    inspection = inspect_run(config)
+    assert inspection["estimated_working_bytes"] == baseline["estimated_working_bytes"]
+
+    import spatialmapkit.workflow as workflow_module
+    original_read_matrix = workflow_module.read_matrix
+    reference_loads = 0
+
+    def count_reference_reads(matrix_path):
+        nonlocal reference_loads
+        if str(matrix_path) == config["reference"]:
+            reference_loads += 1
+        return original_read_matrix(matrix_path)
+
+    monkeypatch.setattr(workflow_module, "read_matrix", count_reference_reads)
+    result = execute(config)
+    assert result["status"] == "completed"
+    assert reference_loads == 1
+
+    selected = ad.read_h5ad(tmp_path / "rna_reuse_run/selected_reference_rna.h5ad")
+    transferred = ad.read_h5ad(tmp_path / "rna_reuse_run/transferred_rna.h5ad")
+    np.testing.assert_array_equal(selected.X, transferred.X)
+    assert selected.var_names.tolist() == transferred.var_names.tolist()
+    assert selected.obs["reference_id"].tolist() == transferred.obs["reference_id"].tolist()
+    assert selected.obs["spatial_id"].tolist() == transferred.obs["spatial_id"].tolist()
+
+
 def test_preflight_rejects_incomplete_paired_axis_before_output_creation(tmp_path):
     path = make_case(tmp_path)
     protein = ad.read_h5ad(tmp_path / "protein.h5ad")
