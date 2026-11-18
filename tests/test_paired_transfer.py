@@ -154,3 +154,31 @@ def test_spatial_protein_evaluation_aligns_observed_ids_features_and_grid(tmp_pa
     assert result["evaluable_bins"] == 2
     assert result["defined_feature_count"] == 2
     assert result["median_spearman"] == pytest.approx(1.0)
+
+    null_config = json.loads(path.read_text())
+    null_config.update(null_replicates=9, null_seed=1701, output="evaluation-null")
+    null_path = tmp_path / "evaluation-null.json"
+    null_path.write_text(json.dumps(null_config))
+    null_result = evaluate_spatial_protein_pattern(load_pattern_evaluation_config(null_path))
+    null_summary = null_result["permutation_null"]
+    assert null_summary["status"] == "computed"
+    assert null_summary["replicates"] == 9
+    assert null_summary["seed"] == 1701
+    assert null_summary["assignment_reference_pool_preserved"] is True
+    assert null_summary["evaluator_truth_read_after_assignments_frozen"] is True
+    assert len(null_summary["null_scores"]) == 9
+
+    repeat_config = dict(null_config, output="evaluation-null-repeat")
+    repeat_path = tmp_path / "evaluation-null-repeat.json"
+    repeat_path.write_text(json.dumps(repeat_config))
+    repeat_result = evaluate_spatial_protein_pattern(load_pattern_evaluation_config(repeat_path))
+    assert repeat_result["permutation_null"]["null_scores"] == null_summary["null_scores"]
+
+
+def test_spatial_protein_pattern_null_requires_replicates_and_seed_together(tmp_path):
+    path = tmp_path / "invalid-null.json"
+    path.write_text(json.dumps({"schema_version": 1, "predicted": "predicted.h5ad",
+        "observed": "observed.h5ad", "query_manifest": "manifest.json",
+        "output": "evaluation", "budget": _budget(), "null_replicates": 99}))
+    with pytest.raises(ContractError, match="must be declared together"):
+        load_pattern_evaluation_config(path)
