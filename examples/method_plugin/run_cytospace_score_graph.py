@@ -5,11 +5,13 @@ environment. It does not change CytoSPACE source or install it into the
 SpatialMapKit core environment.
 """
 import argparse
+import gc
 from importlib.metadata import distribution, version
 import json
 import platform
 from pathlib import Path
 import shutil
+import subprocess
 import time
 
 import anndata as ad
@@ -178,6 +180,32 @@ def read_type_fractions(path, reference_types):
     return labels, fractions
 
 
+def run_official_fraction_estimator(input_dir, *, downsampling, timeout_seconds):
+    """Run the R estimator shipped inside the verified CytoSPACE distribution."""
+    estimator = Path(distribution("cytospace").locate_file(
+        "cytospace/get_cellfracs_seuratv3.R"))
+    if not estimator.is_file():
+        raise ValueError("pinned CytoSPACE package lacks its official Seurat v3 estimator")
+    rscript = shutil.which("Rscript")
+    if rscript is None:
+        raise ValueError("Rscript is unavailable in the pinned CytoSPACE environment")
+    runtime = subprocess.run([rscript, "--version"], check=True, timeout=30,
+                             capture_output=True, text=True)
+    runtime_version = (runtime.stdout or runtime.stderr).strip()
+    output = input_dir / "spatialmapkit_Seurat_weights.txt"
+    command = [rscript, str(estimator),
+        "--scrna-path", str(input_dir / "reference_expression.tsv"),
+        "--ct-path", str(input_dir / "reference_cell_types.tsv"),
+        "--st-path", str(input_dir / "spatial_expression.tsv"),
+        "--outdir", str(input_dir), "--prefix", "spatialmapkit_"]
+    if downsampling == "disabled":
+        command.append("--disable-fraction-downsampling")
+    subprocess.run(command, check=True, timeout=timeout_seconds)
+    if not output.is_file():
+        raise ValueError("official CytoSPACE estimator completed without Seurat_weights.txt")
+    return output, runtime_version
+
+
 def check_unique_duplicate_sampling(total_cells, labels, fractions, available_by_type):
     """Fail before CytoSPACE runs if its native duplicates sampler must repeat IDs."""
     if total_cells < 0 or len(labels) != len(fractions):
@@ -231,7 +259,7 @@ def write_upstream_inputs(spatial, reference, features, capacities, type_key,
     if cell_types.isna().any():
         raise ValueError(f"reference annotation {type_key!r} contains missing labels")
     cell_types = cell_types.astype(str).tolist()
-    if set(cell_types) != set(fraction_labels):
+    if fraction_labels is not None and set(cell_types) != set(fraction_labels):
         raise ValueError("reference labels differ from the cell-type fraction labels")
     st_x = spatial[:, features].X
     sc_x = reference[:, features].X
@@ -260,8 +288,9 @@ def write_upstream_inputs(spatial, reference, features, capacities, type_key,
         input_dir / "reference_cell_types.tsv", sep="\t")
     pd.DataFrame({"cell_count": capacities}, index=spatial_ids).to_csv(
         input_dir / "spot_capacities.tsv", sep="\t")
-    pd.DataFrame([fractions], index=["fraction"], columns=fraction_labels).to_csv(
-        input_dir / "cell_type_fractions.tsv", sep="\t")
+    if fraction_labels is not None and fractions is not None:
+        pd.DataFrame([fractions], index=["fraction"], columns=fraction_labels).to_csv(
+            input_dir / "cell_type_fractions.tsv", sep="\t")
     coordinates = np.asarray(spatial.obsm["spatial"], dtype=np.float64)
     if coordinates.shape != (spatial.n_obs, 2) or not np.isfinite(coordinates).all():
         raise ValueError("spatial.obsm['spatial'] must contain finite n_obs × 2 coordinates")
@@ -363,11 +392,14 @@ def main():
     parser.add_argument("--capacity-dataset-id", required=True)
     parser.add_argument("--capacity-slice-id", required=True)
     parser.add_argument("--capacity-split-id", required=True)
-    parser.add_argument("--cell-type-fractions", required=True, type=Path,
-                        help="official CytoSPACE Seurat_weights.txt from mapping-only inputs")
-    parser.add_argument("--fraction-estimator-downsampling", required=True,
+    parser.add_argument("--cell-type-fractions", type=Path,
+                        help="precomputed official Seurat_weights.txt; omit when running the pinned estimator")
+    parser.add_argument("--estimate-cell-type-fractions", action="store_true",
+                        help="run the R estimator shipped in the verified CytoSPACE package")
+    parser.add_argument("--fraction-estimator-downsampling",
                         choices=("balanced_10000", "disabled"),
-                        help="declare the pinned Seurat estimator's reference downsampling setting")
+                        help="precomputed estimator setting; the embedded estimator defaults to balanced_10000")
+    parser.add_argument("--fraction-estimator-timeout-seconds", type=int, default=14400)
     parser.add_argument("--reference-cell-type", default="cell_types")
     parser.add_argument("--output-root", required=True, type=Path)
     parser.add_argument("--memory-gib", type=float, default=32)
@@ -382,9 +414,22 @@ def main():
 
     if args.output_root.exists():
         raise SystemExit(f"refusing to overwrite existing output: {args.output_root}")
-    if not all(path.is_file() for path in
-               (args.spatial, args.reference, args.capacities, args.cell_type_fractions)):
-        raise SystemExit("spatial, reference, capacity and cell-type fraction inputs must exist")
+    if args.estimate_cell_type_fractions == (args.cell_type_fractions is not None):
+        parser.error("provide exactly one of --estimate-cell-type-fractions or --cell-type-fractions")
+    if args.estimate_cell_type_fractions:
+        if args.fraction_estimator_downsampling is not None:
+            parser.error("--fraction-estimator-downsampling applies only to a precomputed fraction file")
+        fraction_downsampling = "balanced_10000"
+    else:
+        if args.fraction_estimator_downsampling is None:
+            parser.error("a precomputed fraction file requires its estimator downsampling declaration")
+        fraction_downsampling = args.fraction_estimator_downsampling
+    required_inputs = (args.spatial, args.reference, args.capacities)
+    if not all(path.is_file() for path in required_inputs) or (
+            args.cell_type_fractions is not None and not args.cell_type_fractions.is_file()):
+        raise SystemExit("spatial, reference and capacity inputs, plus any precomputed fractions, must exist")
+    if args.fraction_estimator_timeout_seconds < 1:
+        parser.error("fraction estimator timeout must be positive")
     try:
         cytospace_source_url = verify_cytospace_installation()
         from threadpoolctl import threadpool_limits
@@ -418,10 +463,11 @@ def main():
             raise SystemExit("reference cell-type annotation contains missing values")
         reference_types = checked_axis(cell_type_series.astype(str).unique().tolist(),
                                        "reference cell-type labels")
-        fraction_labels, fractions = read_type_fractions(args.cell_type_fractions, reference_types)
+        if args.cell_type_fractions is not None:
+            fraction_labels, fractions = read_type_fractions(args.cell_type_fractions, reference_types)
+        else:
+            fraction_labels, fractions = None, None
         reference_type_counts = cell_type_series.astype(str).value_counts().to_dict()
-        check_unique_duplicate_sampling(
-            int(capacities.sum()), fraction_labels, fractions, reference_type_counts)
         reference_features = set(reference_header.var_names.astype(str))
         features = [str(name) for name in spatial_header.var_names if str(name) in reference_features]
         if len(features) < 2:
@@ -458,6 +504,8 @@ def main():
     upstream_dir = args.output_root / "upstream"
     graph_dir = args.output_root / "score_graph"
     started = time.perf_counter()
+    fraction_estimator_seconds = None
+    fraction_estimator_runtime = None
     captured = None
     module = None
     original_cost = original_sampler = None
@@ -465,6 +513,22 @@ def main():
         spatial_ids, reference_ids = write_upstream_inputs(
             spatial, reference, features, capacities, args.reference_cell_type,
             fraction_labels, fractions, input_dir, downsample_off=args.downsample_off)
+        del spatial, reference
+        gc.collect()
+        if args.estimate_cell_type_fractions:
+            fraction_estimator_started = time.perf_counter()
+            fraction_path, fraction_estimator_runtime = run_official_fraction_estimator(
+                input_dir, downsampling=fraction_downsampling,
+                timeout_seconds=args.fraction_estimator_timeout_seconds)
+            fraction_estimator_seconds = time.perf_counter() - fraction_estimator_started
+            fraction_labels, fractions = read_type_fractions(fraction_path, reference_types)
+        else:
+            fraction_path = args.cell_type_fractions
+        check_unique_duplicate_sampling(
+            int(capacities.sum()), fraction_labels, fractions, reference_type_counts)
+        if fraction_path != input_dir / "cell_type_fractions.tsv":
+            pd.DataFrame([fractions], index=["fraction"], columns=fraction_labels).to_csv(
+                input_dir / "cell_type_fractions.tsv", sep="\t")
         import cytospace.cytospace as module
         captured, original_cost, original_sampler = capture_upstream(module)
         with threadpool_limits(limits=1):
@@ -524,9 +588,13 @@ def main():
         "number_of_processors": 1, "thread_limit": 1, "seed": int(args.seed),
         "capacity_source": capacity_provenance["capacity_source"], "score_semantics": score_semantics,
         "capacity_input": str(args.capacities.resolve()),
-        "cell_type_fraction_input": str(args.cell_type_fractions.resolve()),
+        "cell_type_fraction_input": str(fraction_path.resolve()),
         "cell_type_fraction_estimator": "CytoSPACE get_cellfracs_seuratv3.R",
-        "fraction_estimator_downsampling": args.fraction_estimator_downsampling,
+        "fraction_estimator_downsampling": fraction_downsampling,
+        "fraction_estimator_mode": "official_pinned_runtime" if args.estimate_cell_type_fractions
+                                   else "precomputed_official_output",
+        "fraction_estimator_runtime": fraction_estimator_runtime,
+        "fraction_estimator_seconds": fraction_estimator_seconds,
         "shared_features": features,
         "cell_type_fractions": {label: float(value) for label, value in zip(fraction_labels, fractions)},
         "support": "all native costs for sampled references and positive-capacity spots",

@@ -3,6 +3,7 @@ import json
 import sys
 import tempfile
 from types import SimpleNamespace
+from unittest.mock import patch
 import unittest
 
 import numpy as np
@@ -19,6 +20,7 @@ from examples.method_plugin.run_cytospace_score_graph import (
     h5ad_matrix_working_bytes,
     read_capacities,
     read_type_fractions,
+    run_official_fraction_estimator,
     write_upstream_inputs,
     write_graph,
     write_mapping_config,
@@ -63,6 +65,65 @@ class CytoSpacePluginContractTests(unittest.TestCase):
                 "spatial_expression.tsv", "reference_expression.tsv",
                 "reference_cell_types.tsv", "spot_capacities.tsv",
                 "cell_type_fractions.tsv", "coordinates.tsv"})
+
+    def test_write_upstream_inputs_can_prepare_official_estimator_inputs_first(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            spatial = ad.AnnData(
+                X=np.asarray([[1, 2], [3, 4]], dtype=np.int32),
+                obs=pd.DataFrame(index=["spot-a", "spot-b"]),
+                var=pd.DataFrame(index=["gene-a", "gene-b"]))
+            spatial.obsm["spatial"] = np.asarray([[0.0, 0.0], [1.0, 1.0]])
+            reference = ad.AnnData(
+                X=np.asarray([[5, 6], [7, 8]], dtype=np.int32),
+                obs=pd.DataFrame({"CellType": ["A", "B"]}, index=["cell-a", "cell-b"]),
+                var=pd.DataFrame(index=["gene-a", "gene-b"]))
+            input_dir = root / "upstream_inputs"
+
+            write_upstream_inputs(
+                spatial, reference, ["gene-a", "gene-b"], np.asarray([1, 1]),
+                "CellType", None, None, input_dir, downsample_off=False)
+
+            self.assertFalse((input_dir / "cell_type_fractions.tsv").exists())
+            matrix = pd.read_csv(input_dir / "reference_expression.tsv", sep="\t", index_col=0)
+            self.assertEqual(matrix.index.tolist(), ["gene-a", "gene-b"])
+            self.assertEqual(matrix.columns.tolist(), ["cell-a", "cell-b"])
+            labels = pd.read_csv(input_dir / "reference_cell_types.tsv", sep="\t", index_col=0)
+            self.assertEqual(labels.loc["cell-a", "cell_type"], "A")
+
+    def test_official_fraction_estimator_uses_pinned_r_entry_and_declared_downsampling(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            estimator = root / "get_cellfracs_seuratv3.R"
+            estimator.write_text("", encoding="utf-8")
+            for name in ("reference_expression.tsv", "reference_cell_types.tsv",
+                         "spatial_expression.tsv"):
+                (root / name).write_text("", encoding="utf-8")
+
+            def complete_estimator(command, **kwargs):
+                if command[1] == "--version":
+                    return SimpleNamespace(stdout="", stderr="Rscript version 4.4.1")
+                (root / "spatialmapkit_Seurat_weights.txt").write_text(
+                    "Index\tA\nFraction\t1.0\n", encoding="utf-8")
+                return SimpleNamespace(stdout="", stderr="")
+
+            with patch("examples.method_plugin.run_cytospace_score_graph.distribution",
+                       return_value=SimpleNamespace(locate_file=lambda _: estimator)), \
+                    patch("examples.method_plugin.run_cytospace_score_graph.shutil.which",
+                          return_value="/env/bin/Rscript"), \
+                    patch("examples.method_plugin.run_cytospace_score_graph.subprocess.run",
+                          side_effect=complete_estimator) as run:
+                output, runtime_version = run_official_fraction_estimator(
+                    root, downsampling="balanced_10000", timeout_seconds=120)
+                self.assertNotIn("--disable-fraction-downsampling", run.call_args.args[0])
+                self.assertEqual(run.call_args.kwargs, {"check": True, "timeout": 120})
+                self.assertEqual(output.name, "spatialmapkit_Seurat_weights.txt")
+                self.assertEqual(runtime_version, "Rscript version 4.4.1")
+
+                run.reset_mock()
+                run_official_fraction_estimator(
+                    root, downsampling="disabled", timeout_seconds=120)
+                self.assertIn("--disable-fraction-downsampling", run.call_args.args[0])
 
     def test_h5ad_memory_preflight_reads_dense_and_sparse_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
