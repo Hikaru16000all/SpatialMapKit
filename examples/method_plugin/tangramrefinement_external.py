@@ -124,6 +124,7 @@ def inspect(spatial_path, reference_path, celltype_col, output, budget,
                 "annotation_source": annotation_source,
                 "frozen_features": frozen_features,
                 "estimated_working_bytes": estimate, "estimate_not_measured": True,
+                "estimated_output_upper_bound_bytes": int(output_upper_bound),
                 "truth_input_used": False, **resources}
     finally:
         spatial_meta.file.close()
@@ -317,7 +318,7 @@ def main():
                          args.output, budget, args.reference_annotations)
     if args.preflight_only:
         summary = {key: value for key, value in inspection.items()
-                   if key not in {"spatial_ids", "reference_ids", "features"}}
+                   if key not in {"spatial_ids", "reference_ids", "features", "frozen_features"}}
         summary.update(spatial_cells=inspection["n_spatial"],
             reference_cells=inspection["n_reference"], feature_count=len(inspection["features"]))
         print(json.dumps(summary, ensure_ascii=False, indent=2))
