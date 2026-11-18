@@ -9,19 +9,42 @@ from importlib.metadata import version
 import argparse
 import importlib
 import json
+import os
 from pathlib import Path
+import psutil
+import shutil
+import subprocess
 import sys
 import time
+
+PROJECT_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(PROJECT_SRC) not in sys.path:
+    sys.path.insert(0, str(PROJECT_SRC))
 
 import anndata as ad
 import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
+from spatialmapkit.data import matrix_storage
+from spatialmapkit.errors import ResourceLimit
+from spatialmapkit import __version__ as spatialmapkit_version
+from spatialmapkit.resources import Budget, preflight
 from spatialmapkit.score_io import write_score_graph
+from spatialmapkit.workflow import write_json
 
 
 CELINK_VERSION = "0.1.5"
+
+
+def project_source_identity():
+    root = PROJECT_SRC.parent
+    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True, capture_output=True, text=True).stdout.strip()
+    dirty = bool(subprocess.run(["git", "-C", str(root), "status", "--porcelain"],
+        check=True, capture_output=True, text=True).stdout.strip())
+    return {"spatialmapkit_version": spatialmapkit_version,
+        "spatialmapkit_commit": commit, "spatialmapkit_worktree_dirty": dirty}
 
 
 def load_celink():
@@ -96,7 +119,43 @@ def export_score_graph(graph_dir, transport, spatial_ids, reference_ids, feature
     return int(len(rows))
 
 
-def run(spatial_path, reference_path, output_dir, max_working_bytes):
+def inspect_inputs(spatial_path, reference_path, output_dir, budget):
+    spatial_path, reference_path = Path(spatial_path).resolve(), Path(reference_path).resolve()
+    output_dir = Path(output_dir)
+    if (not spatial_path.is_file() or not reference_path.is_file() or output_dir.exists()
+            or not output_dir.parent.is_dir()):
+        raise ValueError("both H5AD inputs must exist and output must be new under an existing directory")
+    spatial_info, reference_info = matrix_storage(str(spatial_path)), matrix_storage(str(reference_path))
+    spatial = ad.read_h5ad(spatial_path, backed="r")
+    reference = ad.read_h5ad(reference_path, backed="r")
+    try:
+        if not spatial.obs_names.is_unique or not reference.obs_names.is_unique:
+            raise ValueError("CelLink inputs require unique frozen cell IDs")
+        if not spatial.var_names.is_unique or not reference.var_names.is_unique:
+            raise ValueError("CelLink inputs require unique frozen feature IDs")
+        if "spatial" not in spatial.obsm:
+            raise ValueError("spatial input lacks its registered coordinate axis")
+        coordinates = np.asarray(spatial.obsm["spatial"], dtype=np.float64)
+        if coordinates.shape != (spatial.n_obs, 2) or not np.isfinite(coordinates).all():
+            raise ValueError("spatial coordinate axis must be finite n_obs × 2")
+        reference_features = set(reference.var_names.astype(str))
+        features = [str(feature) for feature in spatial.var_names if str(feature) in reference_features]
+        if len(features) < 2:
+            raise ValueError("fewer than two exact shared mapping features")
+        estimated_bytes = estimate_working_bytes(spatial, reference, len(features))
+    finally:
+        spatial.file.close()
+        reference.file.close()
+    resources = preflight(estimated_bytes, budget, output_dir.parent)
+    if estimated_bytes > resources["available_memory_bytes"] * 0.5:
+        raise ResourceLimit("CelLink estimate must leave at least half of currently available memory free")
+    return {"target_count": int(spatial_info["shape"][0]),
+        "reference_count": int(reference_info["shape"][0]), "feature_count": len(features),
+        "estimated_working_bytes": int(estimated_bytes), "estimate_not_measured": True,
+        "truth_input_used": False, **resources}
+
+
+def produce(spatial_path, reference_path, output_dir, max_working_bytes):
     output_dir = Path(output_dir)
     if output_dir.exists():
         raise FileExistsError(output_dir)
@@ -112,16 +171,14 @@ def run(spatial_path, reference_path, output_dir, max_working_bytes):
         raise ValueError("CelLink inputs require unique frozen feature IDs")
     if "spatial" not in spatial.obsm:
         raise ValueError("spatial input lacks its registered coordinate axis")
-    coordinates = np.asarray(spatial.obsm["spatial"], dtype=np.float64)
-    if coordinates.shape != (spatial.n_obs, 2) or not np.isfinite(coordinates).all():
-        raise ValueError("spatial coordinate axis must be finite n_obs × 2")
     reference_features = set(reference.var_names.astype(str))
     features = [str(feature) for feature in spatial.var_names if str(feature) in reference_features]
-    if len(features) < 2:
-        raise ValueError("fewer than two exact shared mapping features")
     estimated_bytes = estimate_working_bytes(spatial, reference, len(features))
     if estimated_bytes > max_working_bytes:
         raise MemoryError(f"conservative complete-support estimate {estimated_bytes} exceeds declared cap")
+    coordinates = np.asarray(spatial.obsm["spatial"], dtype=np.float64)
+    if coordinates.shape != (spatial.n_obs, 2) or not np.isfinite(coordinates).all():
+        raise ValueError("spatial coordinate axis must be finite n_obs × 2")
 
     # Strip annotations so the pinned method uses its native no-cell-type UOT
     # branch. Normalize only the frozen mapping feature axes; held-out features
@@ -163,9 +220,11 @@ def run(spatial_path, reference_path, output_dir, max_working_bytes):
     support = validate_transport(transport)
     output_dir.mkdir(parents=True)
     graph_dir = output_dir / "score_graph"
+    project_identity = project_source_identity()
     environment = {"python": sys.version.split()[0], "scanpy": sc.__version__,
             "anndata": ad.__version__, "cellink_luo": CELINK_VERSION,
-            "source_import_compatibility_shim": "fail-fast unused cosine_distance" if shim_used else "none"}
+            "source_import_compatibility_shim": "fail-fast unused cosine_distance" if shim_used else "none",
+            **project_identity}
     edge_count = export_score_graph(graph_dir, transport,
         spatial.obs_names.astype(str).tolist(), reference.obs_names.astype(str).tolist(),
         features, environment, parameters)
@@ -174,28 +233,141 @@ def run(spatial_path, reference_path, output_dir, max_working_bytes):
         "mapping_output_type": "native_soft_transport_score_graph",
         "truth_input_used": False, "target_count": int(spatial.n_obs),
         "reference_count": int(reference.n_obs), "feature_count": len(features),
+        **project_identity,
         "transport_shape": list(transport.shape), "native_support": support,
         "supported_edge_count": edge_count,
         "estimated_complete_support_working_bytes": int(estimated_bytes),
         "declared_working_bytes": int(max_working_bytes),
         "elapsed_seconds": time.monotonic() - started,
         "project_decoder": "exact spot-capacity decoder; changes native soft/unbalanced semantics"}
-    (output_dir / "producer_report.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    write_json(output_dir / "producer_report.json", report)
     return report
+
+
+def _attach_supervisor_record(report_path, record):
+    report_path = Path(report_path)
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report["supervisor"] = record
+    with report_path.open("w", encoding="utf-8") as stream:
+        json.dump(report, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.write("\n")
+    return report
+
+
+def supervise(config):
+    output = Path(config["output"]).resolve()
+    budget = Budget(**config["producer_budget"])
+    inspection = inspect_inputs(config["spatial"], config["reference"], output, budget)
+    snapshot = output.with_name(output.name + ".submitted.json")
+    log_path = output.with_name(output.name + ".worker.log")
+    status_path = output.with_name(output.name + ".supervisor.json")
+    worker_config = output.with_name(output.name + ".worker-config.json")
+    write_json(snapshot, {"operation": "celink_external_producer", "config": config,
+        "preflight": inspection})
+    write_json(worker_config, config)
+    env = os.environ.copy()
+    env.update({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1", "NUMBA_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+    start_time, peak = time.monotonic(), 0
+    with log_path.open("x", encoding="utf-8") as log:
+        process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()),
+            "--worker-config", str(worker_config)], stdout=log, stderr=subprocess.STDOUT, env=env)
+    root = psutil.Process(process.pid)
+    affinity = None
+    try:
+        if root.cpu_affinity():
+            affinity = root.cpu_affinity()[:budget.threads]
+            root.cpu_affinity(affinity)
+    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+        affinity = None
+    reason = None
+    while process.poll() is None:
+        rss = 0
+        try:
+            for item in [root] + root.children(recursive=True):
+                try:
+                    rss += item.memory_info().rss
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+        except psutil.NoSuchProcess:
+            pass
+        peak = max(peak, rss)
+        elapsed = time.monotonic() - start_time
+        output_bytes = sum(item.stat().st_size for item in output.rglob("*") if item.is_file()) if output.exists() else 0
+        if rss > budget.memory_gib * 1024**3:
+            reason = "process-tree RSS exceeded declared memory budget"
+        elif elapsed > budget.timeout_seconds:
+            reason = "wall time exceeded declared timeout"
+        elif output_bytes > budget.max_output_gib * 1024**3:
+            reason = "producer outputs exceeded declared output budget"
+        elif shutil.disk_usage(output.parent).free < budget.disk_gib * 1024**3:
+            reason = "free disk fell below declared reserve"
+        if reason:
+            for child in reversed(root.children(recursive=True)):
+                try:
+                    child.kill()
+                except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+                    pass
+            try:
+                root.kill()
+            except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+                pass
+            process.wait()
+            break
+        time.sleep(0.2)
+    output_bytes = sum(item.stat().st_size for item in output.rglob("*") if item.is_file()) if output.exists() else 0
+    report_path = output / "producer_report.json"
+    if not reason and process.returncode == 0 and not report_path.is_file():
+        reason = "worker exited successfully without a producer report"
+    record = {"worker_exit_code": process.returncode,
+        "sampled_peak_tree_rss_bytes": peak, "sample_interval_seconds": 0.2,
+        "wall_seconds": time.monotonic() - start_time, "termination_reason": reason,
+        "worker_log": str(log_path), "output_bytes": output_bytes,
+        "cpu_affinity": affinity,
+        "cpu_affinity_status": "enforced" if affinity else "unavailable"}
+    write_json(status_path, record)
+    if reason or process.returncode != 0:
+        write_json(output.with_name(output.name + ".failure.json"), {
+            "status": "failed", "reason": reason or "worker_nonzero_exit",
+            "worker_exit_code": process.returncode, "log": str(log_path),
+            "preflight": inspection})
+    if report_path.is_file():
+        _attach_supervisor_record(report_path, record)
+    if reason or process.returncode != 0:
+        raise RuntimeError(reason or f"CelLink producer worker exited with code {process.returncode}")
+    return json.loads(report_path.read_text(encoding="utf-8"))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spatial", required=True, type=Path)
-    parser.add_argument("--reference", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--max-working-gib", type=float, required=True)
+    parser.add_argument("--spatial", type=Path)
+    parser.add_argument("--reference", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--memory-gib", type=float, default=48)
+    parser.add_argument("--disk-gib", type=float, default=20)
+    parser.add_argument("--timeout-seconds", type=int, default=86400)
+    parser.add_argument("--max-output-gib", type=float, default=15)
+    parser.add_argument("--worker-config", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if not np.isfinite(args.max_working_gib) or args.max_working_gib <= 0:
-        parser.error("--max-working-gib must be finite and positive")
-    print(json.dumps(run(args.spatial, args.reference, args.output,
-        int(args.max_working_gib * 1024**3)), ensure_ascii=False, indent=2), flush=True)
+    if args.worker_config:
+        config = json.loads(args.worker_config.read_text(encoding="utf-8"))
+        produce(config["spatial"], config["reference"], config["output"],
+            int(config["producer_budget"]["memory_gib"] * 1024**3))
+        return
+    if any(value is None for value in (args.spatial, args.reference, args.output)):
+        parser.error("--spatial, --reference, and --output are required")
+    if not np.isfinite(args.memory_gib) or min(args.memory_gib, args.disk_gib, args.max_output_gib) <= 0:
+        parser.error("resource limits must be finite and positive")
+    if args.timeout_seconds < 1:
+        parser.error("--timeout-seconds must be positive")
+    producer_budget = Budget(memory_gib=args.memory_gib, disk_gib=args.disk_gib,
+        threads=1, timeout_seconds=args.timeout_seconds, max_output_gib=args.max_output_gib)
+    config = {"spatial": str(args.spatial.resolve()), "reference": str(args.reference.resolve()),
+        "output": str(args.output.resolve()), "producer_budget": {
+            "memory_gib": producer_budget.memory_gib, "disk_gib": producer_budget.disk_gib,
+            "threads": producer_budget.threads, "timeout_seconds": producer_budget.timeout_seconds,
+            "max_output_gib": producer_budget.max_output_gib}}
+    print(json.dumps(supervise(config), ensure_ascii=False, indent=2), flush=True)
 
 
 if __name__ == "__main__":

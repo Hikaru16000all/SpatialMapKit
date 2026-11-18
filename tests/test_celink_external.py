@@ -3,17 +3,23 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import anndata as ad
 import numpy as np
+import pandas as pd
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from examples.method_plugin.celink_external import (
     estimate_working_bytes,
     export_score_graph,
+    inspect_inputs,
     restore_transport_axes,
     validate_transport,
 )
 from spatialmapkit.matching import assign_spots
+from spatialmapkit.errors import ResourceLimit
+from spatialmapkit.resources import Budget
 from spatialmapkit.score_io import read_score_graph
 
 
@@ -44,6 +50,38 @@ class CelLinkExternalTests(unittest.TestCase):
         method = 8 * (4 * 5 + 2 * 3 + 3 * 2 * 4 + 2 * 5 + 2 * 3 + 4 * 3)
         expected = method + 24 * 2 * 4 + 2 * 1024**3
         self.assertEqual(estimate_working_bytes(target, reference, 3), expected)
+
+    def test_producer_preflight_checks_axes_and_preserves_memory_reserve(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output_parent = root / "case"
+            output_parent.mkdir()
+            spatial = ad.AnnData(np.ones((2, 2)),
+                obs=pd.DataFrame(index=["s1", "s2"]),
+                var=pd.DataFrame(index=["g1", "g2"]))
+            spatial.obsm["spatial"] = np.asarray([[0.0, 0.0], [1.0, 1.0]])
+            reference = ad.AnnData(np.ones((3, 2)),
+                obs=pd.DataFrame(index=["r1", "r2", "r3"]),
+                var=pd.DataFrame(index=["g1", "g2"]))
+            spatial_path, reference_path = root / "spatial.h5ad", root / "reference.h5ad"
+            spatial.write_h5ad(spatial_path)
+            reference.write_h5ad(reference_path)
+            output = output_parent / "producer"
+            budget = Budget(memory_gib=8, disk_gib=1, threads=1,
+                timeout_seconds=60, max_output_gib=1)
+            with patch("examples.method_plugin.celink_external.preflight",
+                       return_value={"available_memory_bytes": 8 * 1024**3,
+                                     "free_disk_bytes": 8 * 1024**3}):
+                result = inspect_inputs(spatial_path, reference_path, output, budget)
+            with patch("examples.method_plugin.celink_external.preflight",
+                       return_value={"available_memory_bytes": 3 * 1024**3,
+                                     "free_disk_bytes": 8 * 1024**3}):
+                with self.assertRaises(ResourceLimit):
+                    inspect_inputs(spatial_path, reference_path, output, budget)
+            self.assertEqual(result["target_count"], 2)
+            self.assertEqual(result["reference_count"], 3)
+            self.assertEqual(result["feature_count"], 2)
+            self.assertTrue(result["estimate_not_measured"])
 
     def test_native_transport_graph_runs_through_exact_capacity_decoder(self):
         transport = np.asarray([[0.1, 0.8, 0.1], [0.9, 0.1, 0.1]])

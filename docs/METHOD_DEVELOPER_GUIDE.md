@@ -98,14 +98,21 @@ The producer validates CytoSPACE's hard assignment against the exact unique samp
 
 `examples/method_plugin/celink_external.py` adapts CelLink 0.1.5 for the frozen DBiT-Plus RNA `spot_capacity` candidate in `examples/benchmark/dbitplus_spot_rna_holdout_celink_v1.json`. Candidate review order comes from the incomplete external `main15_cap4` benchmark: CelLink ranked first of four on CAROTID P1 (ARI 0.264447) and second on P3 (0.301643). That evidence prioritizes a task-fit trial; it does not qualify CelLink or establish expected DBiT-Plus performance. The method uses a separately locked GPL-3.0 environment because the bundled upstream license conflicts with its MIT package classifier. Do not bundle the upstream package.
 
-Run the producer only after confirming that its frozen split paths are present, the new output path does not exist, no shared heavy job is running, and a fresh remote resource check supports the declared cap. The current adapter exports every positive native UOT transport edge and refuses to truncate support. It strips annotations, normalizes only the frozen mapping features with CP10K/log1p, and uses the upstream `corr` route. The RNA-to-RNA application and the project's exact capacity decoder both change the scope or semantics of the upstream method, so label the result **CelLink 0.1.5, 经改编**. This candidate config reserves 48 GiB for each producer and mapping operation; the current complete-support preflight is a static bound, not a measured peak-memory result.
+Run the producer only after confirming that its frozen split paths are present, the new output path does not exist, no shared heavy job is running, and a fresh remote resource check supports the declared cap. The producer preflight enforces its static working-set estimate, disk reserve and a minimum 50% free-memory reserve; its outer process samples the complete process tree and stops on memory, disk, output-size or wall-time limits. The current adapter exports every positive native UOT transport edge and refuses to truncate support. It strips annotations, normalizes only the frozen mapping features with CP10K/log1p, and uses the upstream `corr` route. The RNA-to-RNA application and the project's exact capacity decoder both change the scope or semantics of the upstream method, so label the result **CelLink 0.1.5, 经改编**. This candidate config reserves 48 GiB and one CPU for each producer and mapping operation; the current complete-support preflight is a static bound, not a measured peak-memory result.
 
 ```bash
-python examples/method_plugin/celink_external.py \
+uv venv /data/linzishu/spatialmapkit/environments/celink-linux-py312 --python 3.12
+uv pip sync --python /data/linzishu/spatialmapkit/environments/celink-linux-py312/bin/python \
+  environments/celink-linux-py312.lock
+mkdir -p outputs/dbitplus_spot_rna_holdout_celink_v1
+tmux new-session -d -s celink_dbitplus_v1 "/data/linzishu/spatialmapkit/environments/celink-linux-py312/bin/python examples/method_plugin/celink_external.py \
   --spatial outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad \
   --reference outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad \
   --output outputs/dbitplus_spot_rna_holdout_celink_v1/producer \
-  --max-working-gib 48
+  --memory-gib 48 --disk-gib 20 --timeout-seconds 86400 --max-output-gib 15 > outputs/dbitplus_spot_rna_holdout_celink_v1/producer-supervisor.log 2>&1"
+tmux has-session -t celink_dbitplus_v1
+# After the tmux session ends:
+cat outputs/dbitplus_spot_rna_holdout_celink_v1/producer.supervisor.json
 spatialmapkit inspect examples/benchmark/dbitplus_spot_rna_holdout_celink_v1.json
 spatialmapkit submit examples/benchmark/dbitplus_spot_rna_holdout_celink_v1.json \
   --operation mapping --job-directory outputs/dbitplus_spot_rna_holdout_celink_v1/mapping_job
