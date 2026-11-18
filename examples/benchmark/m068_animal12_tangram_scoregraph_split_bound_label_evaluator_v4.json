@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "partition": "test",
+  "cases": [
+    {
+      "case_id": "tangram_score_graph",
+      "dataset_id": "M068_animal12_animal_held_out",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/m068_animal12_tangram_scoregraph_run_v2",
+      "label_truth": "/data/linzishu/spatialmapkit/data/m068_merfish_v1/evaluator/animal12_annotation_truth_v1.json",
+      "label_truth_memory_mib": 512,
+      "mapping_memory_mib": 512,
+      "split_manifest": "/data/linzishu/spatialmapkit/source/examples/benchmark/m068_animal_split_v1.json",
+      "unit_id": "spatial_12"
+    }
+  ]
+}
