@@ -1,6 +1,6 @@
 # M068 animal-12 Tangram held-out RNA results
 
-Status: completed as one case-specific `cell_unique` modality-recovery evaluation. Under the project-level route review dated 2026-11-19, Tangram with the disclosed project decoder is qualified for measured RNA recovery on this named case only. Its global method status remains experimental.
+Status: completed as one case-specific `cell_unique` modality-recovery evaluation. Under the project-level route review dated 2026-11-18, Tangram with the disclosed project decoder is qualified for measured RNA recovery on this named case only. Its global method status remains experimental.
 
 ## Frozen split and mapping
 
