@@ -70,6 +70,21 @@ The intervals overlap substantially and Pearson's median is close to the single 
 
 The paired-reference audit/preparation outputs and Pearson/Tangram mapping configs record package `0.1.0.dev1`, source commit `556c86ccffc53bb49353ae1a56347a5ec04b4d89`, and `worktree_dirty: true`. These runs remain exploratory evidence and do not qualify as clean-checkout or release acceptance. Reconcile and commit the relevant source changes before repeating only the affected checks under a clean worktree; declare the replay budget before submitting any mapping run.
 
+## Selected-reference permutation-null evaluation (2026-11-18)
+
+The saved Pearson and clean-Tangram transferred protein predictions were evaluated without rerunning mapping, using the same frozen 10,000-cell subquery, 37 target-label panel, 82 supported spatial bins and per-cell `log1p` CLR transform. For each null replicate, the selected reference protein rows were uniformly permuted across the fixed query IDs before the evaluator read measured spatial protein. This preserves the selected reference pool and paired measurements while breaking their spatial association. Prediction assignments and all 99 null assignments were frozen before evaluator protein values were loaded. Both runs used NumPy PCG64 seed `20261118`; scores are medians over the common 37-target axis.
+
+| Route | Observed median Spearman | Permutation-null q95 | Empirical upper-tail p | Decision on this subquery |
+|---|---:|---:|---:|---|
+| Pearson | 0.04265 | 0.04625 | 0.08 | Does not exceed the frozen null threshold. |
+| Tangram, 20 epochs | −0.00243 | 0.04055 | 0.50 | Does not exceed the frozen null threshold. |
+
+The 99-replicate test does not support a detectable spatial protein-pattern association for either route on this fixed case. It does not establish per-cell identity, clone equivalence, whole-chip performance or independent-source generalization. The original single-seed random control remains a separate result; the permutation analysis supplies a conditional null rather than replacing that control. The observed medians reproduce the earlier evaluator values up to rounding, and the original per-target table remains applicable.
+
+Both registered evaluator jobs completed with worker exit code 0, one CPU affinity enforced, no budget termination and the declared 4 GiB memory/1 GiB disk/1,800-second timeout budgets. Pearson used 7.90 seconds, sampled peak process-tree RSS 191,602,688 bytes and wrote 1,477,769 bytes. Tangram used 11.33 seconds, sampled peak process-tree RSS 191,672,320 bytes and wrote 2,407,923 bytes. The clean evaluation worktree commit was `ae8bc6807cdd3079c8c51df9f2fd8d0d076224e0` (`worktree_dirty: false`; NumPy 2.0.2, SciPy 1.14.1, AnnData 0.11.1, psutil 7.0.0).
+
+Machine-readable evaluation reports are `/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/pearson_spatial_protein_permutation99_20261118_v1/evaluation.json` and `/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v2/tangram_spatial_protein_permutation99_20261118_v1/evaluation.json`. Supervised job records are under `/data/linzishu/spatialmapkit/jobs/a02677b5_protein_pattern_null99_pearson_20261118/` and `/data/linzishu/spatialmapkit/jobs/a02677b5_protein_pattern_null99_tangram_20261118/`.
+
 Machine-readable reports:
 
 - Pearson: `/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/pearson_spatial_protein_evaluation_retry2_v1/evaluation.json`
