@@ -265,9 +265,16 @@ def supervise(config):
     write_json(snapshot, {"operation": "celink_external_producer", "config": config,
         "preflight": inspection})
     write_json(worker_config, config)
+    runtime_root = PROJECT_SRC.parent / "runtime" / "celink-linux-py312"
+    runtime_dirs = {"TMPDIR": runtime_root / "tmp",
+        "MPLCONFIGDIR": runtime_root / "matplotlib",
+        "NUMBA_CACHE_DIR": runtime_root / "numba-cache"}
+    for directory in runtime_dirs.values():
+        directory.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env.update({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
-        "MKL_NUM_THREADS": "1", "NUMBA_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+        "MKL_NUM_THREADS": "1", "NUMBA_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1",
+        **{key: str(value) for key, value in runtime_dirs.items()}})
     start_time, peak = time.monotonic(), 0
     with log_path.open("x", encoding="utf-8") as log:
         process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()),

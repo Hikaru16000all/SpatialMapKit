@@ -101,11 +101,13 @@ The producer validates CytoSPACE's hard assignment against the exact unique samp
 Run the producer only after confirming that its frozen split paths are present, the new output path does not exist, no shared heavy job is running, and a fresh remote resource check supports the declared cap. The producer preflight enforces its static working-set estimate, disk reserve and a minimum 50% free-memory reserve; its outer process samples the complete process tree and stops on memory, disk, output-size or wall-time limits. The current adapter exports every positive native UOT transport edge and refuses to truncate support. It strips annotations, normalizes only the frozen mapping features with CP10K/log1p, and uses the upstream `corr` route. The RNA-to-RNA application and the project's exact capacity decoder both change the scope or semantics of the upstream method, so label the result **CelLink 0.1.5, 经改编**. This candidate config reserves 48 GiB and one CPU for each producer and mapping operation; the current complete-support preflight is a static bound, not a measured peak-memory result.
 
 ```bash
-uv venv /data/linzishu/spatialmapkit/environments/celink-linux-py312 --python 3.12
-uv pip sync --python /data/linzishu/spatialmapkit/environments/celink-linux-py312/bin/python \
+uv venv /data/linzishu/spatialmapkit/runtime/celink-linux-py312 --python 3.12
+mkdir -p /data/linzishu/spatialmapkit/runtime/uv-cache
+UV_CACHE_DIR=/data/linzishu/spatialmapkit/runtime/uv-cache uv pip sync \
+  --python /data/linzishu/spatialmapkit/runtime/celink-linux-py312/bin/python \
   environments/celink-linux-py312.lock
 mkdir -p outputs/dbitplus_spot_rna_holdout_celink_v1
-tmux new-session -d -s celink_dbitplus_v1 "/data/linzishu/spatialmapkit/environments/celink-linux-py312/bin/python examples/method_plugin/celink_external.py \
+tmux new-session -d -s celink_dbitplus_v1 "/data/linzishu/spatialmapkit/runtime/celink-linux-py312/bin/python examples/method_plugin/celink_external.py \
   --spatial outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad \
   --reference outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad \
   --output outputs/dbitplus_spot_rna_holdout_celink_v1/producer \
