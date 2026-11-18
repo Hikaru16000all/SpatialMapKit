@@ -9,6 +9,7 @@ from spatialmapkit import list_platforms
 from spatialmapkit.api import list_datasets, list_methods, list_tasks
 from spatialmapkit.cli import main as cli_main
 from spatialmapkit.mcp_server import MappingTools, serve
+from spatialmapkit.operations import OPERATIONS
 from spatialmapkit.registry import audit_dataset_paths
 
 
@@ -63,6 +64,14 @@ def test_mcp_rejects_path_escape_and_unknown_arguments(tmp_path):
         api.confined("../outside")
     with pytest.raises(ContractError, match="schema"):
         api.call("list_methods", {"shell": "anything"})
+
+
+def test_mcp_python_interface_returns_shared_api_and_registered_operations(tmp_path):
+    result = MappingTools(tmp_path).call("python_interface", {})
+
+    assert result["module"] == "spatialmapkit.api"
+    assert set(result["functions"]) == {"inspect_operation", "run_operation", "submit_operation"}
+    assert result["registered_operations"] == list(OPERATIONS)
 
 
 def test_mcp_inspection_rejects_missing_optional_method_runtime(tmp_path, monkeypatch):

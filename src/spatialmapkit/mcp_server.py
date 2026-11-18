@@ -87,6 +87,16 @@ class MappingTools:
             return dataset_catalog()
         if name == "list_platforms":
             return platform_catalog()
+        if name == "python_interface":
+            return {
+                "module": "spatialmapkit.api",
+                "functions": {
+                    "inspect_operation": "inspect_operation(config_path, operation='mapping')",
+                    "run_operation": "run_operation(config_path, operation='mapping')",
+                    "submit_operation": "submit_operation(config_path, job_directory, operation='mapping')",
+                },
+                "registered_operations": list(OPERATIONS),
+            }
         if name == "get_job_status":
             from .jobs import job_status
             directory = self.confined(arguments["job_directory"])
