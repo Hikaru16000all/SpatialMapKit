@@ -54,6 +54,20 @@ def select_cpu_affinity(available_cpus, threads):
     return selected
 
 
+def record_launch_failure(output, status_path, log_path, inspection, reason,
+                          *, worker_exit_code=None, affinity=None):
+    record = {"worker_exit_code": worker_exit_code,
+        "sampled_peak_tree_rss_bytes": 0, "sample_interval_seconds": 0.2,
+        "wall_seconds": 0.0, "termination_reason": reason,
+        "worker_log": str(log_path), "output_bytes": 0,
+        "cpu_affinity": affinity or [], "cpu_affinity_status": "not_enforced"}
+    write_json(status_path, record)
+    write_json(Path(output).with_name(Path(output).name + ".failure.json"), {
+        "status": "failed", "reason": reason, "worker_exit_code": worker_exit_code,
+        "log": str(log_path), "preflight": inspection})
+    return record
+
+
 def load_celink():
     if version("cellink-luo") != CELINK_VERSION:
         raise RuntimeError(f"this producer requires cellink-luo=={CELINK_VERSION}")
@@ -283,18 +297,32 @@ def supervise(config):
         "MKL_NUM_THREADS": "1", "NUMBA_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1",
         **{key: str(value) for key, value in runtime_dirs.items()}})
     start_time, peak = time.monotonic(), 0
-    controller = psutil.Process()
-    original_affinity = controller.cpu_affinity()
-    affinity = select_cpu_affinity(original_affinity, budget.threads)
-    controller.cpu_affinity(affinity)
-    with log_path.open("x", encoding="utf-8") as log:
-        try:
+    try:
+        controller = psutil.Process()
+        affinity = select_cpu_affinity(controller.cpu_affinity(), budget.threads)
+        controller.cpu_affinity(affinity)
+    except (psutil.Error, OSError, ResourceLimit) as exc:
+        record_launch_failure(output, status_path, log_path, inspection,
+            f"CPU affinity could not be enforced: {exc}")
+        raise ResourceLimit("CPU affinity could not be enforced; CelLink worker was not started") from exc
+    try:
+        with log_path.open("x", encoding="utf-8") as log:
             process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()),
                 "--worker-config", str(worker_config)], stdout=log, stderr=subprocess.STDOUT, env=env)
-        finally:
-            controller.cpu_affinity(original_affinity)
-    root = psutil.Process(process.pid)
-    if root.cpu_affinity() != affinity:
+    except OSError as exc:
+        record_launch_failure(output, status_path, log_path, inspection,
+            f"CelLink worker launch failed: {exc}", affinity=affinity)
+        raise RuntimeError("CelLink worker launch failed") from exc
+    try:
+        root = psutil.Process(process.pid)
+        inherited_affinity = root.cpu_affinity()
+    except (psutil.Error, OSError) as exc:
+        worker_exit_code = process.wait()
+        record_launch_failure(output, status_path, log_path, inspection,
+            f"worker exited before CPU affinity verification: {exc}",
+            worker_exit_code=worker_exit_code, affinity=affinity)
+        raise RuntimeError("worker exited before CPU affinity verification") from exc
+    if inherited_affinity != affinity:
         for child in root.children(recursive=True):
             try:
                 child.kill()
@@ -304,7 +332,10 @@ def supervise(config):
             root.kill()
         except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
             pass
-        process.wait()
+        worker_exit_code = process.wait()
+        record_launch_failure(output, status_path, log_path, inspection,
+            "worker did not inherit the declared CPU affinity",
+            worker_exit_code=worker_exit_code, affinity=affinity)
         raise ResourceLimit("worker did not inherit the declared CPU affinity")
     reason = None
     while process.poll() is None:

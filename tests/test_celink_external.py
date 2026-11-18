@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 import tempfile
 import unittest
+import json
 
 import anndata as ad
 import numpy as np
@@ -14,6 +15,7 @@ from examples.method_plugin.celink_external import (
     estimate_working_bytes,
     export_score_graph,
     inspect_inputs,
+    record_launch_failure,
     restore_transport_axes,
     select_cpu_affinity,
     validate_transport,
@@ -58,6 +60,20 @@ class CelLinkExternalTests(unittest.TestCase):
             select_cpu_affinity([], 1)
         with self.assertRaises(ResourceLimit):
             select_cpu_affinity([2], 2)
+
+    def test_supervisor_records_cpu_launch_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory)
+            output = parent / "producer"
+            status = parent / "producer.supervisor.json"
+            log = parent / "producer.worker.log"
+            record_launch_failure(output, status, log, {"truth_input_used": False},
+                "CPU affinity unavailable")
+            record = json.loads(status.read_text(encoding="utf-8"))
+            failure = json.loads((parent / "producer.failure.json").read_text(encoding="utf-8"))
+            self.assertEqual(record["termination_reason"], "CPU affinity unavailable")
+            self.assertEqual(record["cpu_affinity_status"], "not_enforced")
+            self.assertEqual(failure["status"], "failed")
 
     def test_producer_preflight_checks_axes_and_preserves_memory_reserve(self):
         with tempfile.TemporaryDirectory() as directory:
