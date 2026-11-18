@@ -57,14 +57,15 @@ REFINEMENT_PARAMETERS = {
 
 
 def inspect(spatial_path, reference_path, celltype_col, output, budget,
-            reference_annotations=None):
+            reference_annotations=None, allow_worker_artifacts=False):
     spatial_path, reference_path = Path(spatial_path).resolve(), Path(reference_path).resolve()
     annotation_path = Path(reference_annotations).resolve() if reference_annotations else None
     output = Path(output).resolve()
     if (not spatial_path.is_file() or not reference_path.is_file() or output.exists()
             or not output.parent.is_dir()
-            or output.with_name(output.name + ".worker.log").exists()
-            or output.with_name(output.name + ".supervisor.json").exists()):
+            or (not allow_worker_artifacts and (
+                output.with_name(output.name + ".worker.log").exists()
+                or output.with_name(output.name + ".supervisor.json").exists()))):
         raise ValueError("inputs must exist and the new graph path must be under an existing directory")
     spatial_meta = ad.read_h5ad(spatial_path, backed="r")
     reference_meta = ad.read_h5ad(reference_path, backed="r")
@@ -327,7 +328,8 @@ def main():
     budget = Budget(args.memory_gib, args.disk_gib, args.threads,
                     args.timeout_seconds, args.max_output_gib)
     inspection = inspect(args.spatial, args.reference, args.celltype_col,
-                         args.output, budget, args.reference_annotations)
+                         args.output, budget, args.reference_annotations,
+                         allow_worker_artifacts=args.worker)
     if args.preflight_only:
         summary = {key: value for key, value in inspection.items()
                    if key not in {"spatial_ids", "reference_ids", "features", "frozen_features"}}
