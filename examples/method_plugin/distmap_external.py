@@ -94,20 +94,9 @@ def prepare_distmap_inputs(spatial, reference, *, scale_factor=REFERENCE_SCALE_F
     reference_counts = _dense_values(reference)
     if not np.equal(reference_counts, np.rint(reference_counts)).all():
         raise ValueError("DistMap reference input must contain raw integer-valued counts")
-    library_sizes = reference_counts.sum(axis=1)
-    if not np.isfinite(library_sizes).all() or (library_sizes <= 0).any():
-        raise ValueError("DistMap reference mapping-feature library sizes must be finite and positive")
     spatial_binary = (spatial_values > 0).astype(np.float64)
-    reference_normalized = np.log1p(reference_counts * (scale_factor / library_sizes[:, None]))
-    if not np.isfinite(reference_normalized).all():
-        raise ValueError("DistMap normalized reference values must be finite")
     features = np.asarray(reference.var_names, dtype=str)
     constant_query = np.ptp(spatial_binary, axis=0) == 0
-    thresholdable_reference = np.asarray([
-        np.ptp(column[column > 0]) > 0 if np.any(column > 0) else False
-        for column in reference_normalized.T
-    ])
-    incompatible = features[constant_query | ~thresholdable_reference]
     if excluded_features is None:
         excluded = []
     else:
@@ -118,16 +107,29 @@ def prepare_distmap_inputs(spatial, reference, *, scale_factor=REFERENCE_SCALE_F
         if len(expected_excluded) != len(excluded):
             raise ValueError("excluded_features contains IDs outside the frozen mapping feature axis")
         excluded = expected_excluded
+    keep = ~np.isin(features, excluded)
+    if keep.sum() < 3:
+        raise ValueError("DistMap requires at least three features after explicit exclusions")
+    reference_used = reference_counts[:, keep]
+    library_sizes = reference_used.sum(axis=1)
+    if not np.isfinite(library_sizes).all() or (library_sizes <= 0).any():
+        raise ValueError("DistMap reference mapping-feature library sizes must be finite and positive")
+    reference_normalized = np.log1p(reference_counts * (scale_factor / library_sizes[:, None]))
+    if not np.isfinite(reference_normalized).all():
+        raise ValueError("DistMap normalized reference values must be finite")
+    thresholdable_reference = np.asarray([
+        np.ptp(column[column > 0]) > 0 if np.any(column > 0) else False
+        for column in reference_normalized.T
+    ])
+    incompatible = features[constant_query | ~thresholdable_reference]
     if list(incompatible) != excluded:
         raise ValueError(
             "DistMap adaptive correlation thresholding requires variable spatial detections "
             "and at least two distinct positive reference values per mapping feature; "
             f"incompatible features: {incompatible.tolist()}; explicit exclusions: {excluded}"
         )
-    keep = ~np.isin(features, excluded)
-    if keep.sum() < 3:
-        raise ValueError("DistMap requires at least three features after explicit exclusions")
-    return spatial_binary[:, keep], reference_counts[:, keep], reference_normalized[:, keep], features[keep].tolist(), excluded
+    return (spatial_binary[:, keep], reference_used, reference_normalized[:, keep],
+        features[keep].tolist(), excluded)
 
 
 def _run_r(rscript, bridge, r_library, tmp_dir, upstream_dir, spatial_values,
@@ -221,7 +223,7 @@ def export_native_scores(score_path, graph, spatial_ids, reference_ids, features
         method_parameters={"quantiles": QUANTILES, "feature_ids": features,
             "spatial_binarization": "mapping-feature measurement > 0",
             "reference_normalization": "log1p(raw_count / mapping-feature library size * 10000)",
-            "normalization_feature_scope": "frozen mapping-only features; evaluator-only features excluded",
+            "normalization_feature_scope": "retained frozen mapping-only features after declared exclusions; evaluator-only features excluded",
             "predeclared_excluded_feature_ids": list(excluded_features or []),
             "support": "all query-reference pairs, including exponentiated MCC-zero pairs",
             "query_adaptive_threshold_selection": True}, model_assets={}, feature_ids=features)

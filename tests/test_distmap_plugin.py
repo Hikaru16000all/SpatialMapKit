@@ -68,14 +68,26 @@ def test_distmap_accepts_only_explicit_predeclared_incompatible_feature_exclusio
         obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=spatial.var.copy())
 
     query, raw, normalized, features, excluded = prepare_distmap_inputs(
-        spatial, reference, excluded_features=["g3", "g4"])
+        spatial, reference, scale_factor=10, excluded_features=["g3", "g4"])
 
     assert query.shape == (2, 3)
     assert raw.shape == normalized.shape == (3, 3)
     assert features == ["g1", "g2", "g5"]
     assert excluded == ["g3", "g4"]
+    assert normalized[0, 0] == pytest.approx(np.log1p(10 * 2 / 3))
+    assert normalized[2, 2] == pytest.approx(np.log1p(10 * 2 / 4))
     with pytest.raises(ValueError, match="incompatible features:.*g3"):
-        prepare_distmap_inputs(spatial, reference, excluded_features=["g2", "g4"])
+        prepare_distmap_inputs(spatial, reference, excluded_features=["g1", "g4"])
+
+
+def test_distmap_rechecks_reference_thresholds_after_excluded_features_set_library_size():
+    spatial = ad.AnnData(np.asarray([[0, 1, 0, 1], [1, 2, 1, 0]], dtype=np.float32),
+        obs=pd.DataFrame(index=["q1", "q2"]), var=pd.DataFrame(index=["g1", "g2", "g3", "g4"]))
+    reference = ad.AnnData(np.asarray([[1, 0, 1, 1], [2, 1, 2, 2]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1", "r2"]), var=spatial.var.copy())
+
+    with pytest.raises(ValueError, match="incompatible features:.*g1"):
+        prepare_distmap_inputs(spatial, reference, excluded_features=["g2"])
 
 
 def test_distmap_builds_spot_capacity_mapping_config_with_frozen_selectors(tmp_path):
