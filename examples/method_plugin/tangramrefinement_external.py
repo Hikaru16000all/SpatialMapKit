@@ -119,6 +119,8 @@ def inspect(spatial_path, reference_path, celltype_col, output, budget,
             raise ResourceLimit("estimate must leave at least half of current available memory free")
         return {"spatial_ids": spatial_meta.obs_names.astype(str).tolist(),
                 "reference_ids": reference_meta.obs_names.astype(str).tolist(),
+                "spatial_input": str(spatial_path), "reference_input": str(reference_path),
+                "reference_annotation_input": str(annotation_path) if annotation_path else None,
                 "features": features, "n_spatial": int(n_spatial),
                 "n_reference": int(n_reference), "celltype_col": celltype_col,
                 "annotation_source": annotation_source,
@@ -218,10 +220,14 @@ def produce(spatial_path, reference_path, output, inspection, source_root, sourc
             "cell-island loss; evaluator truth and capacity are not read. Exact capacity "
             "decoding remains a separate SpatialMapKit operation."),
         environment={"python": platform.python_version(), "torch": str(torch.__version__),
-            "anndata": version("anndata"), "spatialmapkit": version("spatialmapkit")},
+            "anndata": version("anndata"), "refined-tangram": version("refined-tangram"),
+            "spatialmapkit": version("spatialmapkit")},
         method_parameters={**REFINEMENT_PARAMETERS, "training_features": training_genes,
             "celltype_column": inspection["celltype_col"],
             "celltype_source": inspection["annotation_source"],
+            "spatial_input": inspection["spatial_input"],
+            "reference_expression_input": inspection["reference_input"],
+            "upstream_source_root": str(Path(source_root).resolve()),
             "source_evidence": source_evidence,
             "feature_matching": "exact shared IDs in spatial input order",
             "score_shape_spatial_by_reference": list(scores.shape)},
@@ -279,12 +285,18 @@ def supervise(args, inspection, budget):
                 break
             time.sleep(0.5)
         exit_code = process.wait()
+    preflight_summary = {key: value for key, value in inspection.items()
+        if key not in {"spatial_ids", "reference_ids", "features", "frozen_features"}}
+    preflight_summary.update(spatial_cells=inspection["n_spatial"],
+        reference_cells=inspection["n_reference"], feature_count=len(inspection["features"]))
     record = {"worker_exit_code": exit_code, "sampled_peak_tree_rss_bytes": peak_rss,
         "sample_interval_seconds": 0.5, "wall_seconds": time.monotonic() - started,
         "termination_reason": reason, "worker_log": str(log_path),
         "output_bytes": (sum(p.stat().st_size for p in output.rglob("*") if p.is_file())
             if output.exists() else 0), "budget": budget.__dict__,
-        "preflight": inspection}
+        "producer_source": {"script": str(Path(__file__).resolve()),
+            "upstream_source_root": str(Path(args.source_root).resolve()),
+            "upstream_commit": args.source_commit}, "preflight": preflight_summary}
     status_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
     if reason != "completed" or exit_code != 0:
         raise RuntimeError(f"TangramRefinement worker did not complete: {reason}; see {log_path}")
