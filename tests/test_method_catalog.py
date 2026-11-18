@@ -148,6 +148,16 @@ def test_slidetags_method_evidence_is_visible_with_subset_and_claim_limits():
                        if item["dataset_id"] == dataset_id)
     assert scvi_result["paired_atac"]["mean_detection_auroc"] == 0.51317
     assert "does not support a method recommendation" in scvi_result["claim"]
+    strict_case = scvi["case_evidence_by_task"]["cell_unique"][0]
+    assert strict_case["case_id"] == "strict_run3_rna_holdout_20261117"
+    assert strict_case["method_defined_features"] == 4398
+    assert strict_case["mean_pearson_common_features"] == 0.18202725040557835
+    assert strict_case["empirical_upper_tail_p"] == 0.01
+    assert "not identity accuracy" in strict_case["claim"]
+    strict_run = next(item for item in scvi["resource_evidence"]
+                      if item.get("case_id") == "strict_run3_rna_holdout_20261117")
+    assert strict_run["source_commit"] == "f73892f0656bd59fb893bf9333f85e8a73fb76ff"
+    assert strict_run["sampled_peak_tree_rss_bytes"] == 2066452480
 
 
 def test_slidetags_method_evidence_matches_across_python_cli_and_mcp():
@@ -171,4 +181,4 @@ def test_slidetags_method_evidence_matches_across_python_cli_and_mcp():
         profiles = [item for item in method.get("resource_evidence", [])
                     if item.get("dataset_id") == dataset_id]
         if method["id"] in {"pearson", "tangram", "scvi_latent"}:
-            assert len(profiles) == 1
+            assert len(profiles) == (2 if method["id"] == "scvi_latent" else 1)
