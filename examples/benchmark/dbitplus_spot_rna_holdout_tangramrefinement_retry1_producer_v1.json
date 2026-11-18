@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "method": "TangramRefinement-combi",
+  "spatialmapkit_commit": "39438a6",
+  "upstream": {
+    "package": "refined-tangram==0.1.0",
+    "commit": "5e9eae39cace605d0563563c6df1a49c11651abf",
+    "source_root": "/data/linzishu/spatialmapkit/software/tangramrefinement_5e9eae39/Tangram_Refinement_Strategies-5e9eae39cace605d0563563c6df1a49c11651abf",
+    "source_evidence": "pinned upstream ZIP; caller-declared commit, not Git-verified"
+  },
+  "inputs": {
+    "spatial": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad",
+    "reference_expression": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad",
+    "reference_annotations": "/data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
+    "celltype_column": "CellType",
+    "annotation_join": "exact complete reference-cell IDs; mapping annotations only, not evaluator truth"
+  },
+  "output": "/data/linzishu/spatialmapkit/outputs/dbitplus_tangramrefinement_combi_featureholdout_v1_retry1/score_graph",
+  "method_parameters": {
+    "mode": "cells",
+    "num_epochs": 1000,
+    "random_state": 50,
+    "lambda_d": 1.0,
+    "learning_rate": 0.72,
+    "lambda_g1": 0.99,
+    "lambda_g2": 0.0,
+    "lambda_neighborhood_g1": 0.96,
+    "lambda_ct_islands": 0.17,
+    "lambda_getis_ord": 0.71,
+    "lambda_r": 2.95e-10,
+    "lambda_l2": 1.0e-19,
+    "density_prior": "rna_count_based",
+    "device": "cpu",
+    "effective_density_prior_lambda_d": 1.0
+  },
+  "budget": {
+    "memory_gib": 32,
+    "disk_gib": 4,
+    "threads": 8,
+    "timeout_seconds": 86400,
+    "max_output_gib": 20
+  },
+  "truth_capacity_used": false,
+  "evaluator_truth_used": false,
+  "retry_rationale": "First attempt stopped before training because child preflight treated the supervisor-created worker log as stale. A narrow supervisor-mode check was fixed in commit 39438a6; this is the single targeted repair run, with the first failure preserved."
+}

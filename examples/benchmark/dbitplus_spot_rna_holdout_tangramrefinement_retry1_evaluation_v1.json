@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "dbitplus_spot_rna_holdout_tangramrefinement_retry1_evaluator_v1.json",
+  "output": "../../../outputs/dbitplus_tangramrefinement_combi_featureholdout_v1_retry1/evaluation",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 3,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 2
+  }
+}
