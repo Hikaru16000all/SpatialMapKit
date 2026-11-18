@@ -4,7 +4,8 @@ Example (run inside the pinned producer environment):
     python tangramrefinement_external.py SPATIAL.h5ad REFERENCE.h5ad SCORE_GRAPH \
         --source-root /path/to/extracted/upstream/source \
         --source-commit 5e9eae39cace605d0563563c6df1a49c11651abf \
-        --celltype-col cell_subclass
+        --celltype-col cell_subclass \
+        --reference-annotations REFERENCE_WITH_LABELS.h5ad
 
 The producer is separate from decoding: it runs the pinned combi variant in
 ``mode='cells'`` and exports every positive native cell-to-spot probability.
@@ -31,7 +32,6 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-import torch
 
 PROJECT_SRC = Path(__file__).resolve().parents[2] / "src"
 if str(PROJECT_SRC) not in sys.path:
@@ -56,8 +56,10 @@ REFINEMENT_PARAMETERS = {
 }
 
 
-def inspect(spatial_path, reference_path, celltype_col, output, budget):
+def inspect(spatial_path, reference_path, celltype_col, output, budget,
+            reference_annotations=None):
     spatial_path, reference_path = Path(spatial_path).resolve(), Path(reference_path).resolve()
+    annotation_path = Path(reference_annotations).resolve() if reference_annotations else None
     output = Path(output).resolve()
     if (not spatial_path.is_file() or not reference_path.is_file() or output.exists()
             or not output.parent.is_dir()
@@ -66,6 +68,7 @@ def inspect(spatial_path, reference_path, celltype_col, output, budget):
         raise ValueError("inputs must exist and the new graph path must be under an existing directory")
     spatial_meta = ad.read_h5ad(spatial_path, backed="r")
     reference_meta = ad.read_h5ad(reference_path, backed="r")
+    annotation_meta = ad.read_h5ad(annotation_path, backed="r") if annotation_path else None
     try:
         if (not spatial_meta.obs_names.is_unique or not reference_meta.obs_names.is_unique
                 or not spatial_meta.var_names.is_unique or not reference_meta.var_names.is_unique):
@@ -75,9 +78,19 @@ def inspect(spatial_path, reference_path, celltype_col, output, budget):
         coords = np.asarray(spatial_meta.obsm["spatial"], dtype=np.float64)
         if coords.shape != (spatial_meta.n_obs, 2) or not np.isfinite(coords).all():
             raise ValueError("spatial coordinates must be finite n_obs by 2")
-        if celltype_col not in reference_meta.obs:
-            raise ValueError(f"reference input lacks required annotation {celltype_col!r}")
-        labels = reference_meta.obs[celltype_col]
+        if annotation_meta is not None:
+            if not annotation_meta.obs_names.is_unique or celltype_col not in annotation_meta.obs:
+                raise ValueError("reference annotation source requires unique IDs and the declared label column")
+            if (len(annotation_meta.obs_names) != reference_meta.n_obs
+                    or set(annotation_meta.obs_names) != set(reference_meta.obs_names)):
+                raise ValueError("reference annotation source must cover the complete reference ID axis")
+            labels = annotation_meta.obs[celltype_col].reindex(reference_meta.obs_names)
+            annotation_source = str(annotation_path)
+        else:
+            if celltype_col not in reference_meta.obs:
+                raise ValueError("reference input lacks the required annotation; provide --reference-annotations")
+            labels = reference_meta.obs[celltype_col]
+            annotation_source = str(reference_path)
         if labels.isna().any() or (labels.astype(str).str.strip() == "").any():
             raise ValueError("reference cell-type annotation must be complete")
         ref_features = set(reference_meta.var_names.astype(str))
@@ -108,12 +121,15 @@ def inspect(spatial_path, reference_path, celltype_col, output, budget):
                 "reference_ids": reference_meta.obs_names.astype(str).tolist(),
                 "features": features, "n_spatial": int(n_spatial),
                 "n_reference": int(n_reference), "celltype_col": celltype_col,
+                "annotation_source": annotation_source,
                 "frozen_features": frozen_features,
                 "estimated_working_bytes": estimate, "estimate_not_measured": True,
                 "truth_input_used": False, **resources}
     finally:
         spatial_meta.file.close()
         reference_meta.file.close()
+        if annotation_meta is not None:
+            annotation_meta.file.close()
 
 
 def _load_refined_tangram(source_root, source_commit):
@@ -142,17 +158,27 @@ def _load_refined_tangram(source_root, source_commit):
     return tg, source_evidence
 
 
-def produce(spatial_path, reference_path, output, inspection, source_root, source_commit):
+def produce(spatial_path, reference_path, output, inspection, source_root, source_commit,
+            reference_annotations=None):
+    import torch
+
     if version("refined-tangram") != "0.1.0":
         raise RuntimeError("expected the pinned refined_tangram==0.1.0 source package")
     spatial = read_matrix(str(spatial_path))
     reference = read_matrix(str(reference_path))
     features = inspection["features"]
+    if reference_annotations:
+        annotation_data = ad.read_h5ad(reference_annotations, backed="r")
+        try:
+            labels = annotation_data.obs[inspection["celltype_col"]].reindex(reference.obs_names).astype(str)
+        finally:
+            annotation_data.file.close()
+    else:
+        labels = reference.obs[inspection["celltype_col"]].astype(str)
     # Strip all nonessential metadata. Only the reference's declared training
     # annotation and the spatial coordinate axis enter the native model.
     ref = ad.AnnData(reference[:, features].X.copy(),
-        obs=pd.DataFrame({"cell_subclass": reference.obs[inspection["celltype_col"]]
-            .astype(str).to_numpy()}, index=reference.obs_names.copy()),
+        obs=pd.DataFrame({"cell_subclass": labels.to_numpy()}, index=reference.obs_names.copy()),
         var=pd.DataFrame(index=features))
     query = ad.AnnData(spatial[:, features].X.copy(),
         obs=pd.DataFrame(index=spatial.obs_names.copy()), var=pd.DataFrame(index=features),
@@ -166,8 +192,9 @@ def produce(spatial_path, reference_path, output, inspection, source_root, sourc
     training_genes = list(ref.uns["training_genes"])
     if len(training_genes) < 2:
         raise ValueError("native preprocessing retained fewer than two training genes")
-    if inspection["frozen_features"] is not None and training_genes != inspection["frozen_features"]:
-        raise ValueError("native preprocessing dropped features from the frozen mapping axis")
+    if (inspection["frozen_features"] is not None
+            and not set(training_genes).issubset(inspection["frozen_features"])):
+        raise ValueError("native preprocessing selected features outside the frozen mapping axis")
     np.random.seed(50)
     torch.manual_seed(50)
     mapped = tg.map_cells_to_space(ref, query, verbose=True, **REFINEMENT_PARAMETERS)
@@ -193,6 +220,7 @@ def produce(spatial_path, reference_path, output, inspection, source_root, sourc
             "anndata": version("anndata"), "spatialmapkit": version("spatialmapkit")},
         method_parameters={**REFINEMENT_PARAMETERS, "training_features": training_genes,
             "celltype_column": inspection["celltype_col"],
+            "celltype_source": inspection["annotation_source"],
             "source_evidence": source_evidence,
             "feature_matching": "exact shared IDs in spatial input order",
             "score_shape_spatial_by_reference": list(scores.shape)},
@@ -206,6 +234,7 @@ def supervise(args, inspection, budget):
     command = [sys.executable, str(Path(__file__).resolve()), args.spatial,
         args.reference, str(output), "--source-root", args.source_root,
         "--source-commit", args.source_commit,
+        *( ["--reference-annotations", args.reference_annotations] if args.reference_annotations else [] ),
         "--celltype-col", args.celltype_col, "--threads", str(budget.threads),
         "--memory-gib", str(budget.memory_gib), "--disk-gib", str(budget.disk_gib),
         "--timeout-seconds", str(budget.timeout_seconds),
@@ -269,11 +298,15 @@ def main():
     parser.add_argument("--source-commit", required=True,
         help="upstream commit represented by source-root; ZIP archives are caller-declared")
     parser.add_argument("--celltype-col", required=True)
+    parser.add_argument("--reference-annotations", default=None,
+        help="optional H5AD providing reference labels, aligned by exact reference cell IDs")
     parser.add_argument("--memory-gib", type=float, default=32)
     parser.add_argument("--disk-gib", type=float, default=4)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--timeout-seconds", type=int, default=86400)
     parser.add_argument("--max-output-gib", type=float, default=20)
+    parser.add_argument("--preflight-only", action="store_true",
+        help="print the truth-free resource and axis preflight without starting the worker")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.source_commit != SOURCE_COMMIT:
@@ -281,13 +314,21 @@ def main():
     budget = Budget(args.memory_gib, args.disk_gib, args.threads,
                     args.timeout_seconds, args.max_output_gib)
     inspection = inspect(args.spatial, args.reference, args.celltype_col,
-                         args.output, budget)
+                         args.output, budget, args.reference_annotations)
+    if args.preflight_only:
+        summary = {key: value for key, value in inspection.items()
+                   if key not in {"spatial_ids", "reference_ids", "features"}}
+        summary.update(spatial_cells=inspection["n_spatial"],
+            reference_cells=inspection["n_reference"], feature_count=len(inspection["features"]))
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return
     if args.worker:
+        import torch
         torch.set_num_threads(budget.threads)
         from threadpoolctl import threadpool_limits
         with threadpool_limits(limits=budget.threads):
             produce(args.spatial, args.reference, args.output, inspection,
-                    args.source_root, args.source_commit)
+                    args.source_root, args.source_commit, args.reference_annotations)
     else:
         supervise(args, inspection, budget)
 

@@ -389,7 +389,8 @@ def execute(config):
             from .sparse_matching import assign_sparse_cells, assign_sparse_spots
             row_edges, column_edges, edge_scores, graph_manifest = read_score_graph(
                 config["score_graph"], spatial.obs_names.tolist(), reference.obs_names.tolist(),
-                expected_feature_ids=genes if feature_holdout is not None else None)
+                expected_feature_ids=genes if feature_holdout is not None else None,
+                allow_feature_subset=feature_holdout is not None)
             provenance.update(native_score_manifest=graph_manifest, method_status="developer_interchange",
                               score_semantics=graph_manifest["score_semantics"])
             if config["task"] == "cell_unique":

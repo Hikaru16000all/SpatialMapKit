@@ -369,6 +369,38 @@ def test_external_score_graph_spot_capacity_transfers_original_paired_values(tmp
         [expected_protein[item["reference_id"]] for item in mapping["assignments"]])
 
 
+def test_external_score_graph_allows_preprocessed_subset_of_frozen_features(tmp_path):
+    path = make_case(tmp_path)
+    spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
+    reference = ad.read_h5ad(tmp_path / "reference.h5ad")
+    holdout = {"operation": "spatial_feature_holdout_prepare", "schema_version": 1,
+        "dataset_id": "tiny", "role": "mapping_input_spatial_training_features",
+        "feature_seed": 1, "holdout_fraction": 0.25,
+        "training_feature_ids": ["g1", "g2", "g3"], "heldout_feature_ids": ["g4"],
+        "source_path": "frozen.json", "mapping_input_forbidden": False}
+    spatial.uns["spatialmapkit_feature_holdout"] = holdout
+    reference.uns["spatialmapkit_feature_holdout"] = holdout
+    spatial.write_h5ad(tmp_path / "spatial.h5ad")
+    reference.write_h5ad(tmp_path / "reference.h5ad")
+    write_score_graph(tmp_path / "score_graph", row_indices=[0, 0, 1, 1],
+        column_indices=[0, 1, 1, 2], scores=[8, 7, 6, 9],
+        spatial_ids=["s1", "s2"], reference_ids=["r1", "r2", "r3"],
+        feature_ids=["g1", "g3"], method_id="external_subset_test", source_version="1.0",
+        score_semantics="similarity", adaptation="native preprocessing dropped an all-zero mapping feature")
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", method="native_score_graph", score_graph="score_graph",
+        capacities=[1, 2], capacity_source="image_estimate",
+        budget={"memory_gib": 4, "disk_gib": 0.001, "threads": 1, "timeout_seconds": 60})
+    path.write_text(json.dumps(config))
+
+    result = execute(load_config(path))
+    mapping = json.loads((tmp_path / "run/mapping.json").read_text())
+    graph_features = mapping["provenance"]["native_score_manifest"]["feature_ids"]
+    assert result["status"] == "completed" and result["assignments"] == 3
+    assert graph_features == ["g1", "g3"]
+    assert set(graph_features).issubset(holdout["training_feature_ids"])
+
+
 def test_native_score_graph_inspection_counts_capacity_expanded_edges(tmp_path):
     path = make_case(tmp_path)
     write_score_graph(tmp_path / "score_graph", row_indices=[0, 0, 0, 1, 1, 1],

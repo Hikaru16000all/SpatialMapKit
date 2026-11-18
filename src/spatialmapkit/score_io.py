@@ -89,7 +89,8 @@ def write_score_graph(directory, *, row_indices, column_indices, scores, spatial
     write_json(root / "manifest.json", manifest)
 
 
-def read_score_graph(directory, expected_spatial_ids, expected_reference_ids, *, expected_feature_ids=None):
+def read_score_graph(directory, expected_spatial_ids, expected_reference_ids, *, expected_feature_ids=None,
+                     allow_feature_subset=False):
     root = Path(directory)
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     if (manifest.get("schema_version") != 1 or manifest.get("orientation") != "spatial_by_reference"
@@ -118,8 +119,11 @@ def read_score_graph(directory, expected_spatial_ids, expected_reference_ids, *,
         manifest["feature_ids"] = feature_ids
     if expected_feature_ids is not None:
         expected_features = list(checked_ids(expected_feature_ids, "expected method feature IDs"))
-        if feature_ids != list(expected_features):
-            raise ContractError("native graph feature IDs must exactly equal the frozen method feature axis")
+        if feature_ids != expected_features:
+            subset_is_valid = (allow_feature_subset and feature_ids is not None
+                and set(feature_ids).issubset(expected_features))
+            if not subset_is_valid:
+                raise ContractError("native graph feature IDs must match the frozen method feature axis")
     with np.load(root / "edges.npz", allow_pickle=False) as archive:
         if set(archive.files) != {"row_indices", "column_indices", "scores"}:
             raise ContractError("unexpected sparse edge fields")

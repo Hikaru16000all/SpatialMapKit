@@ -40,6 +40,20 @@ def test_feature_axis_is_preserved_and_checked_when_declared(tmp_path):
         read_score_graph(target, ["a"], ["x"], expected_feature_ids=["g1", "g2"])
 
 
+def test_feature_split_accepts_method_subset_but_rejects_out_of_split_features(tmp_path):
+    target = tmp_path / "subset_graph"
+    write_score_graph(target, row_indices=[0], column_indices=[0], scores=[0.8],
+        spatial_ids=["a"], reference_ids=["x"], feature_ids=["g2", "g1"],
+        method_id="my_method", source_version="v1", score_semantics="similarity",
+        adaptation="native preprocessing dropped all-zero mapping genes")
+    _, _, _, manifest = read_score_graph(target, ["a"], ["x"],
+        expected_feature_ids=["g1", "g2", "g3"], allow_feature_subset=True)
+    assert manifest["feature_ids"] == ["g2", "g1"]
+    with pytest.raises(ContractError, match="feature IDs"):
+        read_score_graph(target, ["a"], ["x"],
+            expected_feature_ids=["g1", "g3"], allow_feature_subset=True)
+
+
 def test_score_graph_row_counts_stream_from_archive(tmp_path):
     target = tmp_path / "graph"
     write_score_graph(target, row_indices=[2, 0, 2, 1], column_indices=[0, 1, 2, 0],
