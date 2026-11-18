@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task": "cell_unique",
+  "method": "cosine",
+  "spatial": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_strict_run3_20261117_prepared/inputs/query_rna.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_strict_run3_20261117_prepared/inputs/reference_rna.h5ad",
+  "paired_modalities": {
+    "rna": "/data/linzishu/spatialmapkit/outputs/slidetags_scvi_strict_run3_20261117_prepared/inputs/reference_rna_holdout.h5ad"
+  },
+  "output": "/data/linzishu/spatialmapkit/outputs/slidetags_strict_run3_cosine_v1",
+  "budget": {
+    "memory_gib": 4,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 1200,
+    "max_output_gib": 2
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "total_timeout_seconds": 3600,
+  "cases": [
+    {
+      "case_id": "pearson_strict_run3",
+      "dataset_id": "slidetags_human_melanoma_espatial_v1",
+      "config": "slidetags_strict_run3_pearson_v1.json"
+    },
+    {
+      "case_id": "cosine_strict_run3",
+      "dataset_id": "slidetags_human_melanoma_espatial_v1",
+      "config": "slidetags_strict_run3_cosine_v1.json"
+    }
+  ]
+}

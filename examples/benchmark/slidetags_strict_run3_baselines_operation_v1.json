@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "slidetags_strict_run3_baselines_manifest_v1.json",
+  "output": "/data/linzishu/spatialmapkit/outputs/slidetags_strict_run3_baselines_campaign_v1",
+  "budget": {
+    "memory_gib": 5,
+    "disk_gib": 1,
+    "threads": 1,
+    "timeout_seconds": 4200,
+    "max_output_gib": 5
+  }
+}
