@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from examples.method_plugin.run_cytospace_score_graph import (
     capture_upstream,
+    check_unique_duplicate_sampling,
     collapse_capacity_rows,
     h5ad_matrix_working_bytes,
     read_capacities,
@@ -26,6 +27,17 @@ from spatialmapkit.score_io import read_score_graph
 
 
 class CytoSpacePluginContractTests(unittest.TestCase):
+    def test_unique_sampling_preflight_matches_native_fraction_apportionment(self):
+        counts = check_unique_duplicate_sampling(
+            5, ["A", "B", "C"], np.asarray([0.34, 0.33, 0.33]),
+            {"A": 3, "B": 1, "C": 1})
+        self.assertEqual(counts, {"A": 3, "B": 1, "C": 1})
+
+    def test_unique_sampling_preflight_stops_native_duplicate_repeats(self):
+        with self.assertRaisesRegex(ValueError, "would repeat reference IDs"):
+            check_unique_duplicate_sampling(
+                10, ["A", "B"], np.asarray([0.8, 0.2]), {"A": 6, "B": 4})
+
     def test_write_upstream_inputs_creates_destination_before_writing(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

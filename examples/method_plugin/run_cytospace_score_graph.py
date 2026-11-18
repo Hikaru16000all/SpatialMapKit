@@ -176,6 +176,34 @@ def read_type_fractions(path, reference_types):
     return labels, fractions
 
 
+def check_unique_duplicate_sampling(total_cells, labels, fractions, available_by_type):
+    """Fail before CytoSPACE runs if its native duplicates sampler must repeat IDs."""
+    if total_cells < 0 or len(labels) != len(fractions):
+        raise ValueError("total cell count and cell-type fractions are inconsistent")
+    # Match upstream cytospace.get_cell_type_fraction exactly: truncate each
+    # fraction product, then add the remainder to the first fraction row.
+    requested = np.asarray(fractions, dtype=np.float64) * int(total_cells)
+    requested = requested.astype(np.int64)
+    if len(requested):
+        requested[0] += int(total_cells) - int(requested.sum())
+    if (requested < 0).any() or int(requested.sum()) != int(total_cells):
+        raise ValueError("CytoSPACE native cell-type apportionment is invalid")
+    shortages = {
+        label: (int(count), int(available_by_type.get(label, 0)))
+        for label, count in zip(labels, requested)
+        if int(count) > int(available_by_type.get(label, 0))
+    }
+    if shortages:
+        detail = ", ".join(
+            f"{label}: requests {count}, has {available}"
+            for label, (count, available) in shortages.items())
+        raise ValueError(
+            "CytoSPACE sampling_method='duplicates' would repeat reference IDs "
+            f"and violate cell_unique: {detail}"
+        )
+    return {label: int(count) for label, count in zip(labels, requested)}
+
+
 def write_mapping_config(path, *, spatial_path, reference_path, graph_directory,
                          capacity_file, capacity_provenance, budget):
     config = {
@@ -386,6 +414,9 @@ def main():
         reference_types = checked_axis(cell_type_series.astype(str).unique().tolist(),
                                        "reference cell-type labels")
         fraction_labels, fractions = read_type_fractions(args.cell_type_fractions, reference_types)
+        reference_type_counts = cell_type_series.astype(str).value_counts().to_dict()
+        check_unique_duplicate_sampling(
+            int(capacities.sum()), fraction_labels, fractions, reference_type_counts)
         reference_features = set(reference_header.var_names.astype(str))
         features = [str(name) for name in spatial_header.var_names if str(name) in reference_features]
         if len(features) < 2:
