@@ -1,6 +1,6 @@
 # M068 animal-12 Tangram held-out RNA results
 
-Status: completed as one case-specific `cell_unique` modality-recovery evaluation. Tangram remains experimental and is not qualified by this result.
+Status: completed as one case-specific `cell_unique` modality-recovery evaluation. Under the project-level route review dated 2026-11-19, Tangram with the disclosed project decoder is qualified for measured RNA recovery on this named case only. Its global method status remains experimental.
 
 ## Frozen split and mapping
 
@@ -38,7 +38,7 @@ The soft projection does not meet the `cell_unique` assignment contract and has 
 ## Interpretation limits
 
 - This is one held-out animal within one MERFISH source. It is not cross-source replication, identity accuracy, location accuracy, or a general method ranking.
-- The positive held-out RNA signal supports Tangram as a promising candidate for this `cell_unique` case, while its DBiT-Plus `spot_capacity` result remains a valid negative case. Task fit matters; these results do not qualify one universal Tangram route.
+- The positive held-out RNA signal qualifies Tangram with the project decoder for measured RNA recovery in this `cell_unique` case. Its DBiT-Plus `spot_capacity` result remains negative. These results do not qualify one universal Tangram route.
 - Tangram's unique decoder is a disclosed project adaptation. Keep this result identified as Tangram with the project decoder, and do not mix it with untouched native Tangram outputs.
 - The paired measurements and the feature holdout do not resolve source-export processing differences or establish physical coordinate-unit validity. Coordinate units were not an input to this matrix-based RNA-transfer run, so this uncertainty limits position-based evaluation and spatial interpretation, not the reported expression-transfer calculation.
 - Outputs and job records remain outside version control under `/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_v1/`, `/data/linzishu/spatialmapkit/outputs/m068_animal12_feature_holdout_tangram_null99_v1/`, and `/data/linzishu/spatialmapkit/jobs/m068_tangram_feature_holdout_map_20261117/`.

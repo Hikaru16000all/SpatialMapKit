@@ -128,6 +128,7 @@ def test_method_catalog_exposes_qualification_and_task_requirements():
     assert methods["pearson"]["qualification"] == "comparator_only"
     assert methods["cosine"]["qualification"] == "comparator_only"
     assert methods["native_score_graph"]["qualification"] == "interchange_only"
+    assert "named task" in catalog["qualification_legend"]["qualified_case_specific"]
     assert catalog["formal_recommendation_evidence"].endswith("no formal recommendation")
 
 
@@ -272,7 +273,7 @@ def test_method_task_and_platform_catalogs_return_isolated_nested_records():
     scvi["eligibility_by_task"]["cell_unique"] = "caller_mutation"
     fresh_scvi = next(item for item in list_methods()["methods"]
                       if item["id"] == "scvi_latent")
-    assert fresh_scvi["eligibility_by_task"]["cell_unique"] == "experimental"
+    assert fresh_scvi["eligibility_by_task"]["cell_unique"] == "qualified_case_specific"
 
     tasks = list_tasks()
     cell_task = next(item for item in tasks["tasks"] if item["id"] == "cell_unique")

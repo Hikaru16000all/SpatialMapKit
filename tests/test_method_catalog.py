@@ -7,6 +7,9 @@ def test_tangram_catalog_exposes_measured_resource_and_limiting_evidence():
     methods = {item["id"]: item for item in list_methods()["methods"]}
     tangram = methods["tangram"]
     assert tangram["status"] == "experimental_adapter"
+    assert tangram["qualification"] == "case_specific_measured_rna_only"
+    assert tangram["eligibility_by_task"]["cell_unique"] == "qualified_case_specific"
+    assert tangram["eligibility_by_task"]["spot_capacity"] == "experimental"
     assert tangram["recommended_best"] is False
     run = next(item for item in tangram["resource_evidence"]
                if item["dataset_id"] == "M068_animal12_animal_held_out")
@@ -140,6 +143,8 @@ def test_slidetags_method_evidence_is_visible_with_subset_and_claim_limits():
     assert "no direct identity" in tangram_result["claim"]
 
     scvi = methods["scvi_latent"]
+    assert scvi["qualification"] == "case_specific_measured_rna_only"
+    assert scvi["eligibility_by_task"]["cell_unique"] == "qualified_case_specific"
     scvi_run = next(item for item in scvi["resource_evidence"]
                     if item["dataset_id"] == dataset_id)
     assert scvi_run["epochs"] == 200
@@ -153,10 +158,14 @@ def test_slidetags_method_evidence_is_visible_with_subset_and_claim_limits():
     assert strict_case["method_defined_features"] == 4398
     assert strict_case["mean_pearson_common_features"] == 0.18202725040557835
     assert strict_case["empirical_upper_tail_p"] == 0.01
+    assert strict_case["qualification"] == "qualified_case_specific_measured_rna_recovery"
+    assert "selection manifest are unresolved" in strict_case["source_processing_limit"]
     assert "not identity accuracy" in strict_case["claim"]
     strict_run = next(item for item in scvi["resource_evidence"]
                       if item.get("case_id") == "strict_run3_rna_holdout_20261117")
     assert strict_run["source_commit"] == "f73892f0656bd59fb893bf9333f85e8a73fb76ff"
+    assert strict_run["worktree_dirty"] is True
+    assert "mapping path unchanged" in strict_run["dirty_scope"]
     assert strict_run["sampled_peak_tree_rss_bytes"] == 2066452480
 
 
