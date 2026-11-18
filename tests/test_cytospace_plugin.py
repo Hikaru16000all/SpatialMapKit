@@ -18,6 +18,7 @@ from examples.method_plugin.run_cytospace_score_graph import (
     h5ad_matrix_working_bytes,
     read_capacities,
     read_type_fractions,
+    write_upstream_inputs,
     write_graph,
     write_mapping_config,
 )
@@ -25,6 +26,32 @@ from spatialmapkit.score_io import read_score_graph
 
 
 class CytoSpacePluginContractTests(unittest.TestCase):
+    def test_write_upstream_inputs_creates_destination_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            spatial = ad.AnnData(
+                X=np.asarray([[1, 2], [3, 4]], dtype=np.int32),
+                obs=pd.DataFrame(index=["spot-a", "spot-b"]),
+                var=pd.DataFrame(index=["gene-a", "gene-b"]))
+            spatial.obsm["spatial"] = np.asarray([[0.0, 0.0], [1.0, 1.0]])
+            reference = ad.AnnData(
+                X=np.asarray([[5, 6], [7, 8]], dtype=np.int32),
+                obs=pd.DataFrame({"CellType": ["A", "B"]}, index=["cell-a", "cell-b"]),
+                var=pd.DataFrame(index=["gene-a", "gene-b"]))
+            input_dir = root / "upstream_inputs"
+
+            spatial_ids, reference_ids = write_upstream_inputs(
+                spatial, reference, ["gene-a", "gene-b"], np.asarray([1, 1]),
+                "CellType", ["A", "B"], np.asarray([0.5, 0.5]), input_dir,
+                downsample_off=False)
+
+            self.assertEqual(spatial_ids, ["spot-a", "spot-b"])
+            self.assertEqual(reference_ids, ["cell-a", "cell-b"])
+            self.assertEqual({path.name for path in input_dir.iterdir()}, {
+                "spatial_expression.tsv", "reference_expression.tsv",
+                "reference_cell_types.tsv", "spot_capacities.tsv",
+                "cell_type_fractions.tsv", "coordinates.tsv"})
+
     def test_h5ad_memory_preflight_reads_dense_and_sparse_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

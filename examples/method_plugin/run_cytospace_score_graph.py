@@ -194,6 +194,7 @@ def write_mapping_config(path, *, spatial_path, reference_path, graph_directory,
 
 def write_upstream_inputs(spatial, reference, features, capacities, type_key,
                           fraction_labels, fractions, input_dir, *, downsample_off):
+    input_dir.mkdir(parents=True)
     spatial_ids = checked_axis(spatial.obs_names.tolist(), "spatial IDs")
     reference_ids = checked_axis(reference.obs_names.tolist(), "reference IDs")
     cell_types = reference.obs[type_key]
@@ -234,7 +235,6 @@ def write_upstream_inputs(spatial, reference, features, capacities, type_key,
     coordinates = np.asarray(spatial.obsm["spatial"], dtype=np.float64)
     if coordinates.shape != (spatial.n_obs, 2) or not np.isfinite(coordinates).all():
         raise ValueError("spatial.obsm['spatial'] must contain finite n_obs × 2 coordinates")
-    input_dir.mkdir(parents=True)
     pd.DataFrame(coordinates, index=spatial_ids, columns=["X", "Y"]).to_csv(
         input_dir / "coordinates.tsv", sep="\t")
     return spatial_ids, reference_ids
