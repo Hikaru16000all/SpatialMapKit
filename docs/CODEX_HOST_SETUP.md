@@ -104,3 +104,7 @@ A new stdio session launched the configured Tangram acceptance interpreter with 
 ### Direct-source CLI/catalog parity recheck (2026-11-18)
 
 Using the configured Linux/Python 3.12 acceptance environment with `PYTHONPATH=/mnt/d/SpatialMapKit/src`, a read-only check compared the CLI JSON for `methods`, `platforms`, `tasks` and `datasets` with the corresponding Python catalog functions. Counts and catalog payload lengths agreed: 5 methods, 6 platforms, 2 tasks and 31 datasets; the source operation registry contains 36 operation IDs. This confirms current CLI/Python catalog parity in that configured runtime. It does not exercise a complete CLI/Python/MCP operation or prove the persistent desktop MCP process refreshed; fresh-session Skill discovery is still unverified.
+
+### Same-input operation parity after CelLink registration (2026-11-18)
+
+The focused test `tests/test_mcp_interop.py::test_official_mcp_sdk_matches_python_and_cli_spot_mapping` passed on the current source (1 passed in 134.90 seconds). It launched a fresh stdio MCP server and compared the same synthetic spot mapping through Python, CLI and MCP; assignments and capacities matched. This closes code-side operation parity for this tested path and current source. It does not refresh the persistent Codex desktop server or observe automatic Skill discovery. The `computer-use` skill prohibits automating the Codex desktop app and its extensions, so those host-side checks remain explicit open items rather than being repeated through UI automation.
