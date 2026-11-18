@@ -365,6 +365,9 @@ def main():
     parser.add_argument("--capacity-split-id", required=True)
     parser.add_argument("--cell-type-fractions", required=True, type=Path,
                         help="official CytoSPACE Seurat_weights.txt from mapping-only inputs")
+    parser.add_argument("--fraction-estimator-downsampling", required=True,
+                        choices=("balanced_10000", "disabled"),
+                        help="declare the pinned Seurat estimator's reference downsampling setting")
     parser.add_argument("--reference-cell-type", default="cell_types")
     parser.add_argument("--output-root", required=True, type=Path)
     parser.add_argument("--memory-gib", type=float, default=32)
@@ -522,6 +525,8 @@ def main():
         "capacity_source": capacity_provenance["capacity_source"], "score_semantics": score_semantics,
         "capacity_input": str(args.capacities.resolve()),
         "cell_type_fraction_input": str(args.cell_type_fractions.resolve()),
+        "cell_type_fraction_estimator": "CytoSPACE get_cellfracs_seuratv3.R",
+        "fraction_estimator_downsampling": args.fraction_estimator_downsampling,
         "shared_features": features,
         "cell_type_fractions": {label: float(value) for label, value in zip(fraction_labels, fractions)},
         "support": "all native costs for sampled references and positive-capacity spots",
