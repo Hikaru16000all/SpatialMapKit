@@ -68,7 +68,7 @@
 
 方法候选的性能排序依据其他会话中可追溯且与目标任务可比的 benchmark；任务不匹配的跨任务结果不得组成总排名。`METHOD_SELECTION.md` 必须记录每项被采纳结果的来源会话或报告、任务与指标定义、方法和适配版本、可比性裁决及限制。数据可用性、许可和资源单独作为准入门槛。当前运行中的任务仅是一个候选证据点，不承担整个项目的科学资格或进度裁决，也不能在结果产生前改变主候选排序。
 
-旧计划中列出的 Tangram、scVI、SWOT、SIMO、SpaTrio 和 CytoSPACE 仅构成待核验候选清单，不构成性能优先级或主候选承诺。当前跨会话快照中的 CelLink、Cell2Spatial、Celloc、Tangram 区域标签 ARI，以及 CytoSPACE/Celloc 容量估计组件结果，与本项目的 `cell_unique` 身份匹配和 `spot_capacity` 留出模态评价并非同一终点；这些结果只能分别支持原 benchmark 所测场景或生成待验证候选，不能直接决定本项目 mapping 排名。后续若找到跨会话中相同任务契约、可比数据划分和指标的完整结果，应优先以该结果决定投入顺序；否则明确标成证据不足并列，按冻结案例完成最小区分性评价。即使跨会话证据提供了初始排序，当前项目的正式资格仍由冻结任务评价决定。
+其他会话的 Methods v0.5.0 936-task 评测是目前最接近 `spot_capacity` 定位目标的可追溯表现证据：39 张切片、7 个数据集、24 个 canonical 方法，936/936 个预测分配进入 assignment-level 分析；按数据集等权汇总的 exact cell-to-spot ACC 排名前三为 TangramRefinement 0.954、Tangram 0.947、Polyomino 0.941，均为 39/39 个有效任务。该报告未做方法间显著性检验，三者 bootstrap 区间重叠；它评价的是模拟真值中的空间落点，不证明参考细胞身份、真实组织生物学正确性或留出模态恢复。将其用于 `spot_capacity` 候选排序和投入取舍，不称为 SpatialMapKit 正式资格。为满足机制互补要求，优先推进 Tangram 路线和机制不同的 Polyomino；TangramRefinement 作为同家族高分变体用于比较，不单独计作互补路线。CytoSPACE 的 ACC 为 0.737、组成 PCC 为 0.921，保留为许可合格且容量机制相关的替补候选；组成 PCC 不替代定位表现，也不因许可合格而提前排序。`cell_unique` 尚无经核实的同任务身份 benchmark 排名，应维持证据不足并列，不能把上述 spot 落点评分外推为身份匹配表现。CelLink/Cell2Spatial/Celloc 的区域标签 ARI 与 CytoSPACE/Celloc 的容量估计组件结果均另列为不同终点证据。该 936-task 分析使用当前项目指定的 center-1/4 与 full-slice 合并假设，数学等价性未获证明；不同输入变体、方法和解码器仍限制跨方法因果解释。来源及完整限制见 `METHOD_SELECTION.md`。
 
 ## 3. 分阶段执行计划
 
