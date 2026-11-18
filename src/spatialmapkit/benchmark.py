@@ -196,13 +196,19 @@ def read_manifest(path, kind):
                 raise ContractError("modality_truth must contain rna/atac/protein evaluator specifications")
             for spec in modalities.values():
                 if (not isinstance(spec, dict) or not {"observed", "evidence"} <= set(spec)
-                        or set(spec) - {"observed", "evidence", "memory_mib", "block_features", "coverage_policy"}
+                        or set(spec) - {"observed", "evidence", "memory_mib", "block_features", "coverage_policy", "transfer_job_directory"}
                         or not isinstance(spec["observed"], str) or not spec["observed"]
                         or spec["evidence"] not in {"paired_measured_modality", "heldout_features", "generated_auxiliary"}
                         or not isinstance(spec.get("coverage_policy", "exact"), str)
                         or spec.get("coverage_policy", "exact") not in {"exact", "observed_subset"}):
                     raise ContractError("invalid evaluator modality specification")
                 spec["observed"] = str((path.parent / spec["observed"]).resolve())
+                if "transfer_job_directory" in spec:
+                    if (not isinstance(spec["transfer_job_directory"], str)
+                            or not spec["transfer_job_directory"].strip()):
+                        raise ContractError("transfer_job_directory must be a nonempty path")
+                    spec["transfer_job_directory"] = str(
+                        (path.parent / spec["transfer_job_directory"]).resolve())
         if "label_truth" in case:
             if not isinstance(case["label_truth"], str) or not case["label_truth"]:
                 raise ContractError("label_truth must be a nonempty evaluator-only path")
@@ -521,6 +527,27 @@ def evaluate_campaign(manifest_path, output_path):
                         if directory is None:
                             raise ContractError("modality evaluation requires a supervisor-verified run_directory")
                         prediction = directory / f"transferred_{modality}.h5ad"
+                        if "transfer_job_directory" in spec:
+                            transfer_job = Path(spec["transfer_job_directory"])
+                            outcome = json.loads((transfer_job / "outcome.json").read_text(encoding="utf-8"))
+                            if outcome.get("state") != "completed":
+                                raise ContractError("paired transfer job is not supervisor-verified complete")
+                            transfer_operation_result = outcome.get("result", {})
+                            transfer_prediction = Path(transfer_operation_result.get("prediction", "")).resolve()
+                            transfer_run = transfer_prediction.parent
+                            transfer_result = json.loads((transfer_run / "result.json").read_text(encoding="utf-8"))
+                            transfer_config = json.loads((transfer_run / "run_config.json").read_text(encoding="utf-8"))
+                            if (transfer_operation_result.get("status") != "completed"
+                                    or transfer_operation_result.get("operation") != "paired_assignment_transfer"
+                                    or transfer_operation_result != transfer_result
+                                    or transfer_config.get("operation") != "paired_assignment_transfer"
+                                    or Path(transfer_config.get("mapping", "")).resolve() != mapping_path.resolve()
+                                    or transfer_result.get("all_values_and_axes_exact") is not True
+                                    or transfer_result.get("evaluator_truth_read") is not False
+                                    or transfer_prediction.parent != transfer_run.resolve()
+                                    or transfer_prediction.name != f"transferred_{modality}.h5ad"):
+                                raise ContractError("paired transfer job provenance does not match this mapping and modality")
+                            prediction = transfer_prediction
                         modalities[modality] = evaluate_modality(prediction, spec["observed"],
                             evidence=spec["evidence"], memory_mib=spec.get("memory_mib", 512),
                             block_features=spec.get("block_features", 64),

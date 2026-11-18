@@ -111,6 +111,32 @@ def test_assignment_transfer_aligns_reference_rows_and_rejects_wrong_query_order
         inspect_assignment_transfer(config)
 
 
+def test_assignment_transfer_carries_frozen_feature_split_provenance(tmp_path):
+    mapping = {"task": "cell_unique", "assignments": [
+        {"spatial_id": "q1", "reference_id": "r1", "score": .8}],
+        "provenance": {"method": "tangram", "method_id": "tangram"}}
+    (tmp_path / "mapping.json").write_text(json.dumps(mapping))
+    split = {"schema_version": 1, "operation": "slidetags_split_prepare", "dataset_id": "slide-tags",
+        "task": "cell_unique", "status": "completed", "identity_truth": False,
+        "input_truth_separate_files": True, "query_cell_ids": ["q1"],
+        "matching_rna_features": ["g1", "g2"], "heldout_rna_features": ["g3"],
+        "config": {"source": "/data/paired.h5ad", "feature_seed": 17, "holdout_fraction": .25}}
+    (tmp_path / "split.json").write_text(json.dumps(split))
+    _write(tmp_path / "rna.h5ad", [[10, 20, 30]], ["r1"], ["g1", "g2", "g3"])
+    path = tmp_path / "transfer.json"
+    path.write_text(json.dumps({"schema_version": 1, "mapping": "mapping.json",
+        "query_manifest": "split.json", "paired_modality": "rna.h5ad", "modality": "rna",
+        "output": "transfer", "budget": _budget()}))
+    transfer_completed_assignment(load_assignment_transfer_config(path))
+    prediction = ad.read_h5ad(tmp_path / "transfer/transferred_rna.h5ad")
+    provenance = prediction.uns["spatialmapkit_transfer"]["feature_holdout"]
+    assert provenance["dataset_id"] == "slide-tags"
+    assert list(provenance["training_feature_ids"]) == ["g1", "g2"]
+    assert list(provenance["heldout_feature_ids"]) == ["g3"]
+    assert provenance["feature_seed"] == 17
+    assert json.loads((tmp_path / "transfer/run_config.json").read_text())["operation"] == "paired_assignment_transfer"
+
+
 def test_random_control_is_seeded_unique_and_uses_original_values(tmp_path):
     _manifest(tmp_path / "manifest.json", ["q1", "q2"])
     _write(tmp_path / "protein.h5ad", [[1, 2], [3, 4], [5, 6]],

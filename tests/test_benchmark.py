@@ -274,6 +274,11 @@ def test_benchmark_evaluator_reads_transferred_heldout_rna(tmp_path):
         obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=pd.DataFrame(index=["heldout_gene"]))
     observed_rna = ad.AnnData(np.asarray([[10.], [20.]], dtype=np.float32),
         obs=pd.DataFrame(index=["q1", "q2"]), var=pd.DataFrame(index=["heldout_gene"]))
+    observed_rna.uns["spatialmapkit_feature_holdout"] = {
+        "operation": "spatial_feature_holdout_prepare", "schema_version": 1,
+        "dataset_id": "synthetic_rna", "role": "evaluator_only_spatial_features",
+        "mapping_input_forbidden": True, "feature_seed": 7, "holdout_fraction": .5,
+        "training_feature_ids": ["g1", "g2"], "heldout_feature_ids": ["heldout_gene"]}
     spatial.write_h5ad(example / "spatial.h5ad")
     reference.write_h5ad(example / "reference.h5ad")
     paired_rna.write_h5ad(example / "paired_rna.h5ad")
@@ -298,13 +303,38 @@ def test_benchmark_evaluator_reads_transferred_heldout_rna(tmp_path):
     evaluator.write_text(json.dumps({"schema_version": 1, "cases": [{
         "case_id": "rna_transfer", "dataset_id": "synthetic_rna",
         "run_directory": "runs/rna_transfer", "modality_truth": {"rna": {
-            "observed": "example/observed_rna.h5ad", "evidence": "heldout_features"}}}]}))
+            "observed": "example/observed_rna.h5ad", "evidence": "heldout_features",
+            "transfer_job_directory": "transfer_job"}}}]}))
+    transfer_run = tmp_path / "transfer_run"
+    transfer_run.mkdir()
+    transfer_prediction = ad.read_h5ad(run / "rna_transfer" / "transferred_rna.h5ad")
+    transfer_prediction.uns["spatialmapkit_transfer"] = {
+        "feature_holdout": {"operation": "spatial_feature_holdout_prepare", "schema_version": 1,
+            "dataset_id": "synthetic_rna", "role": "mapping_input_spatial_training_features",
+            "mapping_input_forbidden": False, "feature_seed": 7, "holdout_fraction": .5,
+            "training_feature_ids": ["g1", "g2"],
+            "heldout_feature_ids": ["heldout_gene"]}}
+    transferred_path = transfer_run / "transferred_rna.h5ad"
+    transfer_prediction.write_h5ad(transferred_path)
+    transfer_result = {"status": "completed", "operation": "paired_assignment_transfer",
+        "all_values_and_axes_exact": True, "evaluator_truth_read": False,
+        "prediction": str(transferred_path)}
+    (transfer_run / "result.json").write_text(json.dumps(transfer_result))
+    mapping_path = (run / "rna_transfer" / "mapping.json").resolve()
+    mapping_path.write_text(json.dumps({"task": "cell_unique", "provenance": {"method": "pearson"},
+        "assignments": [{"spatial_id": "q1", "reference_id": "r1", "score": 1.0},
+                        {"spatial_id": "q2", "reference_id": "r2", "score": 1.0}]}))
+    (transfer_run / "run_config.json").write_text(json.dumps({"operation": "paired_assignment_transfer",
+        "mapping": str(mapping_path)}))
+    transfer_job = tmp_path / "transfer_job"
+    transfer_job.mkdir()
+    (transfer_job / "outcome.json").write_text(json.dumps({"state": "completed", "result": transfer_result}))
     evaluation_output = tmp_path / "evaluation_operation"
     run_benchmark_operation({"manifest": str(evaluator), "output": str(evaluation_output)},
                             "benchmark_evaluation")
     report = json.loads((evaluation_output / "evaluation.json").read_text())
     case = report["cases"][0]
-    assert case["status"] == "evaluated"
+    assert case["status"] == "evaluated", case.get("evaluation_errors")
     assert case["modality_metrics"]["rna"]["predicted"].endswith("transferred_rna.h5ad")
     assert case["modality_metrics"]["rna"]["mse"] == 0.0
     assert case["evaluation_errors"] == {}

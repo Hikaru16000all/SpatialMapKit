@@ -74,6 +74,32 @@ def _query_manifest(path):
     return checked_ids(ids, "frozen query IDs")
 
 
+def _feature_holdout_provenance(path):
+    """Return the frozen Slide-tags feature split carried by its source manifest."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if data.get("operation") != "slidetags_split_prepare":
+        return None
+    config = data.get("config", {})
+    training = checked_ids(data.get("matching_rna_features", []), "mapping feature IDs")
+    heldout = checked_ids(data.get("heldout_rna_features", []), "held-out feature IDs")
+    if (not training or not heldout or set(training).intersection(heldout)
+            or not isinstance(config.get("feature_seed"), int)
+            or not isinstance(config.get("holdout_fraction"), (int, float))):
+        raise ContractError("Slide-tags manifest has incomplete frozen RNA feature split provenance")
+    return {
+        "operation": "spatial_feature_holdout_prepare",
+        "schema_version": 1,
+        "dataset_id": data.get("dataset_id"),
+        "role": "mapping_input_spatial_training_features",
+        "source_path": config.get("source"),
+        "mapping_input_forbidden": False,
+        "feature_seed": config["feature_seed"],
+        "holdout_fraction": config["holdout_fraction"],
+        "training_feature_ids": list(training),
+        "heldout_feature_ids": list(heldout),
+    }
+
+
 def inspect_assignment_transfer(config):
     from .data import matrix_storage
 
@@ -132,6 +158,9 @@ def transfer_completed_assignment(config):
     transferred.uns["spatialmapkit_transfer"]["transfer_code_version"] = code_identity()
     transferred.uns["spatialmapkit_assignment"] = dict(mapping.provenance,
         assignment_source=str(Path(config["mapping"]).resolve()))
+    feature_holdout = _feature_holdout_provenance(config["query_manifest"])
+    if feature_holdout is not None:
+        transferred.uns["spatialmapkit_transfer"]["feature_holdout"] = feature_holdout
     output = Path(config["output"])
     output.mkdir()
     prediction_path = output / f"transferred_{config['modality']}.h5ad"
@@ -162,5 +191,6 @@ def transfer_completed_assignment(config):
         "claim": "exact paired-measurement transfer after frozen assignment; no mapping re-run or evaluator truth read"}
     write_json(output / "result.json", result)
     write_json(output / "preflight.json", inspection)
-    write_json(output / "run_config.json", dict(config, code_version=result["code_version"]))
+    write_json(output / "run_config.json", dict(config, operation="paired_assignment_transfer",
+        code_version=result["code_version"]))
     return result

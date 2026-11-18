@@ -61,6 +61,8 @@ def declared_benchmark_paths(kind, config):
                 paths.append(case["split_manifest"])
             for spec in case.get("modality_truth", {}).values():
                 paths.append(spec["observed"])
+                if "transfer_job_directory" in spec:
+                    paths.append(spec["transfer_job_directory"])
     return paths
 
 
