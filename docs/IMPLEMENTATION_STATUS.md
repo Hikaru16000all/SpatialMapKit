@@ -43,7 +43,7 @@ CelLink candidate state: separate `main15_cap4` results place it first of four m
 
 ### Current scVI evidence update (2026-11-17)
 
-The strict Slide-tags run 3 RNA holdout and both assignment-null analyses are complete. Mean Pearson was 0.18203 on 3,638 common-defined features, above both null q95 values (0.01153 and 0.00826; empirical p=0.01 each), with a query-row bootstrap 95% interval of 0.16898–0.19853. Separate paired ATAC transfer passed exact value/axis auditing, but ATAC recovery remained near chance (Pearson 0.02497; AUROC 0.51317). scVI remains experimental because this is a single source with unresolved preprocessing lineage and coordinate units; held-out RNA transfer is not identity accuracy or route qualification. See `SCVI_LATENT_ADAPTATION.md` and `METHOD_SELECTION.md`.
+The strict Slide-tags run 3 RNA holdout and both assignment-null analyses are complete. Mean Pearson was 0.18203 on 3,638 common-defined features, above both null q95 values (0.01153 and 0.00826; empirical p=0.01 each), with a query-row bootstrap 95% interval of 0.16898–0.19853. Separate paired ATAC transfer passed exact value/axis auditing, but ATAC recovery remained near chance (Pearson 0.02497; AUROC 0.51317). scVI remains experimental because this is a single source with unresolved preprocessing lineage; the mapping and held-out RNA calculations do not use physical coordinates. Unverified coordinate units limit position-based evaluation and spatial interpretation, not this matrix-transfer result. Held-out RNA transfer is not identity accuracy or route qualification. See `SCVI_LATENT_ADAPTATION.md` and `METHOD_SELECTION.md`.
 
 ### Cross-session method performance evidence (2026-11-18)
 
