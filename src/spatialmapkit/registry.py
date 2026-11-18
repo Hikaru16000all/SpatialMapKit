@@ -249,8 +249,15 @@ METHODS = {
                      "value": -0.0024270523829736292,
                      "same_domain_comparators": {"pearson": 0.04265299681109261,
                                                   "random_unique_seed_20261114": 0.02319304317541167},
+                      "selected_reference_permutation_null_99": {
+                          "seed": 20261118,
+                          "pearson": {"observed_median_spearman": 0.04265,
+                              "null_q95": 0.04625, "empirical_upper_tail_p": 0.08},
+                          "tangram": {"observed_median_spearman": -0.00243,
+                              "null_q95": 0.04055, "empirical_upper_tail_p": 0.50}},
+                      "reagent_linkage": "all 37 frozen targets linked to unique BioLegend A-barcode IDs and clones through the GSE186078 supplement and the official TotalSeq-A Mouse Universal Cocktail V1.0 workbook; CD29 has a documented clone-spelling variant",
                      "source_commit": "556c86ccffc53bb49353ae1a56347a5ec04b4d89", "worktree_dirty": True,
-                     "claim": "exploratory spatial protein-pattern transfer only; single spatial source, one random control, overlapping target-wise distributions; not identity accuracy or a method recommendation"}]},
+                      "claim": "one-source, 10,000-cell measured spatial protein-pattern case with exact evaluated-reagent linkage; neither route exceeds its frozen 99-replicate selected-reference permutation null; no identity accuracy, assay calibration, cross-source generalization, or method recommendation"}]},
 }
 
 DATASETS = [
@@ -286,7 +293,7 @@ DATASETS = [
                 "paired_reference_protein": "outputs/a02677b5_gse186078_paired_reference_v1/reference_protein.h5ad"},
      "evidence": "paired_source_audits_unique_mapping_transfer_audits_and_exploratory_spatial_pattern_evaluation",
      "identity_truth": False, "spatial_protein_truth": "evaluator-only measured spatial panel",
-     "limitations": "single spatial sample; 10,000 of 208,332 coordinate-paired units; 37 protein target names lack verified clone equivalence; cross-sample pooled reference; no cell-identity truth or independent-source replication; exploratory evaluation was produced from a dirty worktree"},
+      "limitations": "single spatial sample; 10,000 of 208,332 coordinate-paired units; all 37 evaluated individual reagents are linked by A-barcode ID and clone, but complete premixed-panel equivalence and assay calibration are unverified; cross-sample pooled reference; no cell-identity truth or independent-source replication; original Pearson mapping provenance is dirty while a clean Tangram mapping, transfer, and evaluator reproduction is recorded separately"},
     {"id": "m068_animal12_heldout_merfish", "path": "data/m068_merfish_v1", "platform": "MERFISH",
      "availability": "existing_gs150", "use": ["cell_unique", "cell_type_label_agreement", "resource_comparison"],
      "inputs": {"spatial": "data/m068_merfish_v1/prepared/benchmark_split_v1/spatial_test_animal_12.h5ad",

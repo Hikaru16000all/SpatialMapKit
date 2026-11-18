@@ -16,7 +16,7 @@ For each cell, counts were transformed by `log1p` and centered over the fixed 37
 | Tangram, 20 epochs | 37/37 | 82/100 | −0.0024 | −0.0485 to 0.1805 | Median is near zero; the observed run is not evidence of convergence or recommendation. |
 | Uniform random unique control, seed 20261114 | 37/37 | 82/100 | 0.0232 | −0.0804 to 0.0735 | Establishes a no-expression-information baseline; one seed is not a null distribution. |
 
-The intervals overlap substantially and Pearson's median is close to the single random control. This one-source study therefore has no clear method winner and does not qualify Pearson or Tangram for recommendation. The comparison also does not establish that the 37 displayed target labels represent equivalent antibody clones across assays.
+The original single-seed control and target-wise interquartile ranges remain descriptive. The separate frozen 99-replicate selected-reference permutation test found that neither route exceeded its null q95, so this one-source study shows no detectable spatial-pattern association and supports no method recommendation. The later source-backed crosswalk links the 37 evaluated individual reagents; it does not establish complete premixed-panel equivalence or assay calibration.
 
 ## Per-target Spearman correlations
 
@@ -79,7 +79,7 @@ The saved Pearson and clean-Tangram transferred protein predictions were evaluat
 | Pearson | 0.04265 | 0.04625 | 0.08 | Does not exceed the frozen null threshold. |
 | Tangram, 20 epochs | −0.00243 | 0.04055 | 0.50 | Does not exceed the frozen null threshold. |
 
-The 99-replicate test does not support a detectable spatial protein-pattern association for either route on this fixed case. It does not establish per-cell identity, clone equivalence, whole-chip performance or independent-source generalization. The original single-seed random control remains a separate result; the permutation analysis supplies a conditional null rather than replacing that control. The observed medians reproduce the earlier evaluator values up to rounding, and the original per-target table remains applicable.
+The 99-replicate test does not support a detectable spatial protein-pattern association for either route on this fixed case. It does not establish per-cell identity, whole-chip performance or independent-source generalization. The original single-seed random control remains a separate result; the permutation analysis supplies a conditional null rather than replacing that control. The observed medians reproduce the earlier evaluator values up to rounding, and the original per-target table remains applicable. All 37 evaluated individual reagents have since been linked by A-barcode ID and clone; complete premixed-panel equivalence and assay calibration remain unverified.
 
 Both registered evaluator jobs completed with worker exit code 0, one CPU affinity enforced, no budget termination and the declared 4 GiB memory/1 GiB disk/1,800-second timeout budgets. Pearson used 7.90 seconds, sampled peak process-tree RSS 191,602,688 bytes and wrote 1,477,769 bytes. Tangram used 11.33 seconds, sampled peak process-tree RSS 191,672,320 bytes and wrote 2,407,923 bytes. The clean evaluation worktree commit was `ae8bc6807cdd3079c8c51df9f2fd8d0d076224e0` (`worktree_dirty: false`; NumPy 2.0.2, SciPy 1.14.1, AnnData 0.11.1, psutil 7.0.0).
 
@@ -91,6 +91,6 @@ Machine-readable reports:
 - Tangram: `/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/tangram_spatial_protein_evaluation_v1/evaluation.json`
 - Random control: `/data/linzishu/spatialmapkit/outputs/a02677b5_protein_subquery_v1/random_spatial_protein_evaluation_v1/evaluation.json`
 
-This is one dispersed subquery from one spatial sample paired to a pooled reference without verified donor correspondence. It does not resolve the full-chip reference shortage, provide independent-source replication, qualify antibody clone equivalence, demonstrate per-cell identity, or satisfy the project's two-independent-source biological evidence gate.
+This is one dispersed subquery from one spatial sample paired to a pooled reference without verified donor correspondence. It meets the minimum measured spatial-protein case requirement within its frozen scope. It does not resolve the full-chip reference shortage, provide independent protein replication or assay calibration, demonstrate per-cell identity, or qualify either method.
 
 Source records: [STOmics A02677B5 sample page](https://en.stomics.tech/col1301/index), [SAW mouse protein panel specification](https://stereotoolss-organization.gitbook.io/saw-user-manual-v8.2/tutorials/preparation-of-reference/set-protein-panels), [GSE186078 GEO record](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE186078), and [GSE186078 primary study](https://pmc.ncbi.nlm.nih.gov/articles/PMC10457207/).
