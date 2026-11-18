@@ -158,14 +158,16 @@ def read_capacities(path, spatial_ids, *, dataset_id, slice_id, split_id):
 
 
 def read_type_fractions(path, reference_types):
-    frame = pd.read_csv(path, dtype={"cell_type": str}, keep_default_na=False)
-    if set(frame.columns) != {"cell_type", "fraction"}:
-        raise ValueError("cell-type fraction CSV must contain exactly cell_type and fraction")
-    labels = checked_axis(frame["cell_type"].tolist(), "fraction cell types")
+    """Read CytoSPACE's official two-row Seurat_weights.txt output."""
+    frame = pd.read_csv(path, sep="\t", header=None, dtype=str, keep_default_na=False)
+    if frame.shape[0] != 2 or frame.shape[1] < 2 or frame.iloc[:, 0].tolist() != [
+            "Index", "Fraction"]:
+        raise ValueError("cell-type fractions must use the official Index/Fraction TSV format")
+    labels = checked_axis(frame.iloc[0, 1:].tolist(), "fraction cell types")
     if set(labels) != set(reference_types):
         raise ValueError("cell-type fractions must cover the reference annotation labels exactly")
     try:
-        fractions = pd.to_numeric(frame["fraction"], errors="raise").to_numpy(dtype=np.float64)
+        fractions = pd.to_numeric(frame.iloc[1, 1:], errors="raise").to_numpy(dtype=np.float64)
     except (TypeError, ValueError) as exc:
         raise ValueError("cell-type fractions must be finite nonnegative numbers") from exc
     if (not np.isfinite(fractions).all() or (fractions < 0).any()
@@ -362,7 +364,7 @@ def main():
     parser.add_argument("--capacity-slice-id", required=True)
     parser.add_argument("--capacity-split-id", required=True)
     parser.add_argument("--cell-type-fractions", required=True, type=Path,
-                        help="CSV with exactly cell_type,fraction columns; mapping input only")
+                        help="official CytoSPACE Seurat_weights.txt from mapping-only inputs")
     parser.add_argument("--reference-cell-type", default="cell_types")
     parser.add_argument("--output-root", required=True, type=Path)
     parser.add_argument("--memory-gib", type=float, default=32)

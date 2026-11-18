@@ -193,14 +193,14 @@ class CytoSpacePluginContractTests(unittest.TestCase):
 
     def test_type_fractions_require_full_label_coverage_and_unit_sum(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "fractions.csv"
-            path.write_text("cell_type,fraction\nA,0.25\nB,0.75\n", encoding="utf-8")
+            path = Path(directory) / "Seurat_weights.txt"
+            path.write_text("Index\tA\tB\nFraction\t0.25\t0.75\n", encoding="utf-8")
             labels, fractions = read_type_fractions(path, ["A", "B"])
             self.assertEqual(labels, ["A", "B"])
             np.testing.assert_array_equal(fractions, [0.25, 0.75])
             with self.assertRaisesRegex(ValueError, "cover"):
-                read_type_fractions(path, ["A", "B", "C"])
-            path.write_text("cell_type,fraction\nA,0.5\nB,0.4\n", encoding="utf-8")
+                read_type_fractions(path, ["A", "C"])
+            path.write_text("Index\tA\tB\nFraction\t0.5\t0.4\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "sum to one"):
                 read_type_fractions(path, ["A", "B"])
 
