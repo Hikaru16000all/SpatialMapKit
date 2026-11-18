@@ -29,3 +29,27 @@ A read-only gs150 metadata calculation on 2026-11-18 confirmed the exact frozen 
 The plugin producer, immutable dependency lock, candidate mapping config and focused interchange/decoder tests are prepared. No CelLink producer or mapping has run on the DBiT-Plus split. Do not call it qualified until the supervised producer and exact-capacity mapping finish, the selected original RNA values pass transfer audit, and the separate held-out evaluator beats both frozen assignment nulls and same-axis Pearson/Cosine baselines. Preserve a negative result as a valid candidate outcome.
 
 The checked-in mapping example resolves its paths relative to the repository-root checkout. When executing from the isolated gs150 worktree under `worktrees/`, do not submit that example unchanged: generate a job-local config under the shared project output root with absolute paths to the already-frozen shared `data/` and `outputs/` inputs, plus a fresh CelLink output directory. This keeps the code worktree isolated while preserving the same input files, capacity selectors, budget and method parameters.
+
+### Verified gs150 runtime installation (2026-11-18)
+
+On gs150 (glibc 2.27), the locked `h5py==3.16.0` distribution falls back to a source build because no compatible wheel is selected. A plain sync also stalled against the default PyPI simple index. The existing Conda package cache contains HDF5 1.14.6; the following bounded setup installed the unchanged 43-package hash lock and passed `uv pip check`. Use this host-specific build configuration only on the observed gs150 baseline; other Linux hosts should first try the ordinary lock installation above.
+
+```bash
+HDF5_PREFIX=/home/ug1128u9/miniconda3/pkgs/hdf5-1.14.6-nompi_h6e4c0c1_102
+export HDF5_DIR="$HDF5_PREFIX"
+export LD_LIBRARY_PATH="$HDF5_PREFIX/lib"
+export CFLAGS=-std=gnu99
+export LDSHARED="/usr/bin/gcc -shared"
+export UV_CACHE_DIR=/data/linzishu/spatialmapkit/runtime/uv-cache
+export UV_CONCURRENT_DOWNLOADS=1
+export UV_CONCURRENT_BUILDS=1
+export UV_HTTP_TIMEOUT=30
+export UV_HTTP_RETRIES=2
+
+uv pip sync --index-url https://mirrors.huaweicloud.com/repository/pypi/simple \
+  --python /data/linzishu/spatialmapkit/runtime/celink-linux-py312/bin/python \
+  environments/celink-linux-py312.lock
+uv pip check --python /data/linzishu/spatialmapkit/runtime/celink-linux-py312/bin/python
+```
+
+The accepted environment reported 43 compatible packages and successfully imported `cellink-luo==0.1.5`, `h5py==3.16.0`, `anndata==0.10.5.post1`, `scanpy==1.9.8`, and the project's `load_celink()` adapter. This verifies the isolated runtime only. The frozen biological producer has not run; its separate no-shared-heavy-job, full-support, disk/RAM preflight and budget gates still apply.
