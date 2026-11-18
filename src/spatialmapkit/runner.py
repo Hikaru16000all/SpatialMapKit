@@ -36,6 +36,12 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
         inspect_run(config)
     budget = Budget(**config.get("budget", {}))
     env = os.environ.copy()
+    # Workers launched from a source checkout must import the same package
+    # revision as the supervising process, even when the checkout is not
+    # installed into the selected interpreter.
+    source_root = str(Path(__file__).resolve().parents[1])
+    env["PYTHONPATH"] = os.pathsep.join(
+        part for part in (source_root, env.get("PYTHONPATH", "")) if part)
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
         env[name] = str(budget.threads)
     env["PYTHONDONTWRITEBYTECODE"] = "1"

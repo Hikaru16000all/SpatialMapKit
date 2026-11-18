@@ -342,6 +342,29 @@ def test_benchmark_evaluator_reads_transferred_heldout_rna(tmp_path):
     run_config = json.loads((evaluation_output / "run_config.json").read_text())
     assert run_config["code_version"]["git_commit"] == report["code_version"]["git_commit"]
 
+    run_config_path = transfer_run / "run_config.json"
+    transfer_run_config = json.loads(run_config_path.read_text())
+    transfer_run_config["mapping"] = str(transfer_run / "other_mapping.json")
+    (transfer_run / "other_mapping.json").write_text("{}")
+    run_config_path.write_text(json.dumps(transfer_run_config))
+    wrong_mapping_output = tmp_path / "evaluation_wrong_mapping"
+    run_benchmark_operation({"manifest": str(evaluator), "output": str(wrong_mapping_output)},
+                            "benchmark_evaluation")
+    wrong_mapping_case = json.loads((wrong_mapping_output / "evaluation.json").read_text())["cases"][0]
+    assert wrong_mapping_case["status"] == "unscored"
+    assert "provenance does not match" in wrong_mapping_case["evaluation_errors"]["rna"]["reason"]
+
+    transfer_run_config["mapping"] = str(mapping_path)
+    run_config_path.write_text(json.dumps(transfer_run_config))
+    transfer_prediction.uns["spatialmapkit_transfer"]["feature_holdout"]["heldout_feature_ids"] = ["different_gene"]
+    transfer_prediction.write_h5ad(transferred_path)
+    split_mismatch_output = tmp_path / "evaluation_split_mismatch"
+    run_benchmark_operation({"manifest": str(evaluator), "output": str(split_mismatch_output)},
+                            "benchmark_evaluation")
+    split_mismatch_case = json.loads((split_mismatch_output / "evaluation.json").read_text())["cases"][0]
+    assert split_mismatch_case["status"] == "unscored"
+    assert split_mismatch_case["evaluation_errors"]["rna"]["error_type"] == "ContractError"
+
 
 def test_spot_label_comparison_keeps_all_assigned_references(tmp_path):
     truth = {"label_kind": "cell_type",
@@ -404,7 +427,7 @@ def test_external_method_example_runs_in_campaign_and_is_evaluated_separately(tm
 
     config = {"schema_version": 1, "task": "cell_unique", "method": "native_score_graph",
         "spatial": "spatial.h5ad", "reference": "reference.h5ad", "score_graph": "score_graph",
-        "output": "unused_run", "budget": {"memory_gib": 1, "disk_gib": 0.001,
+        "output": "unused_run", "budget": {"memory_gib": 4, "disk_gib": 0.001,
         "threads": 1, "timeout_seconds": 60, "max_output_gib": 0.1}}
     (example / "mapping.json").write_text(json.dumps(config))
     run_manifest = tmp_path / "run_manifest.json"
