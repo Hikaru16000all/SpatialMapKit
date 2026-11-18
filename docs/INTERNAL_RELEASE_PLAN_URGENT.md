@@ -81,3 +81,9 @@
 - 执行时先核对现场状态，再依此计划推进。远端长任务遵守仓库 `AGENTS.md`；代码修改做关联验证并提交，文档修改审阅差异并按项目规则记录。
 
 项目最终完成的必要条件仍是 `docs/REQUIREMENTS.md` 的全部强制要求通过，并且发行包、冻结源码、文档、版本和标签能够相互追溯。计划时限是执行目标，不构成降低验收门槛的授权。
+
+### Concrete evidence reopening one complementary candidate (2026-11-18)
+
+The earlier bounded-candidate decision excluded DistMap's DBiT-Plus route against an 8 GiB default. The current frozen producer budget is 48 GiB and 24 hours. The pinned adapter's static full-axis preflight estimates 30.15 GB (about 28.1 GiB), and an existing 10.25-billion-comparison M068 run took 645.06 seconds. Linear extrapolation is about 19.8 hours and is explicitly not a runtime guarantee. A read-only frozen-input scan found 47 constant-query features and no reference-threshold failures. This changes the resource screen enough to authorize exactly one frozen DistMap candidate trial, with those exclusions predeclared and verified against the exact inputs. The candidate does not count as admitted or qualified yet. The trial must preserve all 73,260 reference IDs and every query-reference score, pass capacity and exact-uniqueness checks, and complete the same paired measured-RNA and two-null evaluation as the CelLink case. A failed preflight, timeout, incomplete graph, or negative held-out result closes this candidate without tuning or choosing another sample.
+
+At the 2026-11-18 15:20 UTC live check, CytoSPACE environment installation PID 62764 remained active at about 96.7% CPU and 15.5 GiB RSS. Available memory was about 445.5 GiB and free `/data` space about 4.46 TB; the frozen DistMap output root was new. The producer remains unscheduled until the active shared-host job is terminal, then requires a fresh full-support and resource preflight. The existing R 4.3 CytoSPACE benchmark runtime remains distinct from the project-owned environment under construction; neither status changes the CytoSPACE adapter's 9,814-reference truncation.

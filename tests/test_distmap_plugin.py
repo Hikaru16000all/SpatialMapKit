@@ -7,6 +7,7 @@ import pytest
 
 from examples.method_plugin.distmap_external import (
     _attach_supervisor_record,
+    _build_mapping_config,
     export_native_scores,
     inspect_inputs,
     prepare_distmap_inputs,
@@ -27,13 +28,16 @@ def test_distmap_preprocesses_binary_spatial_and_mapping_only_reference_counts()
     reference = ad.AnnData(np.asarray([[2, 0, 1], [0, 4, 1], [1, 1, 0]], dtype=np.float32),
         obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=spatial.var.copy())
 
-    query, raw, normalized = prepare_distmap_inputs(spatial, reference, scale_factor=10)
+    query, raw, normalized, features, excluded = prepare_distmap_inputs(
+        spatial, reference, scale_factor=10)
 
     assert np.array_equal(query, np.asarray([[0, 1, 0], [1, 0, 1]], dtype=np.float64))
     assert np.array_equal(raw, reference.X)
     assert normalized[0, 0] == pytest.approx(np.log1p(10 * 2 / 3))
     assert normalized[1, 1] == pytest.approx(np.log1p(10 * 4 / 5))
     assert np.count_nonzero(normalized[:, 2]) == 2
+    assert features == ["g1", "g2", "g3"]
+    assert excluded == []
 
 
 def test_distmap_rejects_noncount_reference_values_for_normalization():
@@ -55,6 +59,44 @@ def test_distmap_rejects_constant_reference_feature_instead_of_dropping_it():
 
     with pytest.raises(ValueError, match="incompatible features:.*g3"):
         prepare_distmap_inputs(spatial, reference)
+
+
+def test_distmap_accepts_only_explicit_predeclared_incompatible_feature_exclusions():
+    spatial = ad.AnnData(np.asarray([[0, 1, 0, 0, 0], [1, 0, 1, 1, 1]], dtype=np.float32),
+        obs=pd.DataFrame(index=["q1", "q2"]), var=pd.DataFrame(index=["g1", "g2", "g3", "g4", "g5"]))
+    reference = ad.AnnData(np.asarray([[2, 0, 0, 0, 1], [0, 4, 0, 0, 0], [1, 1, 0, 0, 2]], dtype=np.float32),
+        obs=pd.DataFrame(index=["r1", "r2", "r3"]), var=spatial.var.copy())
+
+    query, raw, normalized, features, excluded = prepare_distmap_inputs(
+        spatial, reference, excluded_features=["g3", "g4"])
+
+    assert query.shape == (2, 3)
+    assert raw.shape == normalized.shape == (3, 3)
+    assert features == ["g1", "g2", "g5"]
+    assert excluded == ["g3", "g4"]
+    with pytest.raises(ValueError, match="incompatible features:.*g3"):
+        prepare_distmap_inputs(spatial, reference, excluded_features=["g2", "g4"])
+
+
+def test_distmap_builds_spot_capacity_mapping_config_with_frozen_selectors(tmp_path):
+    capacity_file = tmp_path / "capacities.csv"
+    capacity_file.write_text("spot_id,capacity\ns1,2\n", encoding="utf-8")
+    config = {"task": "spot_capacity", "capacity_file": str(capacity_file),
+        "capacity_dataset_id": "dataset", "capacity_slice_id": "slice",
+        "capacity_split_id": "split",
+        "spatial": "spatial.h5ad", "reference": "reference.h5ad",
+        "paired_rna": "paired.h5ad", "mapping_budget": _budget().__dict__}
+
+    result = _build_mapping_config(config, tmp_path / "graph", tmp_path)
+
+    assert result["task"] == "spot_capacity"
+    assert result["capacity_file"] == str(capacity_file.resolve())
+    assert (result["capacity_dataset_id"], result["capacity_slice_id"],
+        result["capacity_split_id"]) == (
+        "dataset", "slice", "split")
+    del config["capacity_split_id"]
+    with pytest.raises(ValueError, match="requires capacity_file"):
+        _build_mapping_config(config, tmp_path / "graph", tmp_path)
 
 
 def test_distmap_supervisor_attaches_record_to_existing_worker_result(tmp_path):

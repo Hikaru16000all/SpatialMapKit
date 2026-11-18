@@ -87,7 +87,8 @@ def _dense_values(data):
     return value
 
 
-def prepare_distmap_inputs(spatial, reference, *, scale_factor=REFERENCE_SCALE_FACTOR):
+def prepare_distmap_inputs(spatial, reference, *, scale_factor=REFERENCE_SCALE_FACTOR,
+                           excluded_features=None):
     """Prepare the binary in-situ atlas and normalized reference on mapping genes only."""
     spatial_values = _dense_values(spatial)
     reference_counts = _dense_values(reference)
@@ -107,13 +108,26 @@ def prepare_distmap_inputs(spatial, reference, *, scale_factor=REFERENCE_SCALE_F
         for column in reference_normalized.T
     ])
     incompatible = features[constant_query | ~thresholdable_reference]
-    if incompatible.size:
+    if excluded_features is None:
+        excluded = []
+    else:
+        excluded = [str(value) for value in excluded_features]
+        if len(set(excluded)) != len(excluded) or any(not value.strip() for value in excluded):
+            raise ValueError("excluded_features must contain unique nonempty feature IDs")
+        expected_excluded = [str(value) for value in features if value in set(excluded)]
+        if len(expected_excluded) != len(excluded):
+            raise ValueError("excluded_features contains IDs outside the frozen mapping feature axis")
+        excluded = expected_excluded
+    if list(incompatible) != excluded:
         raise ValueError(
             "DistMap adaptive correlation thresholding requires variable spatial detections "
             "and at least two distinct positive reference values per mapping feature; "
-            f"incompatible features: {incompatible.tolist()}"
+            f"incompatible features: {incompatible.tolist()}; explicit exclusions: {excluded}"
         )
-    return spatial_binary, reference_counts, reference_normalized
+    keep = ~np.isin(features, excluded)
+    if keep.sum() < 3:
+        raise ValueError("DistMap requires at least three features after explicit exclusions")
+    return spatial_binary[:, keep], reference_counts[:, keep], reference_normalized[:, keep], features[keep].tolist(), excluded
 
 
 def _run_r(rscript, bridge, r_library, tmp_dir, upstream_dir, spatial_values,
@@ -177,7 +191,8 @@ def _run_r(rscript, bridge, r_library, tmp_dir, upstream_dir, spatial_values,
         "r_score_storage_order": "R column-major; query rows by reference columns"}, score_path
 
 
-def export_native_scores(score_path, graph, spatial_ids, reference_ids, features, runtime):
+def export_native_scores(score_path, graph, spatial_ids, reference_ids, features, runtime,
+                         excluded_features=None):
     score_count = len(spatial_ids) * len(reference_ids)
     if Path(score_path).stat().st_size != score_count * 8:
         raise ValueError("DistMap native score file does not match the complete query/reference axes")
@@ -198,7 +213,8 @@ def export_native_scores(score_path, graph, spatial_ids, reference_ids, features
             "normalize raw reference counts by each cell's total over mapping-only features, scale to 10,000 "
             "and apply natural log1p; restore reference IDs to the upstream score columns in the unchanged input order because "
             "mapCells does not name those columns; retain every dense query-reference score including "
-            "MCC-zero pairs at score 1; apply SpatialMapKit's separate exact one-to-one decoder."),
+            "MCC-zero pairs at score 1; apply SpatialMapKit's separate exact one-to-one decoder; "
+            f"predeclared input exclusions: {list(excluded_features or [])}."),
         environment={"python": platform.python_version(), "R": runtime["r_version"],
             "DistMap": runtime["distmap_version"], "numpy": np.__version__,
             "anndata": version("anndata"), "spatialmapkit": version("spatialmapkit")},
@@ -206,6 +222,7 @@ def export_native_scores(score_path, graph, spatial_ids, reference_ids, features
             "spatial_binarization": "mapping-feature measurement > 0",
             "reference_normalization": "log1p(raw_count / mapping-feature library size * 10000)",
             "normalization_feature_scope": "frozen mapping-only features; evaluator-only features excluded",
+            "predeclared_excluded_feature_ids": list(excluded_features or []),
             "support": "all query-reference pairs, including exponentiated MCC-zero pairs",
             "query_adaptive_threshold_selection": True}, model_assets={}, feature_ids=features)
     return {"native_supported_edges": score_count, "native_score_minimum": minimum,
@@ -223,6 +240,30 @@ def _attach_supervisor_record(result_path, record):
     return result
 
 
+def _build_mapping_config(config, graph, output):
+    task = config.get("task", "cell_unique")
+    mapping_config = {"schema_version": 1, "task": task,
+        "method": "native_score_graph", "spatial": str(Path(config["spatial"]).resolve()),
+        "reference": str(Path(config["reference"]).resolve()),
+        "paired_modalities": {"rna": str(Path(config["paired_rna"]).resolve())},
+        "score_graph": str(Path(graph).resolve()),
+        "output": str((Path(output) / "mapping").resolve()), "budget": config["mapping_budget"]}
+    if task == "spot_capacity":
+        required = ("capacity_file", "capacity_dataset_id", "capacity_slice_id", "capacity_split_id")
+        if any(not config.get(key) for key in required):
+            raise ValueError("spot_capacity requires capacity_file and complete capacity selectors")
+        capacity_file = Path(config["capacity_file"]).resolve()
+        if not capacity_file.is_file():
+            raise ValueError("spot_capacity capacity_file must exist")
+        mapping_config.update({"capacity_file": str(capacity_file),
+            "capacity_dataset_id": config["capacity_dataset_id"],
+            "capacity_slice_id": config["capacity_slice_id"],
+            "capacity_split_id": config["capacity_split_id"]})
+    elif task != "cell_unique":
+        raise ValueError("task must be cell_unique or spot_capacity")
+    return mapping_config
+
+
 def produce(config):
     output = Path(config["output_root"]).resolve()
     preflight_report = inspect_inputs(config["spatial"], config["reference"],
@@ -232,7 +273,8 @@ def produce(config):
         spatial_ids = _ids(spatial.obs_names, "spatial IDs")
         reference_ids = _ids(reference.obs_names, "reference IDs")
         features = _ids(spatial.var_names, "mapping features")
-        spatial_values, reference_values, reference_normalized = prepare_distmap_inputs(spatial, reference)
+        spatial_values, reference_values, reference_normalized, features_used, excluded = prepare_distmap_inputs(
+            spatial, reference, excluded_features=config.get("excluded_features"))
     finally:
         spatial.file.close()
         reference.file.close()
@@ -242,24 +284,20 @@ def produce(config):
     started = time.perf_counter()
     runtime, score_path = _run_r(Path(config["rscript"]), Path(config["bridge"]),
         Path(config["r_library"]), Path(config["tmp_dir"]), upstream,
-        spatial_values, reference_values, reference_normalized, spatial_ids, reference_ids, features,
+        spatial_values, reference_values, reference_normalized, spatial_ids, reference_ids, features_used,
         preload=config.get("preload_libstdcxx"), lib_path=config.get("library_path"),
         memory_gib=config["producer_budget"]["memory_gib"],
         timeout_seconds=config["producer_budget"]["timeout_seconds"])
     graph = output / "score_graph"
-    score_summary = export_native_scores(score_path, graph, spatial_ids, reference_ids, features, runtime)
+    score_summary = export_native_scores(score_path, graph, spatial_ids, reference_ids,
+        features_used, runtime, excluded_features=excluded)
     mapping_config_path = output / "mapping_config.json"
     mapping_budget = config["mapping_budget"]
-    mapping_config = {"schema_version": 1, "task": "cell_unique",
-        "method": "native_score_graph", "spatial": str(Path(config["spatial"]).resolve()),
-        "reference": str(Path(config["reference"]).resolve()),
-        "paired_modalities": {"rna": str(Path(config["paired_rna"]).resolve())},
-        "score_graph": str(graph.resolve()), "output": str((output / "mapping").resolve()),
-        "budget": mapping_budget}
+    mapping_config = _build_mapping_config({**config, "mapping_budget": mapping_budget}, graph, output)
     write_json(mapping_config_path, mapping_config)
     result = {"status": "completed", "method_id": "distmap", "source_version": DISTMAP_COMMIT,
         "spatial_units": len(spatial_ids), "reference_cells": len(reference_ids),
-        "mapping_features": len(features), **score_summary,
+        "mapping_features": len(features_used), "excluded_features": excluded, **score_summary,
         "truth_input_used": False, "preflight": preflight_report, "runtime": runtime,
         "mapping_config": str(mapping_config_path), "wall_seconds": time.perf_counter() - started,
         "claim": "complete native DistMap score graph exported; exact assignment and biological evaluation are separate"}
@@ -271,6 +309,7 @@ def _supervise(config):
     output = Path(config["output_root"]).resolve()
     if output.exists() or not output.parent.is_dir():
         raise ValueError("output must be new and its parent must exist")
+    _build_mapping_config(config, output / "score_graph", output)
     inspection = inspect_inputs(config["spatial"], config["reference"], config["paired_rna"],
         output, Budget(**config["producer_budget"]))
     snapshot = output.with_name(output.name + ".submitted.json")
@@ -367,6 +406,12 @@ def main():
     parser.add_argument("--disk-gib", type=float, default=8)
     parser.add_argument("--timeout-seconds", type=int, default=86400)
     parser.add_argument("--max-output-gib", type=float, default=8)
+    parser.add_argument("--task", choices=("cell_unique", "spot_capacity"), default="cell_unique")
+    parser.add_argument("--capacity-file", type=Path)
+    parser.add_argument("--capacity-dataset-id")
+    parser.add_argument("--capacity-slice-id")
+    parser.add_argument("--capacity-split-id")
+    parser.add_argument("--excluded-features-json", type=Path)
     parser.add_argument("--worker-config", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker_config:
@@ -381,7 +426,21 @@ def main():
     mapping_budget = {"memory_gib": args.memory_gib, "disk_gib": args.disk_gib,
         "threads": 1, "timeout_seconds": args.timeout_seconds,
         "max_output_gib": args.max_output_gib}
-    config = {"spatial": str(args.spatial.resolve()), "reference": str(args.reference.resolve()),
+    excluded_features = None
+    if args.excluded_features_json:
+        if not args.excluded_features_json.is_file():
+            parser.error("excluded-features-json must name an existing JSON file")
+        excluded_features = json.loads(args.excluded_features_json.read_text(encoding="utf-8"))
+        if not isinstance(excluded_features, list) or any(not isinstance(item, str) for item in excluded_features):
+            parser.error("excluded-features-json must contain a JSON array of feature IDs")
+    if args.task == "spot_capacity" and any(value is None for value in
+        (args.capacity_file, args.capacity_dataset_id, args.capacity_slice_id, args.capacity_split_id)):
+        parser.error("spot_capacity requires --capacity-file and all three --capacity-*-id selectors")
+    config = {"task": args.task, "capacity_file": str(args.capacity_file.resolve()) if args.capacity_file else None,
+        "capacity_dataset_id": args.capacity_dataset_id,
+        "capacity_slice_id": args.capacity_slice_id, "capacity_split_id": args.capacity_split_id,
+        "excluded_features": excluded_features,
+        "spatial": str(args.spatial.resolve()), "reference": str(args.reference.resolve()),
         "paired_rna": str(args.paired_rna.resolve()), "output_root": str(args.output_root.resolve()),
         "rscript": str(args.rscript.resolve()), "bridge": str(Path(__file__).with_name("distmap_producer.R").resolve()),
         "r_library": str(args.r_library.resolve()), "tmp_dir": str(args.tmp_dir.resolve()),
