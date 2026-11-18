@@ -27,3 +27,5 @@ A read-only gs150 metadata calculation on 2026-11-18 confirmed the exact frozen 
 ## Current acceptance state
 
 The plugin producer, immutable dependency lock, candidate mapping config and focused interchange/decoder tests are prepared. No CelLink producer or mapping has run on the DBiT-Plus split. Do not call it qualified until the supervised producer and exact-capacity mapping finish, the selected original RNA values pass transfer audit, and the separate held-out evaluator beats both frozen assignment nulls and same-axis Pearson/Cosine baselines. Preserve a negative result as a valid candidate outcome.
+
+The checked-in mapping example resolves its paths relative to the repository-root checkout. When executing from the isolated gs150 worktree under `worktrees/`, do not submit that example unchanged: generate a job-local config under the shared project output root with absolute paths to the already-frozen shared `data/` and `outputs/` inputs, plus a fresh CelLink output directory. This keeps the code worktree isolated while preserving the same input files, capacity selectors, budget and method parameters.
