@@ -94,6 +94,25 @@ def test_cytospace_prototype_is_discoverable_without_implied_qualification():
     assert "no upstream integration" in catalog["qualification_legend"][cytospace["status"]]
 
 
+def test_celink_candidate_uses_external_benchmark_only_for_review_order():
+    catalog = list_methods()
+    candidates = {item["id"]: item for item in catalog["external_method_candidates"]}
+    celink = candidates["CelLink"]
+    assert celink["status"] == "experimental_external_producer_prototype"
+    assert celink["qualification"] == "prototype_only"
+    assert celink["task"] == "spot_capacity"
+    assert celink["can_execute_from_core_config"] is False
+    assert celink["recommended"] is False
+    assert celink["source_version"] == "cellink-luo==0.1.5"
+    assert celink["environment_lock"] == "environments/celink-linux-py312.lock"
+    assert celink["candidate_selection_evidence"]["CAROTID_P1"] == {
+        "ari": 0.264447, "rank": "1/4"}
+    assert celink["candidate_selection_evidence"]["CAROTID_P3"] == {
+        "ari": 0.301643, "rank": "2/4"}
+    assert celink["resource_evidence"] is None
+    assert "static estimate" in " ".join(celink["limitations"])
+
+
 def test_slidetags_method_evidence_is_visible_with_subset_and_claim_limits():
     methods = {item["id"]: item for item in list_methods()["methods"]}
     dataset_id = "slidetags_melanoma_espatial_subset_664"
