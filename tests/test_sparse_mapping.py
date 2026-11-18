@@ -53,6 +53,30 @@ def test_sparse_spot_capacity_exactly_fills_slots_without_reusing_references():
     assert result.provenance["candidate_pruning_applied"] is False
 
 
+def test_sparse_spot_capacity_matches_exhaustive_with_unsorted_edges_and_zero_scores():
+    rng = np.random.default_rng(17)
+    spots, refs, capacities = ["s0", "s1"], ["r0", "r1", "r2", "r3"], [1, 2]
+    for _ in range(30):
+        values = rng.integers(-2, 3, size=(2, 4)).astype(float)
+        support = rng.random((2, 4)) > 0.25
+        rows, columns = np.nonzero(support)
+        order = rng.permutation(len(rows))
+        rows, columns = rows[order], columns[order]
+        slot_spots = np.repeat(np.arange(2), capacities)
+        possibilities = [assignment for assignment in itertools.permutations(range(4), 3)
+                         if all(support[spot, ref] for spot, ref in zip(slot_spots, assignment))]
+        args = (rows, columns, values[rows, columns], spots, refs, capacities)
+        if not possibilities:
+            with pytest.raises(InfeasibleMapping):
+                assign_sparse_spots(*args, capacity_source="user")
+        else:
+            result = assign_sparse_spots(*args, capacity_source="user")
+            optimum = max(sum(values[spot, ref] for spot, ref in zip(slot_spots, assignment))
+                          for assignment in possibilities)
+            assert sum(result.scores) == pytest.approx(optimum)
+            assert len(set(result.reference_ids)) == 3
+
+
 def test_sparse_spot_capacity_accepts_registered_mxif_provenance():
     result = assign_sparse_spots([0], [0], [1], ["s"], ["r"], [1],
                                  capacity_source="same_section_registered_mxif_cell_count")
@@ -64,5 +88,8 @@ def test_sparse_spot_capacity_rejects_impossible_or_invalid_inputs():
         assign_sparse_spots([0], [0], [1], ["s"], ["r"], [2], capacity_source="user")
     with pytest.raises(InfeasibleMapping, match="no supported"):
         assign_sparse_spots([], [], [], ["s"], ["r1", "r2"], [1], capacity_source="user")
+    with pytest.raises(ContractError, match="duplicate"):
+        assign_sparse_spots([0, 0], [0, 0], [1, 2], ["s"], ["r1", "r2"], [1],
+                            capacity_source="user")
     with pytest.raises(ContractError, match="nonnegative integers"):
         assign_sparse_spots([0], [0], [1], ["s"], ["r"], [-1], capacity_source="user")

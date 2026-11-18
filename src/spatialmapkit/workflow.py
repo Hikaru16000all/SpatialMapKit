@@ -206,14 +206,27 @@ def inspect_run(config):
         slots = sum(int(x) for x in capacities)
     if (slots if slots is not None else ns) > nr:
         raise ContractError("not enough distinct reference cells for complete mapping")
+    score_graph_preflight = {}
     if config["method"] == "native_score_graph":
         graph = Path(config["score_graph"])
         with zipfile.ZipFile(graph / "edges.npz") as archive:
             edge_bytes = sum(item.file_size for item in archive.infolist())
+        from .score_io import score_graph_edge_row_counts
+        edge_counts = score_graph_edge_row_counts(graph, ns)
+        edge_count = int(edge_counts.sum())
         storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
-        expansion = int(max(config["capacities"])) if config["task"] == "spot_capacity" else 1
+        if config["task"] == "spot_capacity":
+            expanded_edges = sum(int(count) * int(capacity)
+                                 for count, capacity in zip(edge_counts, config["capacities"]))
+        else:
+            expanded_edges = edge_count
+        # Account for loaded edge arrays, duplicate/order validation scratch,
+        # expanded CSR data plus solver workspace, and a fixed process allowance.
         estimated = (sum(item["working_bytes"] for item in storage)
-                     + edge_bytes * 24 * expansion + (ns + nr) * 512 + 256 * 1024**2)
+                     + edge_bytes + edge_count * 32 + expanded_edges * 24
+                     + (ns + nr) * 512 + 2 * 1024**3)
+        score_graph_preflight = {"score_graph_edge_count": edge_count,
+                                 "expanded_assignment_edges": expanded_edges}
     elif config["method"] == "cosine" or (config["method"] == "pearson"
             and all(matrix_storage(config[key])["sparse"] for key in ("spatial", "reference"))):
         storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
@@ -260,7 +273,7 @@ def inspect_run(config):
             raise ContractError("sparse edge arrays do not match the frozen input axes or contain invalid scores")
     return dict(resource, spatial_shape=[ns, gs], reference_shape=[nr, gr],
                 spatial_ids_checked=len(spatial_ids), reference_ids_checked=len(reference_ids),
-                paired_modality_axes=paired_axes)
+                paired_modality_axes=paired_axes, **score_graph_preflight)
 
 
 def code_identity():

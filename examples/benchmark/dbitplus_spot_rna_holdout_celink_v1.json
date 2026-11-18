@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 1,
   "task": "spot_capacity",
   "method": "native_score_graph",
   "spatial": "../../../outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad",

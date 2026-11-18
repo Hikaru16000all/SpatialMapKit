@@ -199,6 +199,16 @@ def test_preflight_blocks_budget_before_output_creation(tmp_path):
     assert not (tmp_path / "run").exists()
 
 
+def test_preflight_reserves_half_of_currently_available_memory(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr("spatialmapkit.resources.psutil.virtual_memory",
+                        lambda: SimpleNamespace(available=10 * 1024**3))
+    with pytest.raises(ResourceLimit, match="half-available-memory reserve"):
+        preflight(6 * 1024**3,
+                  Budget(memory_gib=8, disk_gib=0.001, threads=1, timeout_seconds=60),
+                  tmp_path)
+
+
 def test_worker_rejects_unsupported_pearson_query_before_scoring(tmp_path):
     path = make_case(tmp_path)
     spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
@@ -339,7 +349,9 @@ def test_external_score_graph_spot_capacity_transfers_original_paired_values(tmp
         adaptation="none", environment={"python": "test"})
     config = json.loads(path.read_text())
     config.update(task="spot_capacity", method="native_score_graph", score_graph="score_graph",
-                  capacities=[1, 2], capacity_source="image_estimate")
+                  capacities=[1, 2], capacity_source="image_estimate",
+                  budget={"memory_gib": 4, "disk_gib": 0.001, "threads": 1,
+                          "timeout_seconds": 60})
     path.write_text(json.dumps(config))
 
     result = execute(load_config(path))
@@ -355,6 +367,26 @@ def test_external_score_graph_spot_capacity_transfers_original_paired_values(tmp
     expected_protein = {"r1": [10, 11], "r2": [20, 21], "r3": [30, 31]}
     np.testing.assert_array_equal(protein.X,
         [expected_protein[item["reference_id"]] for item in mapping["assignments"]])
+
+
+def test_native_score_graph_inspection_counts_capacity_expanded_edges(tmp_path):
+    path = make_case(tmp_path)
+    write_score_graph(tmp_path / "score_graph", row_indices=[0, 0, 0, 1, 1, 1],
+        column_indices=[0, 1, 2, 0, 1, 2], scores=[8, 7, 1, 4, 6, 9],
+        spatial_ids=["s1", "s2"], reference_ids=["r1", "r2", "r3"],
+        method_id="external_capacity_test", source_version="1.0", score_semantics="transport",
+        adaptation="none", environment={"python": "test"})
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", method="native_score_graph", score_graph="score_graph",
+                  capacities=[1, 2], capacity_source="image_estimate",
+                  budget={"memory_gib": 8, "disk_gib": 0.001, "threads": 1,
+                          "timeout_seconds": 60})
+    path.write_text(json.dumps(config))
+
+    inspection = inspect_run(load_config(path))
+    assert inspection["score_graph_edge_count"] == 6
+    assert inspection["expanded_assignment_edges"] == 9
+    assert inspection["estimated_working_bytes"] < 8 * 1024**3
 
 
 def test_synthetic_spot_example_runs_and_fills_only_declared_capacities(tmp_path):

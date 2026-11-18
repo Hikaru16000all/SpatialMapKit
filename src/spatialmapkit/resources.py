@@ -40,8 +40,10 @@ def preflight(estimated_bytes, budget, output_parent):
     available = int(psutil.virtual_memory().available)
     free = shutil.disk_usage(parent).free
     limit = int(budget.memory_gib * 1024**3)
-    if estimated_bytes > limit or estimated_bytes > available * 0.8:
-        raise ResourceLimit(f"estimated {estimated_bytes / 1024**3:.2f} GiB exceeds memory budget/availability; change method or explicitly revise budget")
+    if estimated_bytes > limit or estimated_bytes > available * 0.5:
+        raise ResourceLimit(
+            f"estimated {estimated_bytes / 1024**3:.2f} GiB exceeds memory budget or the half-available-memory reserve; "
+            "change method or explicitly revise budget")
     if free < budget.disk_gib * 1024**3:
         raise ResourceLimit("insufficient free disk for declared reserve; choose another output location")
     return {"budget": asdict(budget), "estimated_working_bytes": estimated_bytes,

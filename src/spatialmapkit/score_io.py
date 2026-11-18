@@ -1,12 +1,53 @@
 """Interchange contract for developer-produced native score graphs."""
 import json
 from pathlib import Path
+import zipfile
 
 import numpy as np
 
 from .errors import ContractError
 from .matching import checked_ids
 from .workflow import write_json
+
+
+def score_graph_edge_row_counts(directory, n_spatial):
+    """Count supported edges per spatial row while streaming only the row-index member."""
+    path = Path(directory) / "edges.npz"
+    counts = np.zeros(int(n_spatial), dtype=np.int64)
+    try:
+        with zipfile.ZipFile(path) as archive, archive.open("row_indices.npy") as stream:
+            version = np.lib.format.read_magic(stream)
+            if version == (1, 0):
+                shape, fortran_order, dtype = np.lib.format.read_array_header_1_0(stream)
+            elif version == (2, 0):
+                shape, fortran_order, dtype = np.lib.format.read_array_header_2_0(stream)
+            else:
+                raise ContractError(f"unsupported native row-index array version: {version}")
+            if (len(shape) != 1 or dtype.kind not in "iu" or fortran_order
+                    or n_spatial < 1):
+                raise ContractError("native score graph row-index header is invalid")
+            remaining = int(shape[0])
+            pending = b""
+            chunk_bytes = 8 * 1024**2
+            while remaining:
+                block = stream.read(min(remaining * dtype.itemsize, chunk_bytes))
+                if not block:
+                    raise ContractError("native score graph row-index data ended early")
+                pending += block
+                usable = len(pending) - len(pending) % dtype.itemsize
+                if not usable:
+                    continue
+                rows = np.frombuffer(pending[:usable], dtype=dtype)
+                if (rows < 0).any() or (rows >= n_spatial).any():
+                    raise ContractError("native score graph row index is outside the spatial axis")
+                counts += np.bincount(rows.astype(np.int64, copy=False), minlength=n_spatial)
+                remaining -= len(rows)
+                pending = pending[usable:]
+            if pending or stream.read(1):
+                raise ContractError("native score graph row-index payload has unexpected trailing data")
+    except (OSError, zipfile.BadZipFile, KeyError, ValueError) as exc:
+        raise ContractError("cannot read native score graph row-index metadata") from exc
+    return counts
 
 
 def write_score_graph(directory, *, row_indices, column_indices, scores, spatial_ids, reference_ids,

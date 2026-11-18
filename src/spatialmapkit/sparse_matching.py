@@ -83,31 +83,88 @@ def assign_sparse_spots(row_indices, column_indices, scores, spatial_ids, refere
         raise ContractError("edge index outside frozen axes")
     if not np.isfinite(values).all():
         raise ContractError("sparse candidate scores must be finite")
-    keys = rows.astype(np.int64) * len(references) + columns
-    if len(np.unique(keys)) != len(keys):
+    if len(spots) * len(references) > np.iinfo(np.int64).max:
+        raise ContractError("spot-reference edge keys exceed int64 capacity")
+    keys = (rows.astype(np.int64, copy=False) * len(references)
+            + columns.astype(np.int64, copy=False))
+    edge_order = np.argsort(keys, kind="stable")
+    sorted_keys = keys[edge_order]
+    duplicate = bool((sorted_keys[1:] == sorted_keys[:-1]).any())
+    del sorted_keys, keys
+    if duplicate:
         raise ContractError("duplicate sparse candidate edges must not be silently summed")
 
-    repeats = sizes[rows].astype(np.int64, copy=False)
-    expanded_edge_count = int(repeats.sum())
+    edge_counts = np.bincount(rows.astype(np.int64, copy=False), minlength=len(spots))
+    unsupported = np.flatnonzero((sizes > 0) & (edge_counts == 0))
+    if len(unsupported):
+        raise InfeasibleMapping("positive-capacity spots have no supported reference")
+    slot_counts = np.repeat(edge_counts, sizes.astype(np.int64, copy=False))
+    indptr = np.empty(total + 1, dtype=np.int64)
+    indptr[0] = 0
+    np.cumsum(slot_counts, out=indptr[1:])
+    expanded_edge_count = int(indptr[-1])
     if expanded_edge_count == 0:
         raise InfeasibleMapping("positive-capacity spots have no supported reference")
-    edge_indices = np.repeat(np.arange(len(rows), dtype=np.int64), repeats)
-    edge_starts = np.repeat(np.cumsum(repeats, dtype=np.int64) - repeats, repeats)
-    slot_offsets = np.arange(expanded_edge_count, dtype=np.int64) - edge_starts
-    slot_starts = np.concatenate((np.zeros(1, dtype=np.int64),
-                                  np.cumsum(sizes[:-1], dtype=np.int64)))
-    expanded_rows = slot_starts[rows[edge_indices]] + slot_offsets
-    expanded_columns = columns[edge_indices]
-    expanded_scores = values[edge_indices]
-    slot_spots = np.repeat(np.arange(len(spots), dtype=np.int64), sizes.astype(np.int64))
-    slot_ids = [f"__spatialmapkit_slot_{index}" for index in range(total)]
-    result = assign_sparse_cells(expanded_rows, expanded_columns, expanded_scores,
-                                 slot_ids, references, provenance=provenance)
 
-    metadata = dict(result.provenance)
+    weights = values
+    offset = 0.0
+    if (weights == 0).any():
+        weights = values.copy()
+        magnitude = float(np.max(np.abs(weights), initial=0))
+        offset = float(np.nextafter(magnitude, np.inf)) if magnitude else 1.0
+        weights += offset
+        if (not np.isfinite(weights).all() or (weights == 0).any()
+                or len(np.unique(weights)) != len(np.unique(values))):
+            raise ContractError("zero-edge encoding loses score distinctions; use dense exact decoder")
+
+    index_dtype = np.int32 if len(references) <= np.iinfo(np.int32).max else np.int64
+    expanded_columns = np.empty(expanded_edge_count, dtype=index_dtype)
+    expanded_scores = np.empty(expanded_edge_count, dtype=np.float64)
+    edge_starts = np.concatenate((np.zeros(1, dtype=np.int64), np.cumsum(edge_counts, dtype=np.int64)))
+    slot_starts = np.concatenate((np.zeros(1, dtype=np.int64), np.cumsum(sizes, dtype=np.int64)))
+    for spot_index in range(len(spots)):
+        edge_start, edge_stop = int(edge_starts[spot_index]), int(edge_starts[spot_index + 1])
+        if edge_start == edge_stop:
+            continue
+        positions = edge_order[edge_start:edge_stop]
+        spot_columns = columns[positions]
+        spot_scores = weights[positions]
+        for slot in range(int(slot_starts[spot_index]), int(slot_starts[spot_index + 1])):
+            start, stop = int(indptr[slot]), int(indptr[slot + 1])
+            expanded_columns[start:stop] = spot_columns
+            expanded_scores[start:stop] = spot_scores
+
+    graph = csr_matrix((expanded_scores, expanded_columns, indptr),
+                       shape=(total, len(references)), copy=False)
+    try:
+        selected_rows, selected_columns = min_weight_full_bipartite_matching(graph, maximize=True)
+    except ValueError as exc:
+        raise InfeasibleMapping("sparse candidate graph has no complete unique matching") from exc
+    if len(selected_rows) != total:
+        raise InfeasibleMapping("sparse candidate graph lacks full coverage")
+    selected_order = np.argsort(selected_rows)
+    selected_columns = selected_columns[selected_order]
+    slot_spots = np.repeat(np.arange(len(spots), dtype=np.int64), sizes.astype(np.int64))
+    selected_scores = np.empty(total, dtype=np.float64)
+    for slot, (spot_index, reference_index) in enumerate(zip(slot_spots, selected_columns)):
+        edge_start, edge_stop = int(edge_starts[spot_index]), int(edge_starts[spot_index + 1])
+        positions = edge_order[edge_start:edge_stop]
+        spot_columns = columns[positions]
+        position = int(np.searchsorted(spot_columns, reference_index))
+        if position >= len(spot_columns) or spot_columns[position] != reference_index:
+            raise ContractError("sparse solver returned an unsupported reference edge")
+        selected_scores[slot] = values[positions[position]]
+
+    metadata = dict(provenance or {})
+    metadata.update(decoder="scipy_exact_sparse_bipartite_assignment",
+                    adapted_unique_decoder=True, supported_edges=len(values),
+                    reference_pool_size=len(references), sparse_weight_offset=offset,
+                    objective_score_sum=float(selected_scores.sum()),
+                    tie_policy="fixed axes; no score perturbation")
     metadata.update(capacity_source=capacity_source,
                     capacities={spot: int(size) for spot, size in zip(spots, sizes)},
                     supported_edges=len(values), expanded_assignment_edges=expanded_edge_count,
                     candidate_pruning_applied=False, adapted_capacity_decoder=True)
-    return MappingResult(tuple(spots[index] for index in slot_spots), result.reference_ids,
-                         result.scores, "spot_capacity", metadata)
+    return MappingResult(tuple(spots[index] for index in slot_spots),
+                         tuple(references[index] for index in selected_columns),
+                         tuple(float(value) for value in selected_scores), "spot_capacity", metadata)
