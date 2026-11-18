@@ -1,0 +1,16 @@
+# Optional producer environment, separate from the SpatialMapKit core.
+# CelLink 0.1.5 pins these direct dependencies in its source distribution.
+# Its PKG-INFO MIT classifier conflicts with the bundled GPL-3.0 LICENSE; treat
+# this optional runtime as GPL-3.0 and do not bundle the upstream package.
+anndata==0.10.5.post1
+cellink-luo==0.1.5
+matplotlib==3.8.2
+networkx==3.2.1
+numpy==1.26.4
+pandas==2.2.2
+POT==0.9.4
+scanpy==1.9.8
+scikit-learn==1.4.0
+scipy==1.11.4
+seaborn==0.13.2
+threadpoolctl==3.6.0

@@ -94,6 +94,26 @@ spatialmapkit job-status NEW_MAPPING_JOB
 
 The producer validates CytoSPACE's hard assignment against the exact unique sampled reference pool and all registered spot capacities before it writes the graph. The generated `mapping_config.json` carries the original capacity selectors into the separate SpatialMapKit decoding run. Run evaluator-only analysis only after the mapping job has a successful supervisor outcome. The focused unit tests cover adapter and score-graph contracts; they do not replace installation from the pinned source, a focused integration comparison against the upstream solver input, a measured resource run, or biological qualification.
 
+### Experimental CelLink spot-capacity producer
+
+`examples/method_plugin/celink_external.py` adapts CelLink 0.1.5 for the frozen DBiT-Plus RNA `spot_capacity` candidate in `examples/benchmark/dbitplus_spot_rna_holdout_celink_v1.json`. Candidate review order comes from the incomplete external `main15_cap4` benchmark: CelLink ranked first of four on CAROTID P1 (ARI 0.264447) and second on P3 (0.301643). That evidence prioritizes a task-fit trial; it does not qualify CelLink or establish expected DBiT-Plus performance. The method uses a separately locked GPL-3.0 environment because the bundled upstream license conflicts with its MIT package classifier. Do not bundle the upstream package.
+
+Run the producer only after confirming that its frozen split paths are present, the new output path does not exist, no shared heavy job is running, and a fresh remote resource check supports the declared cap. The current adapter exports every positive native UOT transport edge and refuses to truncate support. It strips annotations, normalizes only the frozen mapping features with CP10K/log1p, and uses the upstream `corr` route. The RNA-to-RNA application and the project's exact capacity decoder both change the scope or semantics of the upstream method, so label the result **CelLink 0.1.5, 经改编**. This candidate config reserves 48 GiB for each producer and mapping operation; the current complete-support preflight is a static bound, not a measured peak-memory result.
+
+```bash
+python examples/method_plugin/celink_external.py \
+  --spatial outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad \
+  --reference outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad \
+  --output outputs/dbitplus_spot_rna_holdout_celink_v1/producer \
+  --max-working-gib 48
+spatialmapkit inspect examples/benchmark/dbitplus_spot_rna_holdout_celink_v1.json
+spatialmapkit submit examples/benchmark/dbitplus_spot_rna_holdout_celink_v1.json \
+  --operation mapping --job-directory outputs/dbitplus_spot_rna_holdout_celink_v1/mapping_job
+spatialmapkit job-status outputs/dbitplus_spot_rna_holdout_celink_v1/mapping_job
+```
+
+The producer and mapping must run sequentially under the remote supervisor with logs and resource records retained. After a successful mapping, run the already frozen held-out evaluator and nulls separately. The split withholds 1,942 spatial RNA features from producer inputs and uses 9,814 registered CellScape capacity slots. Do not qualify the route unless the selected original RNA values pass transfer audit and held-out performance beats both frozen assignment nulls and same-axis Pearson/Cosine baselines. A completed mapping alone is engineering evidence; a negative evaluation remains a valid outcome.
+
 ## Admission checklist
 
-Before listing an external method as a recommendation, verify that its task direction and output match `cell_unique`, its source and full runtime are fixed, its license permits the intended internal use, its native scores/support and project adaptations are disclosed, and its resource needs are measured on qualified data. Then evaluate it on a fixed task with appropriate independent evidence. Until all of these conditions pass, list the method as experimental or ineligible and state the reason.
+Before listing an external method as a recommendation, verify that its task direction and output match the declared `cell_unique` or `spot_capacity` contract, its source and full runtime are fixed, its license permits the intended internal use, its native scores/support and project adaptations are disclosed, and its resource needs are measured on qualified data. Then evaluate it on a fixed task with appropriate independent evidence. Until all of these conditions pass, list the method as experimental or ineligible and state the reason.
