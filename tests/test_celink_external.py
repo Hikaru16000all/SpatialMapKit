@@ -15,6 +15,7 @@ from examples.method_plugin.celink_external import (
     export_score_graph,
     inspect_inputs,
     restore_transport_axes,
+    select_cpu_affinity,
     validate_transport,
 )
 from spatialmapkit.matching import assign_spots
@@ -50,6 +51,13 @@ class CelLinkExternalTests(unittest.TestCase):
         method = 8 * (4 * 5 + 2 * 3 + 3 * 2 * 4 + 2 * 5 + 2 * 3 + 4 * 3)
         expected = method + 24 * 2 * 4 + 2 * 1024**3
         self.assertEqual(estimate_working_bytes(target, reference, 3), expected)
+
+    def test_cpu_budget_fails_closed_when_affinity_is_unavailable(self):
+        self.assertEqual(select_cpu_affinity([2, 4, 6], 2), [2, 4])
+        with self.assertRaises(ResourceLimit):
+            select_cpu_affinity([], 1)
+        with self.assertRaises(ResourceLimit):
+            select_cpu_affinity([2], 2)
 
     def test_producer_preflight_checks_axes_and_preserves_memory_reserve(self):
         with tempfile.TemporaryDirectory() as directory:

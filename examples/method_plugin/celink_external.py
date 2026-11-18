@@ -47,6 +47,13 @@ def project_source_identity():
         "spatialmapkit_commit": commit, "spatialmapkit_worktree_dirty": dirty}
 
 
+def select_cpu_affinity(available_cpus, threads):
+    selected = list(available_cpus[:threads])
+    if len(selected) != threads:
+        raise ResourceLimit("the declared CPU budget cannot be enforced on the available CPU set")
+    return selected
+
+
 def load_celink():
     if version("cellink-luo") != CELINK_VERSION:
         raise RuntimeError(f"this producer requires cellink-luo=={CELINK_VERSION}")
@@ -276,17 +283,29 @@ def supervise(config):
         "MKL_NUM_THREADS": "1", "NUMBA_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1",
         **{key: str(value) for key, value in runtime_dirs.items()}})
     start_time, peak = time.monotonic(), 0
+    controller = psutil.Process()
+    original_affinity = controller.cpu_affinity()
+    affinity = select_cpu_affinity(original_affinity, budget.threads)
+    controller.cpu_affinity(affinity)
     with log_path.open("x", encoding="utf-8") as log:
-        process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()),
-            "--worker-config", str(worker_config)], stdout=log, stderr=subprocess.STDOUT, env=env)
+        try:
+            process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()),
+                "--worker-config", str(worker_config)], stdout=log, stderr=subprocess.STDOUT, env=env)
+        finally:
+            controller.cpu_affinity(original_affinity)
     root = psutil.Process(process.pid)
-    affinity = None
-    try:
-        if root.cpu_affinity():
-            affinity = root.cpu_affinity()[:budget.threads]
-            root.cpu_affinity(affinity)
-    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
-        affinity = None
+    if root.cpu_affinity() != affinity:
+        for child in root.children(recursive=True):
+            try:
+                child.kill()
+            except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+                pass
+        try:
+            root.kill()
+        except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+            pass
+        process.wait()
+        raise ResourceLimit("worker did not inherit the declared CPU affinity")
     reason = None
     while process.poll() is None:
         rss = 0
@@ -331,7 +350,7 @@ def supervise(config):
         "wall_seconds": time.monotonic() - start_time, "termination_reason": reason,
         "worker_log": str(log_path), "output_bytes": output_bytes,
         "cpu_affinity": affinity,
-        "cpu_affinity_status": "enforced" if affinity else "unavailable"}
+        "cpu_affinity_status": "enforced"}
     write_json(status_path, record)
     if reason or process.returncode != 0:
         write_json(output.with_name(output.name + ".failure.json"), {
