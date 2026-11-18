@@ -14,6 +14,12 @@ The external benchmark's ARI measures downstream region-label agreement after ex
 
 CytoSPACE is eligible for the intended use under the owner's confirmation, but this external snapshot has no valid CytoSPACE score. Keep CytoSPACE in the limited `spot_capacity` review set because its native contract accepts spot cell counts; do not describe it as a benchmark winner until an admissible result exists. Do not add the remaining benchmark roster to the toolkit by default.
 
+## Prior capacity-module benchmark evidence
+
+A separate seven-section capacity-identifiability benchmark in `D:\Benchmarking\docs\NK_CAPACITY_BENCHMARK_EXPERIMENT_REPORT_CN.md` compared capacity-estimation modules against two segmentation-derived references. The shared CytoSPACE/Celloc RNA module ranked first for the *relative spot-capacity profile* (`K/N` normalized L1 0.422 against Cellpose-SAM and 0.371 against StarDist). Cell2Spatial ranked first for absolute `N`, but its mean relative error remained 0.510 and 0.552. CytoSPACE/Celloc ranked third for absolute `N`, with errors 0.625 and 0.677. The report identifies CytoSPACE and Celloc as sharing the same RNA module, so they are one evidence source for that comparison, not independent routes.
+
+These are capacity-estimation component results, not full cell-mapping accuracy, identity recovery, or a comparison of the current SpatialMapKit adapters. The high residual errors also mean RNA-derived capacity estimates cannot replace independent measured capacities. They strengthen the rationale to review CytoSPACE for its capacity-aware `spot_capacity` mechanism, but do not qualify it or make it a top full-mapping performer. For the current DBiT-Plus case, the registered CellScape cell counts remain the capacity input. The adapter still needs a reproducible, mapping-input-only cell-type fraction estimate and a pinned runtime integration before a biological run can be considered.
+
 ## Task contracts
 
 - `cell_unique` assigns every spatial cell to a different measured reference cell. A method's native output and supported candidate range must be retained before the project decoder applies this contract.
