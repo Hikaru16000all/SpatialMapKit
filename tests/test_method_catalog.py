@@ -54,6 +54,9 @@ def test_swot_is_visible_as_an_unqualified_external_candidate():
     assert swot["can_execute_from_core_config"] is False
     assert swot["recommended"] is False
     assert swot["resource_evidence"]["positive_native_edges"] == 535608
+    assert swot["scale_screen"]["pairwise_intermediate_entries"] == 5662713001
+    assert swot["scale_screen"]["estimated_working_bytes"] > 48 * 1024**3
+    assert swot["scale_screen"]["feasible_under_comparison_budget"] is False
     assert "no independent identity" in " ".join(swot["limitations"])
 
 
