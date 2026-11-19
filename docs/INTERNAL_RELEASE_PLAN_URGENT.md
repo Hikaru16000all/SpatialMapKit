@@ -26,7 +26,7 @@
 ### 已完成的首轮裁决（2026-11-18）
 
 - `cell_unique`：M068 Tangram 与严格 Slide-tags scVI 已分别按命名样本和冻结留出 RNA 证据通过窄范围路线门槛。沿用的 Slide-tags Tangram mapping 已完成监督式配对转移和评价。四方法在共同 3,986 个相关特征上的 mean Pearson 为 Pearson 0.14270、Cosine 0.14117、Tangram −0.01685、scVI 0.16663；该比较不测量身份真值。
-- `spot_capacity`：DBiT-Plus Tangram 负结果和 TangramRefinement 首个 loss 超预算均保留。Polyomino、CytoSPACE、Celloc、SpaTrio 和 SWOT 的准入阻断已分别记录。没有合格的更小真实容量案例，也没有第二条具备任务适配选择依据的候选路线。CytoSPACE 环境现已安装并通过依赖检查，但方法因全参考池缩减仍不合格。不要将旧版 CelLink/DistMap 试验配置解释为当前获准任务。
+- `spot_capacity`：DBiT-Plus Tangram 负结果和 TangramRefinement 首个 loss 超预算均保留。Polyomino、CytoSPACE、Celloc、SpaTrio 和 SWOT 的准入阻断已分别记录。没有合格的更小真实容量案例，也没有第二条具备任务适配选择依据的候选路线。CytoSPACE 环境现已安装并通过依赖检查；上游原生流程在算分前即按总容量抽样，因此不能满足全参考候选轴，改为全池算分再用项目解码器则属于另一种适配流程。不要将旧版 CelLink/DistMap 试验配置解释为当前获准任务。
 - RNA 已有 M068 和 SCP2176/eSpatial 两个来源的窄范围证据；Slide-tags ATAC 保留 near-chance 阴性结果。A02677B5 的 37 目标试剂链接已核实，最低空间蛋白案例门槛关闭；该单来源负向模式结果不资格化任何方法。
 - 包版本仍为 `0.1.0.dev1`。新会话 MCP/Skill、发行范围 Linux/WSL2 安装、最终验收表仍需签收。任何科学强制门槛未关闭前不冻结版本或打正式标签。
 
