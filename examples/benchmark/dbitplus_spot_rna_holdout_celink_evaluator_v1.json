@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case_id": "cosine",
+      "dataset_id": "gse308167_gsm9239734_spot_rna_feature_holdout_v1",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_baseline_campaign_v1/cosine",
+      "modality_truth": {
+        "rna": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/evaluator_only/spatial_heldout_features.h5ad",
+          "evidence": "heldout_features",
+          "memory_mib": 2048,
+          "block_features": 64
+        }
+      }
+    },
+    {
+      "case_id": "pearson",
+      "dataset_id": "gse308167_gsm9239734_spot_rna_feature_holdout_v1",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_baseline_campaign_v1/pearson",
+      "modality_truth": {
+        "rna": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/evaluator_only/spatial_heldout_features.h5ad",
+          "evidence": "heldout_features",
+          "memory_mib": 2048,
+          "block_features": 64
+        }
+      }
+    },
+    {
+      "case_id": "tangram",
+      "dataset_id": "gse308167_gsm9239734_spot_rna_feature_holdout_v1",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_tangram_threads8_20261117/tangram",
+      "modality_truth": {
+        "rna": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/evaluator_only/spatial_heldout_features.h5ad",
+          "evidence": "heldout_features",
+          "memory_mib": 2048,
+          "block_features": 64
+        }
+      }
+    },
+    {
+      "case_id": "celink_uot",
+      "dataset_id": "gse308167_gsm9239734_spot_rna_feature_holdout_v1",
+      "run_directory": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/mapping",
+      "modality_truth": {
+        "rna": {
+          "observed": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/evaluator_only/spatial_heldout_features.h5ad",
+          "evidence": "heldout_features",
+          "memory_mib": 2048,
+          "block_features": 64
+        }
+      }
+    }
+  ]
+}

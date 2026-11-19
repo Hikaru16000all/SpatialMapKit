@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "dbitplus_spot_rna_holdout_celink_evaluator_v1.json",
+  "output": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/evaluation",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 3,
+    "threads": 1,
+    "timeout_seconds": 3600,
+    "max_output_gib": 2
+  }
+}
