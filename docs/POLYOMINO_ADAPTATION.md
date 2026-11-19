@@ -73,7 +73,7 @@ reconstruction as cell-identity accuracy.
 
 ## Validation
 
-Five focused adapter tests cover capacity axis alignment, complete support
+Six focused adapter tests cover capacity axis alignment, complete support
 export, resource-estimate scaling, and supervisor resource sampling. A real
 input preflight, mapping, and end-to-end evaluation have not been run; the
 preflight and mapping remain blocked while unrelated high-CPU work uses the
