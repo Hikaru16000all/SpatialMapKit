@@ -36,9 +36,14 @@ reference-by-spot probability matrix; the adapter transposes it, exports all
 positive native edges, and leaves capacity enforcement to SpatialMapKit's
 exact unique-reference decoder. The producer supervisor enforces CPU affinity,
 timeout, process-tree RSS and output limits, and records measured CPU seconds,
-peak RSS, wall time and output bytes. Its runtime RSS ceiling is the lower of
-the configured memory budget and half the available host memory at launch; it
-refuses to start when the frozen-input estimate exceeds that effective ceiling.
+peak RSS, wall time and output bytes. The producer configuration allows up to
+16 threads, 48 hours, 384 GiB of process-tree memory, a 48 GiB disk reserve,
+and 32 GiB of output. Its runtime RSS ceiling is the lower of the configured
+memory budget and 75% of available host memory at launch, preserving at least
+25% for the host. The generic input estimate preflight remains more
+conservative and requires an estimate within half of available memory. The
+supervisor refuses to start when the frozen-input estimate exceeds its
+effective ceiling.
 This changes the assignment endpoint and is
 therefore reported as **adapted Polyomino**. The native model and its scores
 are not altered. The input gate requires paired RNA cell and feature axes to
@@ -60,11 +65,13 @@ The adapter estimates the dense cell-by-spot optimizer state, expression
 arrays, strip matrices, source storage, and fixed overhead before mapping.
 This estimate is not measured peak RSS. The producer CLI and upstream
 `spot_mapping` import were verified in the uv environment; no input preflight
-or mapping was run. Its 256 GiB budget is subject to the
-project's half-available-memory and disk checks; the shared-host job gate must
-also be clear before execution. One run is authorized by this plan only after
+or mapping was run. The producer budget is 384 GiB, 16 threads, 48 hours,
+48 GiB disk reserve, and 32 GiB maximum output; runtime RSS is capped at the
+lower of the configured memory limit and 75% of launch-time available memory.
+The input estimate gate still requires at least half of available memory to
+remain free. The shared-host job gate must also be clear before execution. One run is authorized by this plan only after
 that live gate passes. Output is a native score graph, not a biological pass.
-The 24-hour execution must run in a detached `tmux` session with logs and an
+The 48-hour execution must run in a detached `tmux` session with logs and an
 outer `timeout`; for example, first run the configured `--preflight-only`
 command after the host gate passes, then run the producer under the same
 frozen config in a separate detached session. Do not launch either command
@@ -77,7 +84,7 @@ reconstruction as cell-identity accuracy.
 ## Validation
 
 Seven focused adapter tests cover capacity axis alignment, complete support
-export, resource-estimate scaling, half-available-memory capping, and supervisor resource sampling. A real
+export, resource-estimate scaling, quarter-memory-reserve capping, and supervisor resource sampling. A real
 input preflight, mapping, and end-to-end evaluation have not been run; the
 preflight and mapping remain blocked while unrelated high-CPU work uses the
 shared host.

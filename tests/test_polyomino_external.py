@@ -23,7 +23,7 @@ class PolyominoExternalTests(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / "examples/benchmark/dbitplus_spot_rna_holdout_polyomino_source_v1.json"
         config = json.loads(path.read_text(encoding="utf-8"))
         self.assertTrue(config["cache_root"].endswith("/runtime/polyomino-cache"))
-        self.assertEqual(config["producer_commit"], "dfd38b9")
+        self.assertEqual(config["producer_commit"], "42a7aef")
         self.assertEqual(config["producer_budget"], {
             "memory_gib": 384, "disk_gib": 48, "threads": 16,
             "timeout_seconds": 172800, "max_output_gib": 32})
