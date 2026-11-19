@@ -43,6 +43,14 @@ CELLOC_TASK = "mapping"
 NORMALIZATION_TARGET = 1_000_000
 PAIRWISE_REFERENCE_COPIES = 5
 OVERHEAD_BYTES = 2 * 1024**3
+MAX_MEMORY_FRACTION = 0.75
+
+
+def effective_memory_limit_bytes(configured_memory_gib, available_memory_bytes):
+    if configured_memory_gib <= 0 or available_memory_bytes <= 0:
+        raise ValueError("configured and available memory must be positive")
+    configured_limit = int(configured_memory_gib * 1024**3)
+    return min(configured_limit, int(available_memory_bytes * MAX_MEMORY_FRACTION))
 
 
 def _ids(values, label):
@@ -145,6 +153,10 @@ def inspect_inputs(spatial_path, reference_path, capacity_path, output_dir, budg
         if paired is not None:
             paired.file.close()
     resources = preflight(estimate, budget, output_dir.parent)
+    available_memory = int(resources["available_memory_bytes"])
+    effective_limit = effective_memory_limit_bytes(budget.memory_gib, available_memory)
+    if estimate > effective_limit:
+        raise ResourceLimit("Celloc estimate exceeds the effective memory limit after reserving 25% of available memory")
     return {
         "spatial_count": len(spatial_ids), "reference_count": len(reference_ids),
         "feature_count": len(spatial_features), "capacity_sum": int(capacities.sum()),
@@ -152,6 +164,8 @@ def inspect_inputs(spatial_path, reference_path, capacity_path, output_dir, budg
         "estimate_not_measured": True, "full_reference_axis": True,
         "paired_rna_axis_checked": paired_rna_path is not None,
         "truth_input_used": False, **resources,
+        "effective_memory_limit_bytes": effective_limit,
+        "protected_memory_reserve_bytes": available_memory - effective_limit,
     }
 
 
@@ -255,8 +269,8 @@ def build_mapping_config(config, score_graph):
     if not paired_rna.is_file():
         raise ValueError("paired RNA source must exist for the separately audited transfer")
     mapping_budget = config.get("mapping_budget", {
-        "memory_gib": 48, "disk_gib": 15, "threads": 1,
-        "timeout_seconds": 86_400, "max_output_gib": 15})
+        "memory_gib": 64, "disk_gib": 24, "threads": 4,
+        "timeout_seconds": 172_800, "max_output_gib": 24})
     Budget(**mapping_budget)
     return {
         "schema_version": 1,
@@ -375,6 +389,13 @@ def supervise(config):
         output, budget, spot_id_column=config["spot_id_column"],
         capacity_column=config["capacity_column"], capacity_source=config["capacity_source"],
         paired_rna_path=config["paired_rna"])
+    available_memory_at_start = int(psutil.virtual_memory().available)
+    memory_limit = effective_memory_limit_bytes(budget.memory_gib, available_memory_at_start)
+    if inspection["estimated_working_bytes"] > memory_limit:
+        raise ResourceLimit("Celloc estimate exceeds the effective memory limit after reserving 25% of available memory")
+    inspection["supervisor_start_available_memory_bytes"] = available_memory_at_start
+    inspection["effective_memory_limit_bytes"] = memory_limit
+    inspection["protected_memory_reserve_bytes"] = available_memory_at_start - memory_limit
     available = sorted(psutil.Process().cpu_affinity())
     if len(available) < budget.threads:
         raise ResourceLimit("fewer CPUs are available than the declared Celloc thread budget")
@@ -429,7 +450,7 @@ def supervise(config):
         peak = max(peak, rss)
         elapsed = time.monotonic() - start_time
         output_bytes = sum(item.stat().st_size for item in output.rglob("*") if item.is_file()) if output.exists() else 0
-        if rss > budget.memory_gib * 1024**3:
+        if rss > memory_limit:
             reason = "process-tree RSS exceeded declared memory budget"
         elif elapsed > budget.timeout_seconds:
             reason = "wall time exceeded declared timeout"
@@ -454,6 +475,8 @@ def supervise(config):
     record = {"worker_exit_code": process.returncode, "sampled_peak_tree_rss_bytes": peak,
         "sample_interval_seconds": 0.2, "wall_seconds": time.monotonic() - start_time,
         "termination_reason": reason, "worker_log": str(log_path), "output_bytes": output_bytes,
+        "effective_memory_limit_bytes": memory_limit,
+        "protected_memory_reserve_bytes": inspection["protected_memory_reserve_bytes"],
         "cpu_affinity": affinity, "cpu_affinity_status": "enforced"}
     write_json(status_path, record)
     report_path = output / "producer_report.json"
@@ -488,11 +511,11 @@ def main():
     parser.add_argument("--celloc-source-root", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--cache-root", type=Path)
-    parser.add_argument("--memory-gib", type=float, default=256)
-    parser.add_argument("--disk-gib", type=float, default=24)
-    parser.add_argument("--threads", type=int, default=8)
-    parser.add_argument("--timeout-seconds", type=int, default=86_400)
-    parser.add_argument("--max-output-gib", type=float, default=16)
+    parser.add_argument("--memory-gib", type=float, default=384)
+    parser.add_argument("--disk-gib", type=float, default=48)
+    parser.add_argument("--threads", type=int, default=16)
+    parser.add_argument("--timeout-seconds", type=int, default=172_800)
+    parser.add_argument("--max-output-gib", type=float, default=32)
     parser.add_argument("--worker-config", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.config:

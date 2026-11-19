@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from examples.method_plugin.celloc_external import (
     estimate_working_bytes,
+    effective_memory_limit_bytes,
     build_mapping_config,
     export_score_graph,
     inspect_inputs,
@@ -27,6 +28,13 @@ from spatialmapkit.score_io import read_score_graph
 
 
 class CellocExternalTests(unittest.TestCase):
+    def test_effective_memory_cap_preserves_quarter_available_memory(self):
+        gib = 1024**3
+        self.assertEqual(effective_memory_limit_bytes(384, 400 * gib), 300 * gib)
+        self.assertEqual(effective_memory_limit_bytes(128, 400 * gib), 128 * gib)
+        with self.assertRaises(ValueError):
+            effective_memory_limit_bytes(384, 0)
+
     def test_capacities_are_reordered_to_the_exact_spatial_axis(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "capacities.csv"

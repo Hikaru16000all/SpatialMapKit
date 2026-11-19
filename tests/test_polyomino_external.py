@@ -24,15 +24,18 @@ class PolyominoExternalTests(unittest.TestCase):
         config = json.loads(path.read_text(encoding="utf-8"))
         self.assertTrue(config["cache_root"].endswith("/runtime/polyomino-cache"))
         self.assertEqual(config["producer_commit"], "dfd38b9")
+        self.assertEqual(config["producer_budget"], {
+            "memory_gib": 384, "disk_gib": 48, "threads": 16,
+            "timeout_seconds": 172800, "max_output_gib": 32})
 
     def test_estimate_scales_with_complete_reference_by_spot_matrix(self):
         small = estimate_working_bytes(2, 3, 4)
         large = estimate_working_bytes(4, 6, 4)
         self.assertGreater(large, small)
 
-    def test_effective_memory_cap_preserves_half_available_memory(self):
+    def test_effective_memory_cap_preserves_quarter_available_memory(self):
         gib = 1024**3
-        self.assertEqual(effective_memory_limit_bytes(256, 400 * gib), 200 * gib)
+        self.assertEqual(effective_memory_limit_bytes(384, 400 * gib), 300 * gib)
         self.assertEqual(effective_memory_limit_bytes(128, 400 * gib), 128 * gib)
         with self.assertRaises(ValueError):
             effective_memory_limit_bytes(256, 0)

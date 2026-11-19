@@ -24,6 +24,7 @@ from scipy import sparse
 POLYOMINO_COMMIT = "9c46888a720fd1a52e75c0612023cfc64320d4e5"
 POLYOMINO_VERSION = "1.0.0"
 OVERHEAD_BYTES = 2 * 1024**3
+MAX_MEMORY_FRACTION = 0.75
 
 
 def _ids(values, label):
@@ -48,7 +49,7 @@ def effective_memory_limit_bytes(configured_memory_gib, available_memory_bytes):
     if configured_memory_gib < 1 or available_memory_bytes < 1:
         raise ValueError("configured and available memory must be positive")
     configured_limit = int(configured_memory_gib * 1024**3)
-    return min(configured_limit, int(available_memory_bytes) // 2)
+    return min(configured_limit, int(available_memory_bytes * MAX_MEMORY_FRACTION))
 
 
 def load_capacities(path, spatial_ids, spot_id_column, capacity_column):
@@ -127,7 +128,10 @@ def inspect_inputs(config, budget):
         raise RuntimeError("Polyomino estimate exceeds memory budget or half-available-memory reserve")
     if free < int(budget.disk_gib * 1024**3):
         raise RuntimeError("insufficient disk for declared producer reserve")
+    effective_limit = effective_memory_limit_bytes(budget.memory_gib, available)
     resources = {"budget": budget._asdict(), "available_memory_bytes": available,
+        "effective_memory_limit_bytes": effective_limit,
+        "protected_memory_reserve_bytes": available - effective_limit,
         "free_disk_bytes": free}
     return {"spatial_count": len(spatial_ids), "reference_count": len(reference_ids),
         "feature_count": len(feature_ids), "capacity_sum": int(capacities.sum()),
@@ -298,7 +302,7 @@ def supervise(config):
     available_memory_at_start = int(psutil.virtual_memory().available)
     memory_limit = effective_memory_limit_bytes(budget.memory_gib, available_memory_at_start)
     if inspection["estimated_working_bytes"] > memory_limit:
-        raise RuntimeError("Polyomino estimate exceeds the effective memory limit after reserving half of available memory")
+        raise RuntimeError("Polyomino estimate exceeds the effective runtime memory limit")
     inspection["supervisor_start_available_memory_bytes"] = available_memory_at_start
     inspection["effective_memory_limit_bytes"] = memory_limit
     inspection["protected_memory_reserve_bytes"] = available_memory_at_start - memory_limit

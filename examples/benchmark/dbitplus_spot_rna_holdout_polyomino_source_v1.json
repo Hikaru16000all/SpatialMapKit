@@ -16,17 +16,17 @@
   "num_epochs": 500,
   "learning_rate": 0.1,
   "producer_budget": {
-    "memory_gib": 256,
-    "disk_gib": 24,
-    "threads": 8,
-    "timeout_seconds": 86400,
-    "max_output_gib": 16
+    "memory_gib": 384,
+    "disk_gib": 48,
+    "threads": 16,
+    "timeout_seconds": 172800,
+    "max_output_gib": 32
   },
   "mapping_budget": {
-    "memory_gib": 48,
-    "disk_gib": 15,
-    "threads": 1,
-    "timeout_seconds": 86400,
-    "max_output_gib": 15
+    "memory_gib": 64,
+    "disk_gib": 24,
+    "threads": 4,
+    "timeout_seconds": 172800,
+    "max_output_gib": 24
   }
 }
