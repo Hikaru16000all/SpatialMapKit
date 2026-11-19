@@ -17,6 +17,7 @@ from examples.method_plugin.celink_external import (
     inspect_inputs,
     record_launch_failure,
     restore_transport_axes,
+    runtime_cache_root,
     select_cpu_affinity,
     validate_transport,
 )
@@ -27,6 +28,14 @@ from spatialmapkit.score_io import read_score_graph
 
 
 class CelLinkExternalTests(unittest.TestCase):
+    def test_runtime_cache_root_follows_active_interpreter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            prefix = Path(directory) / "miniforge" / "envs" / "celink-py312"
+            executable = prefix / "bin" / "python"
+            executable.parent.mkdir(parents=True)
+            executable.touch()
+            self.assertEqual(runtime_cache_root(executable), prefix.resolve())
+
     def test_partition_axes_restore_native_transport(self):
         native = np.asarray([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]])
         restored = restore_transport_axes(native, [1, 0], [2, 0, 1], 2, 3)

@@ -102,24 +102,24 @@ The producer validates CytoSPACE's hard assignment against the exact unique samp
 Run the producer only after confirming that its frozen split paths are present, the new output path does not exist, no shared heavy job is running, and a fresh remote resource check supports the declared cap. The producer preflight enforces its static working-set estimate, disk reserve and a minimum 50% free-memory reserve; its outer process samples the complete process tree and stops on memory, disk, output-size or wall-time limits. The current adapter exports every positive native UOT transport edge and refuses to truncate support. It strips annotations, normalizes only the frozen mapping features with CP10K/log1p, and uses the upstream `corr` route. The RNA-to-RNA application and the project's exact capacity decoder both change the scope or semantics of the upstream method, so label the result **CelLink 0.1.5, 经改编**. This candidate config reserves 48 GiB and one CPU for each producer and mapping operation; the current complete-support preflight is a static bound, not a measured peak-memory result.
 
 ```bash
-uv venv /data/linzishu/spatialmapkit/runtime/celink-linux-py312 --python 3.12
-mkdir -p /data/linzishu/spatialmapkit/runtime/uv-cache
-UV_CACHE_DIR=/data/linzishu/spatialmapkit/runtime/uv-cache uv pip sync \
-  --python /data/linzishu/spatialmapkit/runtime/celink-linux-py312/bin/python \
-  environments/celink-linux-py312.lock
-mkdir -p outputs/dbitplus_spot_rna_holdout_celink_v1
-tmux new-session -d -s celink_dbitplus_v1 "/data/linzishu/spatialmapkit/runtime/celink-linux-py312/bin/python examples/method_plugin/celink_external.py \
-  --spatial outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad \
-  --reference outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad \
-  --output outputs/dbitplus_spot_rna_holdout_celink_v1/producer \
-  --memory-gib 48 --disk-gib 20 --timeout-seconds 86400 --max-output-gib 15 > outputs/dbitplus_spot_rna_holdout_celink_v1/producer-supervisor.log 2>&1"
+CELINK_PY=/data/linzishu/spatialmapkit/runtime/celink-miniforge-24.3.0-0/envs/celink-py312/bin/python
+uv pip check --python "$CELINK_PY"
+cd /data/linzishu/spatialmapkit/worktrees/spatialmapkit-11630f7
+mkdir -p /data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1
+# Submit only after the current no-shared-heavy-job and live resource gates pass.
+tmux new-session -d -s celink_dbitplus_v1 "$CELINK_PY examples/method_plugin/celink_external.py \
+  --spatial /data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad \
+  --reference /data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad \
+  --output /data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/producer \
+  --memory-gib 48 --disk-gib 20 --timeout-seconds 86400 --max-output-gib 15 > /data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/producer-supervisor.log 2>&1"
 tmux has-session -t celink_dbitplus_v1
 # After the tmux session ends:
-cat outputs/dbitplus_spot_rna_holdout_celink_v1/producer.supervisor.json
-spatialmapkit inspect examples/benchmark/dbitplus_spot_rna_holdout_celink_v1.json
-spatialmapkit submit examples/benchmark/dbitplus_spot_rna_holdout_celink_v1.json \
-  --operation mapping --job-directory outputs/dbitplus_spot_rna_holdout_celink_v1/mapping_job
-spatialmapkit job-status outputs/dbitplus_spot_rna_holdout_celink_v1/mapping_job
+cat /data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/producer.supervisor.json
+MAPPING_CONFIG=/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/runtime_configs/mapping_gs150_worktree_63aac28.json
+spatialmapkit inspect "$MAPPING_CONFIG"
+spatialmapkit submit "$MAPPING_CONFIG" --operation mapping \
+  --job-directory /data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/mapping_job
+spatialmapkit job-status /data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/mapping_job
 ```
 
 The producer and mapping must run sequentially under the remote supervisor with logs and resource records retained. After a successful mapping, run the already frozen held-out evaluator and nulls separately. The split withholds 1,942 spatial RNA features from producer inputs and uses 9,814 registered CellScape capacity slots. Do not qualify the route unless the selected original RNA values pass transfer audit and held-out performance beats both frozen assignment nulls and same-axis Pearson/Cosine baselines. A completed mapping alone is engineering evidence; a negative evaluation remains a valid outcome.

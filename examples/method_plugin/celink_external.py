@@ -37,6 +37,12 @@ from spatialmapkit.workflow import write_json
 CELINK_VERSION = "0.1.5"
 
 
+def runtime_cache_root(executable=None):
+    """Return the active Python environment root for method-local caches."""
+    executable = Path(executable or sys.executable).absolute()
+    return executable.parent.parent
+
+
 def project_source_identity():
     root = PROJECT_SRC.parent
     commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
@@ -286,7 +292,7 @@ def supervise(config):
     write_json(snapshot, {"operation": "celink_external_producer", "config": config,
         "preflight": inspection})
     write_json(worker_config, config)
-    runtime_root = PROJECT_SRC.parent / "runtime" / "celink-linux-py312"
+    runtime_root = runtime_cache_root()
     runtime_dirs = {"TMPDIR": runtime_root / "tmp",
         "MPLCONFIGDIR": runtime_root / "matplotlib",
         "NUMBA_CACHE_DIR": runtime_root / "numba-cache"}

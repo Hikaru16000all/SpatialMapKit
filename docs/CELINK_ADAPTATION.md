@@ -58,10 +58,11 @@ The environment reported 43 compatible packages and imported `cellink-luo==0.1.5
 
 The replacement environment is owned by the SpatialMapKit project and does not use the account's existing Conda installation:
 
-- Miniforge 24.3.0-0 installer: `/data/linzishu/spatialmapkit/runtime/Miniforge3-24.3.0-0-Linux-x86_64.sh`; its SHA256 matched the conda-forge release record.
+- Miniforge 24.3.0-0 installer: `/data/linzishu/spatialmapkit/runtime/Miniforge3-24.3.0-0-Linux-x86_64.sh`, downloaded from the official conda-forge GitHub release.
 - Prefix: `/data/linzishu/spatialmapkit/runtime/celink-miniforge-24.3.0-0`; environment: `envs/celink-py312` with Python 3.12.16 and HDF5 1.14.6. Conda classic solver was selected with `--no-plugins` because the host GLIBC 2.27 system `libstdc++` cannot load either the existing account's or Miniforge 24.3's libmamba plugin.
 - The unchanged 43-package hash lock at source commit `11630f7` was installed using `uv pip sync`. h5py 3.16.0 used the environment's HDF5 and `libstdc++`, C99 mode, and `/usr/bin/gcc -shared` for the host-compatible source build. `setuptools` was restored after sync because uv correctly removed it as an unpinned package, while Miniforge's `distutils-precedence.pth` still expects `_distutils_hack`.
 - `uv pip check` passed all 45 packages after that restoration. `cellink-luo==0.1.5`, h5py 3.16.0, anndata 0.10.5.post1 and scanpy 1.9.8 imported; `h5py.version.hdf5_version` reports 1.14.6; the frozen `load_celink()` adapter imported `cellink.model` and enabled its documented compatibility shim. `ldd` on h5py extensions resolves both `libhdf5.so.310` and `libstdc++.so.6` inside this project prefix.
+- The producer roots TMPDIR, Matplotlib and Numba caches at the active interpreter's environment directory, so this Miniforge run does not write caches into the rejected prior CelLink runtime. The developer guide uses the frozen absolute-path mapping config for the deeper worktree layout.
 - Logs: `/data/linzishu/spatialmapkit/logs/celink-miniforge-install243.log`, `/data/linzishu/spatialmapkit/logs/celink-conda-env-create243b.log`, and `/data/linzishu/spatialmapkit/logs/celink-uv-sync243d.log`.
 
 This closes installation and adapter-import checks only. No frozen biological producer or mapping has run. The no-shared-heavy-job, full-support, live memory/disk, half-memory reserve, 48 GiB/one-CPU/24 h supervisor and fresh-output gates still apply.
