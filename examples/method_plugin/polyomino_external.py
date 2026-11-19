@@ -349,6 +349,8 @@ def supervise(config):
                 process.wait()
             break
         time.sleep(0.5)
+    peak_rss = max(peak_rss, _tree_rss_bytes(root))
+    cpu_seconds = max(cpu_seconds, _tree_cpu_seconds(root))
     return_code = process.wait()
     record = {"worker_exit_code": return_code, "sampled_peak_process_tree_rss_bytes": int(peak_rss),
         "sample_interval_seconds": 0.5, "wall_seconds": time.monotonic() - started,
