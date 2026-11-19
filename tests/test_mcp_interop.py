@@ -130,3 +130,70 @@ def test_official_mcp_sdk_matches_python_and_cli_spot_mapping(tmp_path):
     np.testing.assert_array_equal(transferred_atac.obs["spatial_id"].tolist(),
                                   [row["spatial_id"] for row in assignments])
     np.testing.assert_array_equal(transferred_atac.X.toarray(), expected)
+
+
+def test_python_cli_mcp_share_validation_errors_and_mcp_root_confinement(tmp_path):
+    import os
+    import subprocess
+
+    from spatialmapkit.api import inspect_operation
+    from spatialmapkit.errors import ContractError
+
+    root = tmp_path / "mcp-root"
+    root.mkdir()
+    bad_config = root / "bad.json"
+    bad_config.write_text("{}")
+    outside = tmp_path / "outside.json"
+    outside.write_text("{}")
+
+    with pytest.raises(ContractError) as python_error:
+        inspect_operation(bad_config)
+    expected_error = {"error_type": type(python_error.value).__name__,
+                      "message": str(python_error.value)}
+
+    project = Path(__file__).resolve().parents[1]
+    cli_env = dict(os.environ, PYTHONPATH=str(project / "src"), PYTHONDONTWRITEBYTECODE="1")
+    completed = subprocess.run(
+        [sys.executable, "-m", "spatialmapkit", "inspect-operation", str(bad_config),
+         "--operation", "mapping"], cwd=project, env=cli_env,
+        capture_output=True, text=True, timeout=30)
+    assert completed.returncode == 2
+    assert json.loads(completed.stderr) == {
+        "status": "failed", **expected_error}
+
+    server = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "spatialmapkit", "serve-mcp", "--root", str(root)],
+        env={"PYTHONPATH": str(project / "src"), "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+
+    async def exercise_client():
+        async with Client(server) as client:
+            invalid = await client.call_tool("inspect_operation", {
+                "config_path": "bad.json", "operation": "mapping"})
+            relative_escape = await client.call_tool("inspect_operation", {
+                "config_path": "../outside.json", "operation": "mapping"})
+            absolute_escape = await client.call_tool("inspect_operation", {
+                "config_path": str(outside), "operation": "mapping"})
+            from spatialmapkit.examples import create_spot_example
+            create_spot_example(root / "spot")
+            mapping_config = root / "spot" / "mapping.json"
+            mapping_payload = json.loads(mapping_config.read_text())
+            mapping_payload["spatial"] = str(outside)
+            mapping_config.write_text(json.dumps(mapping_payload))
+            external_input = await client.call_tool("inspect_mapping", {
+                "config_path": "spot/mapping.json"})
+            return invalid, relative_escape, absolute_escape, external_input
+
+    invalid, relative_escape, absolute_escape, external_input = asyncio.run(exercise_client())
+    assert invalid.is_error is True
+    assert json.loads(invalid.content[0].text) == expected_error
+    for escaped in (relative_escape, absolute_escape):
+        assert escaped.is_error is True
+        assert json.loads(escaped.content[0].text) == {
+            "error_type": "ContractError",
+            "message": "path escapes configured MCP data root"}
+    assert external_input.is_error is True
+    assert json.loads(external_input.content[0].text) == {
+        "error_type": "ContractError",
+        "message": "path escapes configured MCP data root"}
