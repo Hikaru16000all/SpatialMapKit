@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "manifest": "dbitplus_spot_rna_holdout_polyomino_evaluator_v1.json",
+  "output": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_polyomino_source_v1/evaluation",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 2,
+    "threads": 2,
+    "timeout_seconds": 14400,
+    "max_output_gib": 1
+  }
+}
