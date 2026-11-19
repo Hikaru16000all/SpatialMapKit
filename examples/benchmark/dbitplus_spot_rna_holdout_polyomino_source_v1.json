@@ -10,7 +10,7 @@
   "capacity_split_id": "codex_registered_spots_v1",
   "paired_rna": "/data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
   "polyomino_source_root": "/data/linzishu/spatialmapkit/runtime/polyomino-source-9c46888/Polyomino-9c46888a720fd1a52e75c0612023cfc64320d4e5",
-  "producer_commit": "e41ec9d",
+  "producer_commit": "dfd38b9",
   "output": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_polyomino_source_v1",
   "cache_root": "/data/linzishu/spatialmapkit/runtime/polyomino-cache",
   "num_epochs": 500,
