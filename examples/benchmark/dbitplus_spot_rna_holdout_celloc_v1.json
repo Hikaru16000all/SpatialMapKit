@@ -1,0 +1,22 @@
+{
+  "spatial": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad",
+  "capacities": "/data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/capacity.csv",
+  "spot_id_column": "spot_id",
+  "capacity_column": "cell_count",
+  "capacity_source": "same_section_CODEX_registered_cell_count",
+  "capacity_dataset_id": "GSE308167_GSM9239734",
+  "capacity_slice_id": "GSM9239734",
+  "capacity_split_id": "codex_registered_spots_v1",
+  "paired_rna": "/data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
+  "celloc_source_root": "/data/linzishu/spatialmapkit/runtime/celloc-source-ade7290/software/Celloc-main",
+  "output": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_adapted_v1",
+  "cache_root": "/data/linzishu/spatialmapkit/runtime/celloc-cache",
+  "producer_budget": {
+    "memory_gib": 256,
+    "disk_gib": 24,
+    "threads": 8,
+    "timeout_seconds": 86400,
+    "max_output_gib": 16
+  }
+}
