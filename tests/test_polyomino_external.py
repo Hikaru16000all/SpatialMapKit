@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import json
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,11 @@ import psutil
 
 
 class PolyominoExternalTests(unittest.TestCase):
+    def test_frozen_config_includes_supervisor_cache_root(self):
+        path = Path(__file__).resolve().parents[1] / "examples/benchmark/dbitplus_spot_rna_holdout_polyomino_source_v1.json"
+        config = json.loads(path.read_text(encoding="utf-8"))
+        self.assertTrue(config["cache_root"].endswith("/runtime/polyomino-cache"))
+
     def test_estimate_scales_with_complete_reference_by_spot_matrix(self):
         small = estimate_working_bytes(2, 3, 4)
         large = estimate_working_bytes(4, 6, 4)
