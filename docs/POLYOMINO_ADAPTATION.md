@@ -1,0 +1,77 @@
+# Polyomino source-snapshot adaptation record
+
+## Decision and provenance
+
+This is an external-method adapter for the complete DBiT-Plus spot-capacity
+case. It is a candidate experiment, not an accepted method result. The pinned
+upstream tree is `JiekaiLab/Polyomino` commit
+`9c46888a720fd1a52e75c0612023cfc64320d4e5`, whose source declares Polyomino
+1.0.0 and includes an MIT license. The separately published PyPI
+`Polyomino-sc` 1.0.1 distribution is not treated as this source tree's exact
+artifact and is not installed.
+
+The pinned source has a packaging inconsistency: `setup.py` identifies a
+different project and reads a missing README. The adapter imports directly
+from the pinned `src/Polyomino` tree, without changing upstream files or
+claiming that the broken setup metadata is a valid installation. The runtime
+uses the existing project-owned uv Python 3.9 environment prepared for
+Celloc; at the recorded check, torch, Scanpy, AnnData, NumPy, SciPy imports
+worked and `uv pip check` passed.
+
+## Method path and adaptations
+
+The producer calls upstream `Polyomino.spot_mapping` with the complete 73,260
+reference cells, 1,991 spots, and frozen 7,768 training features; it retains
+the upstream default of 500 epochs, CPU execution, and learning rate 0.1.
+Inputs are used without additional normalization or log transform. The native
+implementation filters genes with no reference-cell expression and then
+uses its native shared-gene selection. The report records the requested
+feature axis and this native preprocessing behavior.
+
+The source expects `array_col` and `array_row`, while this H5AD stores integer
+coordinates in `obsm['spatial']`. The coordinates were inspected as a unique
+integer lattice, so the adapter maps x to `array_col` and y to `array_row`
+without interpolation or reordering. The upstream function returns the
+reference-by-spot probability matrix; the adapter transposes it, exports all
+positive native edges, and leaves capacity enforcement to SpatialMapKit's
+exact unique-reference decoder. This changes the assignment endpoint and is
+therefore reported as **adapted Polyomino**. The native model and its scores
+are not altered. The input gate requires paired RNA cell and feature axes to
+match the frozen mapping axes exactly, and checks the capacity-table provenance
+against the declared registered-cell source. No evaluator truth is read by the
+producer.
+
+The frozen source archive is kept outside Git at
+`E:/SpatialMapKit/external_review/Polyomino-9c46888a720fd1a52e75c0612023cfc64320d4e5.zip`.
+The archive and standalone producer have been transferred to
+`/data/linzishu/spatialmapkit/runtime/polyomino-source-9c46888` on gs150; the
+upstream source imports successfully from the existing uv Python 3.9 runtime.
+The corresponding runtime path and frozen inputs are recorded in
+`examples/benchmark/dbitplus_spot_rna_holdout_polyomino_source_v1.json`.
+
+## Resource and evaluation gates
+
+The adapter estimates the dense cell-by-spot optimizer state, expression
+arrays, strip matrices, source storage, and fixed overhead before mapping.
+This estimate is not measured peak RSS. The producer CLI and upstream
+`spot_mapping` import were verified in the uv environment; no input preflight
+or mapping was run. Its 256 GiB budget is subject to the
+project's half-available-memory and disk checks; the shared-host job gate must
+also be clear before execution. One run is authorized by this plan only after
+that live gate passes. Output is a native score graph, not a biological pass.
+The 24-hour execution must run in a detached `tmux` session with logs and an
+outer `timeout`; for example, first run the configured `--preflight-only`
+command after the host gate passes, then run the producer under the same
+frozen config in a separate detached session. Do not launch either command
+while the live shared-resource gate is closed.
+Qualification still requires exact capacity totals, unique reference use,
+paired RNA transfer, frozen holdout evaluation, and the predeclared random
+controls and effect criteria. Do not interpret successful execution or RNA
+reconstruction as cell-identity accuracy.
+
+## Validation
+
+Focused adapter tests cover capacity axis alignment, complete support export,
+and resource-estimate scaling. A real input preflight, mapping, and end-to-end
+evaluation have not been run; the preflight and mapping remain blocked while
+unrelated high-CPU work uses the shared host.

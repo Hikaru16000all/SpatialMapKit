@@ -1,0 +1,53 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from examples.method_plugin.polyomino_external import (
+    estimate_working_bytes,
+    export_score_graph,
+    load_capacities,
+    read_capacity_source,
+)
+from spatialmapkit.score_io import read_score_graph
+
+
+class PolyominoExternalTests(unittest.TestCase):
+    def test_estimate_scales_with_complete_reference_by_spot_matrix(self):
+        small = estimate_working_bytes(2, 3, 4)
+        large = estimate_working_bytes(4, 6, 4)
+        self.assertGreater(large, small)
+
+    def test_capacity_axis_is_exact_and_reordered_to_spots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "capacity.csv"
+            path.write_text("spot_id,capacity,capacity_source\ns2,3,registered\ns1,1,registered\n", encoding="utf-8")
+            actual = load_capacities(path, ["s1", "s2"], "spot_id", "capacity")
+            np.testing.assert_array_equal(actual, [1, 3])
+            self.assertEqual(read_capacity_source(path), "registered")
+
+    def test_export_transposed_native_probability_graph_and_complete_support(self):
+        with tempfile.TemporaryDirectory() as directory:
+            graph = Path(directory) / "graph"
+            # Adapter contract is spot x reference; input below is already
+            # transposed from upstream reference x spot output.
+            matrix = np.asarray([[0.8, 0.2], [0.1, 0.9]], dtype=np.float32)
+            export_score_graph(graph, matrix, ["s1", "s2"], ["c1", "c2"], ["g1"],
+                "source", {}, {"native": "Polyomino"})
+            rows, cols, scores, manifest = read_score_graph(graph,
+                ["s1", "s2"], ["c1", "c2"], expected_feature_ids=["g1"])
+            self.assertEqual(len(rows), 4)
+            self.assertEqual(manifest["method_id"], "Polyomino")
+            self.assertEqual(manifest["score_semantics"], "probability")
+            np.testing.assert_allclose(scores, [0.8, 0.2, 0.1, 0.9])
+
+    def test_export_rejects_missing_reference_support(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                export_score_graph(Path(directory) / "graph", np.asarray([[1.0, 0.0]]),
+                    ["s1"], ["c1", "c2"], ["g1"], "source", {}, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
