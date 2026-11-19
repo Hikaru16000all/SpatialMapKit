@@ -28,6 +28,16 @@ from spatialmapkit.score_io import read_score_graph
 
 
 class CellocExternalTests(unittest.TestCase):
+    def test_frozen_config_has_raised_producer_and_mapping_budgets(self):
+        path = ROOT / "examples/benchmark/dbitplus_spot_rna_holdout_celloc_v1.json"
+        config = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(config["producer_budget"], {
+            "memory_gib": 384, "disk_gib": 48, "threads": 16,
+            "timeout_seconds": 172800, "max_output_gib": 32})
+        self.assertEqual(config["mapping_budget"], {
+            "memory_gib": 64, "disk_gib": 24, "threads": 4,
+            "timeout_seconds": 172800, "max_output_gib": 24})
+
     def test_effective_memory_cap_preserves_quarter_available_memory(self):
         gib = 1024**3
         self.assertEqual(effective_memory_limit_bytes(384, 400 * gib), 300 * gib)

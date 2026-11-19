@@ -27,6 +27,9 @@ class PolyominoExternalTests(unittest.TestCase):
         self.assertEqual(config["producer_budget"], {
             "memory_gib": 384, "disk_gib": 48, "threads": 16,
             "timeout_seconds": 172800, "max_output_gib": 32})
+        self.assertEqual(config["mapping_budget"], {
+            "memory_gib": 64, "disk_gib": 24, "threads": 4,
+            "timeout_seconds": 172800, "max_output_gib": 24})
 
     def test_estimate_scales_with_complete_reference_by_spot_matrix(self):
         small = estimate_working_bytes(2, 3, 4)
