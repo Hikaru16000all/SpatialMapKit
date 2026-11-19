@@ -30,9 +30,9 @@ The plugin producer, immutable dependency lock, candidate mapping config and foc
 
 The checked-in mapping example resolves its paths relative to the repository-root checkout. When executing from the isolated gs150 worktree under `worktrees/`, do not submit that example unchanged: generate a job-local config under the shared project output root with absolute paths to the already-frozen shared `data/` and `outputs/` inputs, plus a fresh CelLink output directory. This keeps the code worktree isolated while preserving the same input files, capacity selectors, budget and method parameters.
 
-### Verified gs150 runtime installation (2026-11-18)
+### Historical gs150 runtime installation (2026-11-18, superseded for isolation)
 
-On gs150 (glibc 2.27), the locked `h5py==3.16.0` distribution falls back to a source build because no compatible wheel is selected. A plain sync also stalled against the default PyPI simple index. The existing Conda package cache contains HDF5 1.14.6; the following bounded setup installed the unchanged 43-package hash lock and passed `uv pip check`. Use this host-specific build configuration only on the observed gs150 baseline; other Linux hosts should first try the ordinary lock installation above.
+On gs150 (glibc 2.27), the locked `h5py==3.16.0` distribution falls back to a source build because no compatible wheel is selected. A plain sync also stalled against the default PyPI simple index. The following command block is retained as historical evidence only: it used the account's existing Conda cache and is explicitly rejected for the isolated CelLink producer. Use the independent project-owned Miniforge procedure below instead.
 
 ```bash
 HDF5_PREFIX=/home/ug1128u9/miniconda3/pkgs/hdf5-1.14.6-nompi_h6e4c0c1_102
@@ -52,4 +52,16 @@ uv pip sync --index-url https://mirrors.huaweicloud.com/repository/pypi/simple \
 uv pip check --python /data/linzishu/spatialmapkit/runtime/celink-linux-py312/bin/python
 ```
 
-The accepted environment reported 43 compatible packages and successfully imported `cellink-luo==0.1.5`, `h5py==3.16.0`, `anndata==0.10.5.post1`, `scanpy==1.9.8`, and the project's `load_celink()` adapter. This verifies the isolated runtime only. The frozen biological producer has not run; its separate no-shared-heavy-job, full-support, disk/RAM preflight and budget gates still apply.
+The environment reported 43 compatible packages and imported `cellink-luo==0.1.5`, `h5py==3.16.0`, `anndata==0.10.5.post1`, `scanpy==1.9.8`, and the project's `load_celink()` adapter. A later dynamic-link audit found that h5py loaded HDF5 from `/home/ug1128u9/miniconda3/pkgs/`, so this environment is not accepted under the user's isolation requirement and must not be used for a candidate run.
+
+### Independent CelLink runtime (2026-11-19)
+
+The replacement environment is owned by the SpatialMapKit project and does not use the account's existing Conda installation:
+
+- Miniforge 24.3.0-0 installer: `/data/linzishu/spatialmapkit/runtime/Miniforge3-24.3.0-0-Linux-x86_64.sh`; its SHA256 matched the conda-forge release record.
+- Prefix: `/data/linzishu/spatialmapkit/runtime/celink-miniforge-24.3.0-0`; environment: `envs/celink-py312` with Python 3.12.16 and HDF5 1.14.6. Conda classic solver was selected with `--no-plugins` because the host GLIBC 2.27 system `libstdc++` cannot load either the existing account's or Miniforge 24.3's libmamba plugin.
+- The unchanged 43-package hash lock at source commit `11630f7` was installed using `uv pip sync`. h5py 3.16.0 used the environment's HDF5 and `libstdc++`, C99 mode, and `/usr/bin/gcc -shared` for the host-compatible source build. `setuptools` was restored after sync because uv correctly removed it as an unpinned package, while Miniforge's `distutils-precedence.pth` still expects `_distutils_hack`.
+- `uv pip check` passed all 45 packages after that restoration. `cellink-luo==0.1.5`, h5py 3.16.0, anndata 0.10.5.post1 and scanpy 1.9.8 imported; `h5py.version.hdf5_version` reports 1.14.6; the frozen `load_celink()` adapter imported `cellink.model` and enabled its documented compatibility shim. `ldd` on h5py extensions resolves both `libhdf5.so.310` and `libstdc++.so.6` inside this project prefix.
+- Logs: `/data/linzishu/spatialmapkit/logs/celink-miniforge-install243.log`, `/data/linzishu/spatialmapkit/logs/celink-conda-env-create243b.log`, and `/data/linzishu/spatialmapkit/logs/celink-uv-sync243d.log`.
+
+This closes installation and adapter-import checks only. No frozen biological producer or mapping has run. The no-shared-heavy-job, full-support, live memory/disk, half-memory reserve, 48 GiB/one-CPU/24 h supervisor and fresh-output gates still apply.
