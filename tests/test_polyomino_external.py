@@ -22,7 +22,7 @@ class PolyominoExternalTests(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / "examples/benchmark/dbitplus_spot_rna_holdout_polyomino_source_v1.json"
         config = json.loads(path.read_text(encoding="utf-8"))
         self.assertTrue(config["cache_root"].endswith("/runtime/polyomino-cache"))
-        self.assertEqual(config["producer_commit"], "660c4bd")
+        self.assertEqual(config["producer_commit"], "e41ec9d")
 
     def test_estimate_scales_with_complete_reference_by_spot_matrix(self):
         small = estimate_working_bytes(2, 3, 4)
