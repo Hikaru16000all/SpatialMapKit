@@ -8,15 +8,15 @@
 
 ## 2026-11-19 执行顺序更新
 
-后续执行按 `IMPLEMENTATION_STATUS.md` 的“Revised-plan execution checkpoint”推进，取代本文早前的 CelLink→DistMap 运行顺序。先完成细胞级评价核验、真实容量案例筛选和模态裁决；spot 候选必须按适用于当前任务的排序与资源/许可准入逐条审查。CelLink 只有在得到任务匹配的筛选依据后才进入计算队列。本文的强制验收标准、止损纪律和发行完成判定继续有效。
+后续执行按 `IMPLEMENTATION_STATUS.md` 的“Revised-plan execution checkpoint”推进，取代本文早前的 CelLink→DistMap 运行顺序。先完成细胞级评价核验、真实容量案例筛选和模态裁决；spot 候选必须按适用于当前任务的排序与资源/许可准入逐条审查。CelLink 只有在得到任务匹配的筛选依据后才进入计算队列。若候选最终获准，重型计算串行执行，每个候选最多 8 个线程、总预算不超过 24 小时，并保留至少一半的当前可用内存。本文的强制验收标准、止损纪律和发行完成判定继续有效。
 
 ## 对现行思路的审查结论
 
 现行计划已要求停止无限扩张候选，也正确要求保留阴性结果，但关键路径有四处需要纠正：
 
-1. **Spot 路线数量不够。** 当前只冻结了一次 CelLink DBiT-Plus 试验。即使试验通过，也只能提供一条 spot 路线；验收要求两条机制互补路线。Tangram 在同一案例低于随机对照。并行的 Polyomino 准确发行物核验和 Celloc 完整路径资源审查已完成，两者均未通过准入。不得重复这两项审查或无证据扩大名单。CelLink 若完成仍不能关闭两路线要求；只有出现能改变准入结论的新许可、完整参考支持或方法资源证据时才重开互补候选。
+1. **Spot 路线数量不够，且当前没有候选获准运行。** 注册表只有 DBiT-Plus 一个来源支持的真实容量案例；HER2ST A1 的容量是估计值，Tonsil grid pixels 缺少来源支持的容量、图像配准和完整配对参考。Tangram 在 DBiT-Plus 的冻结留出指标为负，TangramRefinement 超预算；Polyomino 缺少精确发行版本许可，CytoSPACE 缩减参考池，Celloc 超过全案例资源界限，SpaTrio 缺合格配对多组学案例，SWOT 超预算。936-task 排序只形成筛查顺序，不证明任务适配或资格。CelLink 现有结果来自不同案例/终点，尚未提供本任务的选择依据；DistMap 的预检同样不构成适配证据。不得因环境、预检或旧试验计划提交 CelLink/DistMap。
 2. **蛋白证据的状态需要纠正，而不是继续搜索。** A02677B5 的 37 个预定靶标已由 GSE186078 补充抗体表与 BioLegend 官方 199901 条码/克隆表逐项链接。它关闭“至少一个符合任务假设的实测空间蛋白案例”最低门槛，但模式结果为弱/近零，不构成方法资格；单空间来源、预混面板差异与无校准限制仍须披露。C04776D6 与 UnumLocalia 不再是本版关键路径，不追加材料索取或候选搜索。
-3. **不能把环境安装状态当作方法准入，也不能忽略共享重型任务。** CytoSPACE 安装结果不能修复其参考池缩减问题。CelLink producer 需要独立锁定环境，并在冻结输入与新输出路径核实、无共享重型任务、动态预检保留至少一半可用内存后启动。2026-11-18 13:23 UTC 检查时 gs150 有 72 个 CPU、约 474 GiB 可用内存、负载约 3.5，但 CytoSPACE 安装进程和另一项单 CPU `run_come.py` 仍活动，CelLink 环境尚未创建；因此没有启动 producer。安装终态后仍须重新核验全部条件。
+3. **不能把环境安装状态当作方法准入，也不能忽略共享重型任务。** CytoSPACE 已在项目自有 Python 3.9 环境中通过导入及依赖检查，但这不能修复其把 73,260 个参考细胞缩减到 9,814 个候选的问题。2026-11-19 09:45 UTC 的 gs150 快照仍有高 CPU BWA、CelLink cohort clustering 和 Celloc mapping 任务，故共享重型任务门槛关闭。未来若出现已通过任务适配筛查的候选，仍须核对冻结输入/新输出路径、完整轴与动态资源预检，并至少保留一半可用内存；不得触碰无关运行。
 4. **细胞级证据存在口径不一致。** 项目要求限定任务和场景的合格路线，并未要求每条路线都跨两个来源，也未要求留出 RNA 证明身份真值。Tangram M068 与适配 scVI Slide-tags 的结果可进入路线资格裁决，但资格只可覆盖各自已验证的样本、输入和公开披露的适配。来源处理链若影响输入语义或结果解释，补查该具体环节；不得以坐标单位等与矩阵恢复无关的问题扩大阻断，也不得将恢复结果写成真实身份准确率。
 
 ## 工作流和时限
@@ -26,27 +26,27 @@
 ### 已完成的首轮裁决（2026-11-18）
 
 - `cell_unique`：M068 Tangram 与严格 Slide-tags scVI 已分别按命名样本和冻结留出 RNA 证据通过窄范围路线门槛。沿用的 Slide-tags Tangram mapping 已完成监督式配对转移和评价。四方法在共同 3,986 个相关特征上的 mean Pearson 为 Pearson 0.14270、Cosine 0.14117、Tangram −0.01685、scVI 0.16663；该比较不测量身份真值。
-- `spot_capacity`：DBiT-Plus Tangram 负结果和 TangramRefinement 首个 loss 超预算均保留。精确 PyPI `Polyomino-sc==1.0.1` sdist 内无许可文件，`PKG-INFO` 为 `UNKNOWN`，不得安装或运行；Celloc 全参考源码路径的 39.98 GiB 距离矩阵及每 epoch 约 10.7 万亿 MAC 超出冻结预算，不启动长训练。两项审查均不重复。CelLink 一次试验的输入、容量和 mapping 配置已冻结，但专用环境不存在，且最近检查时共享重型任务仍活动。
+- `spot_capacity`：DBiT-Plus Tangram 负结果和 TangramRefinement 首个 loss 超预算均保留。Polyomino、CytoSPACE、Celloc、SpaTrio 和 SWOT 的准入阻断已分别记录。没有合格的更小真实容量案例，也没有第二条具备任务适配选择依据的候选路线。CytoSPACE 环境现已安装并通过依赖检查，但方法因全参考池缩减仍不合格。不要将旧版 CelLink/DistMap 试验配置解释为当前获准任务。
 - RNA 已有 M068 和 SCP2176/eSpatial 两个来源的窄范围证据；Slide-tags ATAC 保留 near-chance 阴性结果。A02677B5 的 37 目标试剂链接已核实，最低空间蛋白案例门槛关闭；该单来源负向模式结果不资格化任何方法。
 - 包版本仍为 `0.1.0.dev1`。新会话 MCP/Skill、发行范围 Linux/WSL2 安装、最终验收表仍需签收。任何科学强制门槛未关闭前不冻结版本或打正式标签。
 
 ### 第 0 阶段：首个 2 小时锁定事实和决策
 
-1. 核对当前提交、工作区、CytoSPACE 安装终态、CelLink 环境和输出目录、四方法评价状态及正式产物。只核对会改变执行决策的事实，不重做历史审查。
+1. 核对当前提交、工作区、CytoSPACE 项目环境、细胞级四方法评价、路线筛查矩阵及正式产物。只核对会改变执行决策的事实，不重做历史审查。2026-11-19 已确认 CytoSPACE 导入及依赖检查通过，四方法评价 4/4 完成。
 2. 更新验收矩阵，每项标为“已通过、一次定向补证、硬阻断、待外部条件”之一，并链接现成证据。蛋白最低案例门槛已关闭，不再占关键路径。
 3. 对 `cell_unique` 的 Tangram M068 和 scVI Slide-tags 分别按预先冻结的主要指标、空分布、覆盖、不确定性、完整轴和适配披露作资格裁决。检查来源处理链时仅追查会改变输入有效性或数值解释的项目。结论按具体方法、样本和适配限定，不要求每条路线跨来源重复。
-4. 确认 CelLink 案例的冻结配置、完整 73,260 参考轴、容量来源、动态峰值内存余量、监督器预算和评价设计。原定 48 GiB、单 CPU、24 小时及完整图支持作为止损边界；任一硬门槛不通过即停止该试验，不调参或换样本。
+4. 依 936-task 分析与当前 case inventory 完成任务适配筛查，先核对更小真实容量案例，再逐条审查互补机制候选的 exact-version license、完整参考支持、实测端点匹配和资源可行性。CelLink 仅当 task-fit 选择证据成立后才可入队；DistMap 不因 48 GiB 预检或 47-feature 排除列表自动入队。任一候选不满足任务契约即停止，不调参或换样本。
 
-**出口：** 两条 cell 路线有明确资格结论；CelLink 可运行或有明确停止理由；蛋白范围与限制已准确落表；spot 第二路线的现有准入状态及可改变它的证据已明确，不启动无依据候选搜索。
+**出口：** 两条 cell 路线有明确资格结论；蛋白范围与限制已准确落表；spot 案例与候选筛查已关闭，并明确没有具备依据的计算队列项时不得发起重型运行；写明解除阻断所需的准确容量数据或任务匹配方法证据。
 
 ### 第 1 阶段：并行关闭科学门槛，最多 2 个工作日
 
 #### A. `spot_capacity` 两条互补路线（关键路径）
 
 1. 保留 Tangram 的负结果和 TangramRefinement 的资源失败。不得重复这两项运行。
-2. CelLink 在完整支持和资源预检通过后运行一次冻结 DBiT-Plus 任务。一次性完成预定的留出 RNA 评价、Pearson/Cosine 比较、两个 99 次随机对照、覆盖与不确定性、精确容量和参考唯一性审计及资源报告。阴性结果或超预算即关闭该案例。
-3. **互补候选准入裁决已完成。** Polyomino sdist 许可不明，Celloc 全路径明显超出当前预算；两者均关闭。不能将继续增加候选当成当前阶段工作。CelLink 成功最多补一条 spot 路线；若已有候选仍不合格，按 `REQUIREMENTS.md` 保留 spot 两路线未通过，并列出重开审查所需的具体上游许可、完整参考支持或可执行资源条件。
-4. 若 CelLink 和一个互补候选均未进入正式评价，使用已有审查结果停止扩展相似候选搜索，列出解除阻断所需的具体许可、算法支持或资源条件。只有出现能改变准入结论的新证据，才重开候选。
+2. 将 936-task 结果只用作筛查顺序：TangramRefinement 后看同族 Tangram，随后审查 Polyomino 的精确发行许可及解码机制；若不准入，再按完整参考支持、任务端点和资源要求审查 CytoSPACE、Celloc 及 SpaTrio/SWOT。每项结论绑定到所审查的确切版本、输入和 endpoint，不从其他 case 的排名或 ARI 直接推断适配。当前审查未产生合格互补对，因此不启动 CelLink、DistMap 或其他 spot 重型方法。
+3. 只有当一条候选路线同时通过 case admission、task-fit selection、方法版本/许可、完整轴、资源和预先声明的评价设计后，才可排入执行队列。CelLink 的 CAROTID region-label ARI 不能代替 DBiT-Plus 的任务适配选择证据；安装、预检和冻结旧 config 也不够。若无候选合格，按 `REQUIREMENTS.md` 保留 spot 两路线未通过，列出解除审查所需的具体来源支持容量数据或方法证据。
+4. 不以增加候选数为进度。只在新证据有可能改变当前准入裁决时重开对应的单项审查；不做无目标的外部搜索或样本挑选。
 
 #### B. RNA、ATAC 与蛋白实测证据
 
@@ -97,8 +97,8 @@ Bundle 不包含 `data/`、`outputs/`、`runtime/`、缓存、临时日志或未
 
 项目最终完成的必要条件仍是 `docs/REQUIREMENTS.md` 的全部强制要求通过，并且发行包、冻结源码、文档、版本和标签能够相互追溯。计划时限是执行目标，不构成降低验收门槛的授权。
 
-### Concrete evidence reopening one complementary candidate (2026-11-18)
+### Historical DistMap reopening decision (2026-11-18; superseded 2026-11-19)
 
-The earlier bounded-candidate decision excluded DistMap's DBiT-Plus route against an 8 GiB default. The current frozen producer budget is 48 GiB and 24 hours. The pinned adapter's static full-axis preflight estimates 30.15 GB (about 28.1 GiB), and an existing 10.25-billion-comparison M068 run took 645.06 seconds. Linear extrapolation is about 19.8 hours and is explicitly not a runtime guarantee. A read-only frozen-input scan found 47 constant-query features and no reference-threshold failures. This changes the resource screen enough to authorize exactly one frozen DistMap candidate trial, with those exclusions predeclared and verified against the exact inputs. The candidate does not count as admitted or qualified yet. After the current shared-host process ends, run the already frozen CelLink trial first; only if CelLink reaches a terminal state within bounds should the one DistMap trial follow. Both must preserve all 73,260 reference IDs and every query-reference score, pass capacity and exact-uniqueness checks, and complete the paired measured-RNA and two-null evaluation. A failed preflight, timeout, incomplete graph or negative held-out result closes that candidate without tuning or choosing another sample.
+The former plan reopened one DistMap trial based on a 48 GiB preflight, a 19.8-hour linear extrapolation and a 47-feature exclusion list, conditional on a CelLink run. Those facts remain resource/preparation evidence only. The 2026-11-19 revised case/task-fit screen supersedes the execution authorization: neither CelLink nor DistMap enters the queue on those facts alone. The 936-task ranking is only a shortlist; the existing CelLink endpoint results do not establish selection fit for this frozen DBiT-Plus task. Reopen either route only if new task-matched selection evidence passes the current case, method, complete-axis, license and resource gates.
 
-At the 2026-11-18 15:20 UTC live check, CytoSPACE environment installation PID 62764 remained active at about 96.7% CPU and 15.5 GiB RSS. Available memory was about 445.5 GiB and free `/data` space about 4.46 TB; the frozen DistMap output root was new. The producer remains unscheduled until the active shared-host job is terminal, then requires a fresh full-support and resource preflight. The existing R 4.3 CytoSPACE benchmark runtime remains distinct from the project-owned environment under construction; neither status changes the CytoSPACE adapter's 9,814-reference truncation.
+At the 2026-11-18 15:20 UTC live check, CytoSPACE environment installation PID 62764 remained active at about 96.7% CPU and 15.5 GiB RSS. This is a historical host snapshot. A 2026-11-19 09:45 UTC check confirmed the project-owned uv-installed CytoSPACE Python 3.9 environment imports successfully and passes `pip check`; its 9,814-reference truncation remains the task blocker. That newer check also found active high-CPU BWA, CelLink cohort clustering and Celloc mapping jobs. Preserve them and keep the shared-heavy-job gate closed.
