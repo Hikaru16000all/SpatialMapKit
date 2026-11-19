@@ -44,6 +44,13 @@ def estimate_working_bytes(n_spatial, n_reference, n_features, input_bytes=0):
     return int(cells_spots + expression + strips + input_bytes + OVERHEAD_BYTES)
 
 
+def effective_memory_limit_bytes(configured_memory_gib, available_memory_bytes):
+    if configured_memory_gib < 1 or available_memory_bytes < 1:
+        raise ValueError("configured and available memory must be positive")
+    configured_limit = int(configured_memory_gib * 1024**3)
+    return min(configured_limit, int(available_memory_bytes) // 2)
+
+
 def load_capacities(path, spatial_ids, spot_id_column, capacity_column):
     table = pd.read_csv(path, dtype=str)
     if spot_id_column not in table or capacity_column not in table:
@@ -288,6 +295,13 @@ def supervise(config):
     Budget = namedtuple("Budget", "memory_gib disk_gib threads timeout_seconds max_output_gib")
     budget = Budget(**budget_data)
     inspection = inspect_inputs(config, budget)
+    available_memory_at_start = int(psutil.virtual_memory().available)
+    memory_limit = effective_memory_limit_bytes(budget.memory_gib, available_memory_at_start)
+    if inspection["estimated_working_bytes"] > memory_limit:
+        raise RuntimeError("Polyomino estimate exceeds the effective memory limit after reserving half of available memory")
+    inspection["supervisor_start_available_memory_bytes"] = available_memory_at_start
+    inspection["effective_memory_limit_bytes"] = memory_limit
+    inspection["protected_memory_reserve_bytes"] = available_memory_at_start - memory_limit
     available_cpus = sorted(psutil.Process().cpu_affinity())
     if len(available_cpus) < budget.threads:
         raise RuntimeError("fewer available CPUs than the declared Polyomino thread budget")
@@ -323,7 +337,6 @@ def supervise(config):
         process.kill()
         process.wait()
         raise RuntimeError(f"could not enforce Polyomino CPU affinity: {exc}") from exc
-    memory_limit = int(budget.memory_gib * 1024**3)
     while process.poll() is None:
         peak_rss = max(peak_rss, _tree_rss_bytes(root))
         cpu_seconds = max(cpu_seconds, _tree_cpu_seconds(root))
@@ -356,6 +369,8 @@ def supervise(config):
         "sample_interval_seconds": 0.5, "wall_seconds": time.monotonic() - started,
         "process_tree_cpu_seconds": cpu_seconds, "termination_reason": reason,
         "worker_log": str(log_path), "output_bytes": _output_bytes(output),
+        "effective_memory_limit_bytes": memory_limit,
+        "protected_memory_reserve_bytes": inspection["protected_memory_reserve_bytes"],
         "cpu_affinity": available_cpus[:budget.threads], "cpu_affinity_status": "enforced",
         "preflight": inspection}
     status_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

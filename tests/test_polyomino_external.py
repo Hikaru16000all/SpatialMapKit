@@ -9,6 +9,7 @@ from examples.method_plugin.polyomino_external import (
     _tree_cpu_seconds,
     _tree_rss_bytes,
     estimate_working_bytes,
+    effective_memory_limit_bytes,
     export_score_graph,
     load_capacities,
     read_capacity_source,
@@ -28,6 +29,13 @@ class PolyominoExternalTests(unittest.TestCase):
         small = estimate_working_bytes(2, 3, 4)
         large = estimate_working_bytes(4, 6, 4)
         self.assertGreater(large, small)
+
+    def test_effective_memory_cap_preserves_half_available_memory(self):
+        gib = 1024**3
+        self.assertEqual(effective_memory_limit_bytes(256, 400 * gib), 200 * gib)
+        self.assertEqual(effective_memory_limit_bytes(128, 400 * gib), 128 * gib)
+        with self.assertRaises(ValueError):
+            effective_memory_limit_bytes(256, 0)
 
     def test_supervisor_resource_sampling_reports_current_process(self):
         current = psutil.Process()

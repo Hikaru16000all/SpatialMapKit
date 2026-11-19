@@ -36,7 +36,10 @@ reference-by-spot probability matrix; the adapter transposes it, exports all
 positive native edges, and leaves capacity enforcement to SpatialMapKit's
 exact unique-reference decoder. The producer supervisor enforces CPU affinity,
 timeout, process-tree RSS and output limits, and records measured CPU seconds,
-peak RSS, wall time and output bytes. This changes the assignment endpoint and is
+peak RSS, wall time and output bytes. Its runtime RSS ceiling is the lower of
+the configured memory budget and half the available host memory at launch; it
+refuses to start when the frozen-input estimate exceeds that effective ceiling.
+This changes the assignment endpoint and is
 therefore reported as **adapted Polyomino**. The native model and its scores
 are not altered. The input gate requires paired RNA cell and feature axes to
 match the frozen mapping axes exactly, and checks the capacity-table provenance
@@ -73,8 +76,8 @@ reconstruction as cell-identity accuracy.
 
 ## Validation
 
-Six focused adapter tests cover capacity axis alignment, complete support
-export, resource-estimate scaling, and supervisor resource sampling. A real
+Seven focused adapter tests cover capacity axis alignment, complete support
+export, resource-estimate scaling, half-available-memory capping, and supervisor resource sampling. A real
 input preflight, mapping, and end-to-end evaluation have not been run; the
 preflight and mapping remain blocked while unrelated high-CPU work uses the
 shared host.
