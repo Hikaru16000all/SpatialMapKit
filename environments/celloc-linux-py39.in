@@ -1,0 +1,17 @@
+# Experimental Celloc candidate runtime only; this is not a core dependency.
+# Celloc upstream source/requirements are tracked read-only in D:\Benchmarking.
+# Use the CPU PyTorch build because gs150 has no NVIDIA device. The upstream
+# requirements omit torch-geometric even though Celloc/mapping_optimizer.py
+# imports torch_geometric.typing, MessagePassing, and softmax.
+--index-url https://mirrors.huaweicloud.com/repository/pypi/simple
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+anndata==0.10.3
+datatable==1.0.0
+numba==0.55.2
+numpy==1.22.2
+pandas==1.5.1
+scanpy==1.9.6
+scipy==1.9.1
+torch==1.13.1+cpu
+torch-geometric==2.6.1
