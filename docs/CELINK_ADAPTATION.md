@@ -65,4 +65,6 @@ The replacement environment is owned by the SpatialMapKit project and does not u
 - The producer roots TMPDIR, Matplotlib and Numba caches at the active interpreter's environment directory, so this Miniforge run does not write caches into the rejected prior CelLink runtime. The developer guide uses the frozen absolute-path mapping config for the deeper worktree layout.
 - Logs: `/data/linzishu/spatialmapkit/logs/celink-miniforge-install243.log`, `/data/linzishu/spatialmapkit/logs/celink-conda-env-create243b.log`, and `/data/linzishu/spatialmapkit/logs/celink-uv-sync243d.log`.
 
+- On gs150, SSH-provided `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.25` makes a plain environment import fail because HDF5/ICU needs newer C++ symbols. With `LD_LIBRARY_PATH` set to this environment's `lib` and `LD_PRELOAD` set to its `libstdc++.so.6`, the frozen-worktree preflight imports and completes. The launch command must pass these variables into tmux; this corrects dynamic library selection and does not change method code or semantics.
+
 This closes installation and adapter-import checks only. No frozen biological producer or mapping has run. The no-shared-heavy-job, full-support, live memory/disk, half-memory reserve, 48 GiB/one-CPU/24 h supervisor and fresh-output gates still apply.

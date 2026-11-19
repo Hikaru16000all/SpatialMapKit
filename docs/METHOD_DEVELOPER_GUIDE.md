@@ -103,11 +103,15 @@ Run the producer only after confirming that its frozen split paths are present, 
 
 ```bash
 CELINK_PY=/data/linzishu/spatialmapkit/runtime/celink-miniforge-24.3.0-0/envs/celink-py312/bin/python
+CELINK_LIB=/data/linzishu/spatialmapkit/runtime/celink-miniforge-24.3.0-0/envs/celink-py312/lib
+export LD_LIBRARY_PATH="$CELINK_LIB"
+export LD_PRELOAD="$CELINK_LIB/libstdc++.so.6"
+export PYTHONNOUSERSITE=1
 uv pip check --python "$CELINK_PY"
 cd /data/linzishu/spatialmapkit/worktrees/spatialmapkit-11630f7
 mkdir -p /data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1
 # Submit only after the current no-shared-heavy-job and live resource gates pass.
-tmux new-session -d -s celink_dbitplus_v1 "$CELINK_PY examples/method_plugin/celink_external.py \
+tmux new-session -d -s celink_dbitplus_v1 "export LD_LIBRARY_PATH='$CELINK_LIB'; export LD_PRELOAD='$CELINK_LIB/libstdc++.so.6'; export PYTHONNOUSERSITE=1; '$CELINK_PY' examples/method_plugin/celink_external.py \
   --spatial /data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad \
   --reference /data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad \
   --output /data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celink_v1/producer \
