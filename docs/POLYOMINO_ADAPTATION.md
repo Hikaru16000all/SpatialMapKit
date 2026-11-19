@@ -34,7 +34,9 @@ integer lattice, so the adapter maps x to `array_col` and y to `array_row`
 without interpolation or reordering. The upstream function returns the
 reference-by-spot probability matrix; the adapter transposes it, exports all
 positive native edges, and leaves capacity enforcement to SpatialMapKit's
-exact unique-reference decoder. This changes the assignment endpoint and is
+exact unique-reference decoder. The producer supervisor enforces CPU affinity,
+timeout, process-tree RSS and output limits, and records measured CPU seconds,
+peak RSS, wall time and output bytes. This changes the assignment endpoint and is
 therefore reported as **adapted Polyomino**. The native model and its scores
 are not altered. The input gate requires paired RNA cell and feature axes to
 match the frozen mapping axes exactly, and checks the capacity-table provenance
@@ -71,7 +73,8 @@ reconstruction as cell-identity accuracy.
 
 ## Validation
 
-Focused adapter tests cover capacity axis alignment, complete support export,
-and resource-estimate scaling. A real input preflight, mapping, and end-to-end
-evaluation have not been run; the preflight and mapping remain blocked while
-unrelated high-CPU work uses the shared host.
+Five focused adapter tests cover capacity axis alignment, complete support
+export, resource-estimate scaling, and supervisor resource sampling. A real
+input preflight, mapping, and end-to-end evaluation have not been run; the
+preflight and mapping remain blocked while unrelated high-CPU work uses the
+shared host.

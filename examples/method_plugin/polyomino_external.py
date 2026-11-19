@@ -7,9 +7,11 @@ assignment is a separate SpatialMapKit decoding step.
 import argparse
 from importlib.metadata import version
 import json
+import os
 import platform
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import time
 
@@ -235,20 +237,157 @@ def produce(config):
     return report
 
 
+def _tree_rss_bytes(root):
+    total = 0
+    processes = [root]
+    try:
+        processes.extend(root.children(recursive=True))
+    except psutil.Error:
+        pass
+    for process in processes:
+        try:
+            total += process.memory_info().rss
+        except psutil.Error:
+            continue
+    return total
+
+
+def _tree_cpu_seconds(root):
+    total = 0.0
+    processes = [root]
+    try:
+        processes.extend(root.children(recursive=True))
+    except psutil.Error:
+        pass
+    for process in processes:
+        try:
+            usage = process.cpu_times()
+            total += usage.user + usage.system
+        except psutil.Error:
+            continue
+    return total
+
+
+def _output_bytes(path):
+    if not path.exists():
+        return 0
+    return sum(item.stat().st_size for item in path.rglob("*") if item.is_file())
+
+
+def supervise(config):
+    output = Path(config["output"]).resolve()
+    if output.exists() or not output.parent.is_dir():
+        raise ValueError("output must be new and its parent directory must exist")
+    budget_data = config["producer_budget"]
+    from collections import namedtuple
+    Budget = namedtuple("Budget", "memory_gib disk_gib threads timeout_seconds max_output_gib")
+    budget = Budget(**budget_data)
+    inspection = inspect_inputs(config, budget)
+    available_cpus = sorted(psutil.Process().cpu_affinity())
+    if len(available_cpus) < budget.threads:
+        raise RuntimeError("fewer available CPUs than the declared Polyomino thread budget")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    worker_config = output.parent / (output.name + ".worker-config.json")
+    log_path = output.parent / (output.name + ".worker.log")
+    status_path = output.parent / (output.name + ".supervisor.json")
+    worker_config.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    env = os.environ.copy()
+    for key in ("PYTHONHOME", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "CONDA_EXE",
+                "CONDA_PYTHON_EXE", "CONDA_SHLVL"):
+        env.pop(key, None)
+    for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        env[key] = str(budget.threads)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    cache_root = Path(config["cache_root"]).resolve()
+    for name in ("xdg", "tmp", "matplotlib"):
+        (cache_root / name).mkdir(parents=True, exist_ok=True)
+    env["XDG_CACHE_HOME"] = str(cache_root / "xdg")
+    env["TMPDIR"] = str(cache_root / "tmp")
+    env["MPLCONFIGDIR"] = str(cache_root / "matplotlib")
+    command = [sys.executable, str(Path(__file__).resolve()),
+        "--worker-config", str(worker_config)]
+    started = time.monotonic()
+    peak_rss, cpu_seconds, reason = 0, 0.0, None
+    with log_path.open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env)
+    try:
+        root = psutil.Process(process.pid)
+        root.cpu_affinity(available_cpus[:budget.threads])
+    except (psutil.Error, OSError) as exc:
+        process.kill()
+        process.wait()
+        raise RuntimeError(f"could not enforce Polyomino CPU affinity: {exc}") from exc
+    memory_limit = int(budget.memory_gib * 1024**3)
+    while process.poll() is None:
+        peak_rss = max(peak_rss, _tree_rss_bytes(root))
+        cpu_seconds = max(cpu_seconds, _tree_cpu_seconds(root))
+        elapsed = time.monotonic() - started
+        if elapsed > budget.timeout_seconds:
+            reason = "timeout_seconds_exceeded"
+        elif peak_rss > memory_limit:
+            reason = "memory_budget_exceeded"
+        elif _output_bytes(output) > int(budget.max_output_gib * 1024**3):
+            reason = "max_output_budget_exceeded"
+        if reason:
+            try:
+                root.terminate()
+            except psutil.Error:
+                pass
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                try:
+                    root.kill()
+                except psutil.Error:
+                    process.kill()
+                process.wait()
+            break
+        time.sleep(0.5)
+    return_code = process.wait()
+    record = {"worker_exit_code": return_code, "sampled_peak_process_tree_rss_bytes": int(peak_rss),
+        "sample_interval_seconds": 0.5, "wall_seconds": time.monotonic() - started,
+        "process_tree_cpu_seconds": cpu_seconds, "termination_reason": reason,
+        "worker_log": str(log_path), "output_bytes": _output_bytes(output),
+        "cpu_affinity": available_cpus[:budget.threads], "cpu_affinity_status": "enforced",
+        "preflight": inspection}
+    status_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    report_path = output / "producer_report.json"
+    if report_path.is_file():
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report["supervisor"] = record
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if reason or return_code != 0 or not report_path.is_file():
+        failure = {"status": "failed", "reason": reason or "worker_nonzero_exit",
+            "worker_exit_code": return_code, "log": str(log_path), "supervisor": record}
+        output.with_name(output.name + ".failure.json").write_text(
+            json.dumps(failure, indent=2) + "\n", encoding="utf-8")
+        raise RuntimeError(reason or f"Polyomino producer exited with code {return_code}")
+    return json.loads(report_path.read_text(encoding="utf-8"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True, type=Path)
+    parser.add_argument("--config", type=Path)
     parser.add_argument("--preflight-only", action="store_true")
+    parser.add_argument("--worker-config", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    config = json.loads(args.config.read_text(encoding="utf-8"))
+    if args.config is None and args.worker_config is None:
+        parser.error("--config is required")
+    if args.config is not None and args.worker_config is not None:
+        parser.error("--config and internal --worker-config cannot be combined")
+    config = json.loads((args.worker_config or args.config).read_text(encoding="utf-8"))
     from collections import namedtuple
     Budget = namedtuple("Budget", "memory_gib disk_gib threads timeout_seconds max_output_gib")
     budget = Budget(**config["producer_budget"])
+    if args.worker_config:
+        produce(config)
+        return
     result = inspect_inputs(config, budget)
     if args.preflight_only:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
-    print(json.dumps(produce(config), ensure_ascii=False, indent=2))
+    print(json.dumps(supervise(config), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

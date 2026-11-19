@@ -5,12 +5,15 @@ from pathlib import Path
 import numpy as np
 
 from examples.method_plugin.polyomino_external import (
+    _tree_cpu_seconds,
+    _tree_rss_bytes,
     estimate_working_bytes,
     export_score_graph,
     load_capacities,
     read_capacity_source,
 )
 from spatialmapkit.score_io import read_score_graph
+import psutil
 
 
 class PolyominoExternalTests(unittest.TestCase):
@@ -18,6 +21,11 @@ class PolyominoExternalTests(unittest.TestCase):
         small = estimate_working_bytes(2, 3, 4)
         large = estimate_working_bytes(4, 6, 4)
         self.assertGreater(large, small)
+
+    def test_supervisor_resource_sampling_reports_current_process(self):
+        current = psutil.Process()
+        self.assertGreater(_tree_rss_bytes(current), 0)
+        self.assertGreaterEqual(_tree_cpu_seconds(current), 0.0)
 
     def test_capacity_axis_is_exact_and_reordered_to_spots(self):
         with tempfile.TemporaryDirectory() as directory:
