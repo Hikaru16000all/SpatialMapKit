@@ -174,6 +174,9 @@ def produce(config):
     package_root = source_root / "src"
     if not (package_root / "Polyomino" / "Polyomino.py").is_file():
         raise FileNotFoundError("pinned source root must contain src/Polyomino/Polyomino.py")
+    producer_commit = str(config.get("producer_commit", "")).strip()
+    if not producer_commit:
+        raise ValueError("frozen config must identify the committed producer source")
     sys.path.insert(0, str(package_root))
     import torch
     import scanpy as sc
@@ -214,6 +217,7 @@ def produce(config):
         "input_transform": "none; frozen input values preserved",
         "native_feature_filter": "reference min_cells=1 and exact shared feature IDs",
         "native_feature_ids": native_feature_ids,
+        "producer_commit": producer_commit,
         "coordinate_mapping": "obsm spatial x->array_col and y->array_row; integer lattice"}
     export = export_score_graph(output / "score_graph", native.T, spatial_ids, reference_ids,
         native_feature_ids, config["capacity_source"],
@@ -229,6 +233,7 @@ def produce(config):
         "output": str((output / "mapping").resolve()), "budget": config["mapping_budget"]}
     (output / "mapping_config.json").write_text(json.dumps(mapping_config, indent=2) + "\n", encoding="utf-8")
     report = {"status": "completed", "method": "adapted Polyomino", "source_commit": POLYOMINO_COMMIT,
+        "producer_commit": producer_commit,
         "source_version": POLYOMINO_VERSION, "task": "spot_capacity", **inspection,
         "truth_input_used": False, "score_graph": str((output / "score_graph").resolve()),
         "mapping_config": str((output / "mapping_config.json").resolve()), "export": export,
