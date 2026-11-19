@@ -1,5 +1,7 @@
 # DBiT-Plus TangramRefinement resource screen (2026-11-18)
 
+> **Execution-order update (2026-11-19):** The next-candidate text below records the 2026-11-18 decision and is superseded. The exact PyPI Polyomino-sc 1.0.1 artifact remains closed, but the separately pinned MIT-licensed official-source snapshot is now selected for one frozen-input gate. Run Polyomino first; only after its producer/evaluation chain reaches a terminal outcome may Celloc enter its own resource gate. Both remain unrun and unqualified while shared-host heavy jobs are active.
+
 ## Decision basis
 
 TangramRefinement remains first in the cross-session Methods v0.5.0 simulated spot-localization shortlist (dataset-equal exact ACC 0.9538). That result is descriptive, has overlapping bootstrap intervals and no pairwise significance tests, and does not establish performance under this project's exact capacity decoder or held-out RNA evaluation. The following is one project-input feasibility screen; its runtime cannot revise the prior benchmark order.
