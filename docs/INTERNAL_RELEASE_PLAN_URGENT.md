@@ -26,7 +26,7 @@
 ### 已完成的首轮裁决（2026-11-18）
 
 - `cell_unique`：M068 Tangram 与严格 Slide-tags scVI 已分别按命名样本和冻结留出 RNA 证据通过窄范围路线门槛。沿用的 Slide-tags Tangram mapping 已完成监督式配对转移和评价。四方法在共同 3,986 个相关特征上的 mean Pearson 为 Pearson 0.14270、Cosine 0.14117、Tangram −0.01685、scVI 0.16663；该比较不测量身份真值。
-- `spot_capacity`：DBiT-Plus Tangram 负结果和 TangramRefinement 首个 loss 超预算均保留。Polyomino、CytoSPACE、SpaTrio 和 SWOT 的准入阻断已分别记录。没有合格的更小真实容量案例，也没有第二条已资格化路线。Celloc 项目 uv 环境、带许可包快照、完整参考适配器和聚焦测试均已准备；gs150 共享负载仍阻止输入预检。等待负载清空后只执行一次预检，只有完整路径资源估算通过才做一次映射。CytoSPACE 上游原生流程在算分前即按总容量抽样，因此不能满足全参考候选轴。不要将旧版 CelLink/DistMap 试验配置解释为当前获准任务。
+- `spot_capacity`：DBiT-Plus Tangram 负结果和 TangramRefinement 首个 loss 超预算均保留。Polyomino 官方许可源码快照的直接导入适配器、固定 DBiT-Plus 配置和资源监督器已准备，先等待共享负载解除后做一次完整输入/资源门；目前没有 spot 路线资格结果。若 Polyomino 不具执行条件，才顺序审查 Celloc 的一次资源门。CytoSPACE、SpaTrio 和 SWOT 的任务或资源阻断仍保留，不扩展候选。CytoSPACE 上游原生流程在算分前即按总容量抽样，因此不能满足全参考候选轴。不要将旧版 CelLink/DistMap 试验配置解释为当前获准任务。
 - RNA 已有 M068 和 SCP2176/eSpatial 两个来源的窄范围证据；Slide-tags ATAC 保留 near-chance 阴性结果。A02677B5 的 37 目标试剂链接已核实，最低空间蛋白案例门槛关闭；该单来源负向模式结果不资格化任何方法。
 - 包版本仍为 `0.1.0.dev1`。新会话 MCP/Skill、发行范围 Linux/WSL2 安装、最终验收表仍需签收。任何科学强制门槛未关闭前不冻结版本或打正式标签。
 
@@ -35,7 +35,7 @@
 1. 核对当前提交、工作区、CytoSPACE 项目环境、细胞级四方法评价、路线筛查矩阵及正式产物。只核对会改变执行决策的事实，不重做历史审查。2026-11-19 已确认 CytoSPACE 导入及依赖检查通过，四方法评价 4/4 完成。
 2. 更新验收矩阵，每项标为“已通过、一次定向补证、硬阻断、待外部条件”之一，并链接现成证据。蛋白最低案例门槛已关闭，不再占关键路径。
 3. 对 `cell_unique` 的 Tangram M068 和 scVI Slide-tags 分别按预先冻结的主要指标、空分布、覆盖、不确定性、完整轴和适配披露作资格裁决。检查来源处理链时仅追查会改变输入有效性或数值解释的项目。结论按具体方法、样本和适配限定，不要求每条路线跨来源重复。
-4. 依 936-task 分析与当前 case inventory 完成任务适配筛查，先核对更小真实容量案例，再逐条审查互补机制候选的 exact-version license、完整参考支持、实测端点匹配和资源可行性。Celloc 适配器已经满足候选选择证据门槛，但资源预检须等共享重任务结束；CelLink 仅当 task-fit 选择证据成立后才可入队，DistMap 不因 48 GiB 预检或 47-feature 排除列表自动入队。任一候选不满足任务契约即停止，不调参或换样本。
+4. 依 936-task 分析与当前 case inventory 完成任务适配筛查，先核对更小真实容量案例，再逐条审查互补机制候选的 exact-version license、完整参考支持、实测端点匹配和资源可行性。Polyomino 是首选一次性资源门，Celloc 仅作为其不可执行时的顺序备选；两者均须等共享重任务结束后再做资源预检；CelLink 仅当 task-fit 选择证据成立后才可入队，DistMap 不因 48 GiB 预检或 47-feature 排除列表自动入队。任一候选不满足任务契约即停止，不调参或换样本。
 
 **出口：** 两条 cell 路线有明确资格结论；蛋白范围与限制已准确落表；spot 案例与候选筛查已关闭，并明确没有具备依据的计算队列项时不得发起重型运行；写明解除阻断所需的准确容量数据或任务匹配方法证据。
 
