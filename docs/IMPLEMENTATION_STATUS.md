@@ -8,7 +8,7 @@ An exact official-source candidate is now distinguished from the unlicensed PyPI
 
 ### Shared-host recheck (2026-11-19 13:51 UTC)
 
-SSH is responsive. The gs150 process snapshot still includes active pairtools work, Seurat, an unrelated Celloc Xenium mapping, and CelLink cohort clustering. Available memory is 464 GiB, but the shared CPU gate remains closed under the no-concurrent-heavy-job rule. Both SpatialMapKit Polyomino and Celloc output roots are absent. No input preflight, mapping, or evaluation was launched. Preserve the unrelated jobs and recheck their terminal state before the single Polyomino preflight. The uv Celloc runtime and pinned Polyomino source/plugin imports were checked separately; neither is a mapping result.
+SSH is responsive. A second gs150 snapshot at 13:58 UTC still includes active pairtools work, Seurat, an unrelated Celloc Xenium mapping, and CelLink cohort clustering. Available memory is 463 GiB, but the shared CPU gate remains closed under the no-concurrent-heavy-job rule. Both SpatialMapKit Polyomino and Celloc output roots are absent. No input preflight, mapping, or evaluation was launched. Preserve the unrelated jobs and recheck their terminal state before the single Polyomino preflight. The uv Celloc runtime and pinned Polyomino source/plugin imports were checked separately; neither is a mapping result.
 
 ### Celloc task-fit adapter prepared (2026-11-19)
 
