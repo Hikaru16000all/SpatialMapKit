@@ -46,9 +46,9 @@ Celloc 首次生产者已终止。远端 `failure.json` 记录 worker exit code 
 
 一次限定修复已在项目适配器中准备：用 Scanpy 对 73,260 个训练参考细胞的 7,768 个冻结匹配特征执行 100 维 PCA，并记录零中心、Arpack solver 与随机种子 2024。已分发的 paired RNA 对象另有 10,237 特征 PCA，但其元数据表明使用了未保留特征掩码的高变基因选择，无法证明排除了留出特征，因此不复用。修复不改参考轴、容量、任务、Celloc 500 个 epoch、评分阈值或评价划分；新配置使用独立输出路径 `dbitplus_spot_rna_holdout_celloc_pca_retry1`，原失败记录保持不变。提交后先做语法/API核验、只读远端配置核验及一次实时完整路径预检；只有共享资源余量合格时才启动这次定向重试。重试再失败即关闭 Celloc 候选，不扩增重复次数或候选集。
 
-### 当前有效状态（2026-11-20 本地复核）
+### 当前有效状态（2026-11-20 05:55 UTC 远端复核）
 
-本节取代上方 11–41 行中所有“Polyomino/Celloc 正在运行”“等待原进程终态”及其 PID、时长和资源快照指令；这些内容只保留为历史记录。当前可核实的状态是：Polyomino 未通过资格门；Celloc 首次生产者因适配器缺少 `X_pca` 退出，未被资源监督器杀死；PCA 定向修复及独立重试配置已提交，但重试尚无已核实的远端启动证据。Windows 侧 `wsl ssh -O check gs150` 返回 ControlMaster socket 不存在，因此本次不执行远端预检或启动，也不推断远端任务状态。恢复可用 SSH 后，先核实进程和输出，再按 `docs/ACCEPTANCE_MATRIX_20261118.md` 的单次重试门执行。
+本节取代上方 11–41 行中所有旧的“Polyomino/Celloc 正在运行”“等待原进程终态”及其 PID、时长和资源快照指令；这些内容只保留为历史记录。Polyomino 未通过资格门；Celloc 首次生产者因适配器缺少 `X_pca` 退出，未被资源监督器杀死。PCA 定向修复配置已在提交 `a4cb3446c564aad230d170bdbec38c8eebef036b` 下隔离部署，完整路径预检通过，唯一一次修复重试已于约 05:54 UTC 启动。05:55:46 UTC 核验时 launcher PID 40216 与 worker PID 40491 存活，worker 尚未写出 score graph 或 producer report。保持该进程运行并按监督器终态核验；不得重复启动。若 producer 成功，再接续冻结 mapping、原值转移审计、两种 null 与 bootstrap 评价。
 
 重试配置当前上限为 24 CPU、384 GiB、48 小时；运行时 RSS 上限还受启动时可用内存的 75% 限制。该上限已高于通用计划中的 8 CPU/24 小时默认值，并非本次失败原因；不再仅因失败而提高。完整路径预检须用当时真实资源余量判定；若不通过，保留明确资源阻断，不缩减冻结参考池、特征或方法训练轮数。
 
@@ -147,7 +147,7 @@ The former plan reopened one DistMap trial based on a 48 GiB preflight, a 19.8-h
 
 At the 2026-11-18 15:20 UTC live check, CytoSPACE environment installation PID 62764 remained active at about 96.7% CPU and 15.5 GiB RSS. This is a historical host snapshot. A 2026-11-19 09:45 UTC check confirmed the project-owned uv-installed CytoSPACE Python 3.9 environment imports successfully and passes `pip check`; its 9,814-reference truncation remains the task blocker. That newer check also found active high-CPU BWA, CelLink cohort clustering and Celloc mapping jobs. Preserve them and keep the shared-heavy-job gate closed.
 
-### 2026-11-20 05:15 UTC execution priority and resource review
+### Historical 2026-11-20 05:15 UTC execution priority and resource review (superseded by the 05:55 checkpoint above)
 
 Per the user's latest instruction, continue release work that does not depend on additional compute resources while Celloc runs. The 05:13 UTC SSH snapshot confirmed worker PID 41802 and launcher PID 41534 remain active. The worker has run for about 1 hour 21 minutes, accumulated about 1 hour 59 minutes of CPU time, and uses about 165 GiB RSS. Its instantaneous CPU use is about 146%, or 1.5 cores. Host available memory is about 313 GiB; the supervisor log is still empty and the producer output directory still has no result files. The process has not reached its approximate 387 GB tree-RSS cap. Raising the running job's cap would not improve this serial phase and would reduce shared-host reserve, so keep the 24-CPU, 384-GiB budget and dynamic reserve unchanged. Do not restart the job, alter affinity, or launch a competing producer.
 

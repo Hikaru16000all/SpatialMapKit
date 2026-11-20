@@ -19,6 +19,10 @@ Updated 2026-11-20. This matrix binds the mandatory requirements in `REQUIREMENT
 | Linux and Windows WSL2 installation | Incomplete release-candidate verification | Historical clean Linux/WSL wheel and core/MCP checks exist for development version `0.1.0.dev1`; Windows wheel catalog check passed on CPython 3.13.3. | After all science gates pass, freeze exact source, set 0.1.0, build wheel/sdist, validate documented Linux and WSL2 locks and representative workflows, inspect package contents, align version/docs/locks, and tag the verified commit. |
 | Release artifacts, version, acceptance report, tag | Not started by design | Current package remains `0.1.0.dev1`; no final acceptance report or 0.1.0 tag. | Do not freeze until every mandatory science/product row passes. Then produce artifacts and tag one exact commit. |
 
+## Celloc PCA repair retry status (2026-11-20 05:55 UTC)
+
+The feature-restricted PCA repair is committed and has passed a fresh supervised full-path preflight. The isolated Celloc producer retry is now running: launcher PID 40216, worker PID 40491, with the frozen 24-CPU/384-GiB/48-hour budget. At 05:55:46 UTC the worker had no score graph or producer report yet. This update supersedes the `spot_capacity` row's instruction to launch the retry; monitor the same supervised process to terminal status. Mapping, transfer, null/bootstrap evaluation, method qualification and the two-route release gate remain incomplete.
+
 ## CelLink producer preflight (2026-11-19)
 
 Read-only preflight on gs150 used source 11630f7 and the frozen DBiT-Plus inputs. It confirmed 1,991 spots, 73,260 reference cells and 7,768 shared mapping features. Estimated working memory was 18,625,320,320 bytes against a 48 GiB budget with 488,811,892,736 bytes available on the host. The producer path was unused. This is an input and resource snapshot. Refresh host availability before launch. Actual peak RSS, native score coverage and scientific qualification require the supervised trial and evaluation.
