@@ -278,6 +278,16 @@ def inspect_run(config):
 
 def code_identity():
     root = Path(__file__).resolve().parents[2]
+    explicit_commit = os.environ.get("SPATIALMAPKIT_GIT_COMMIT")
+    if explicit_commit is not None:
+        dirty_value = os.environ.get("SPATIALMAPKIT_WORKTREE_DIRTY")
+        if (len(explicit_commit) != 40
+                or any(character not in "0123456789abcdef" for character in explicit_commit.lower())
+                or dirty_value not in {"true", "false"}):
+            raise RuntimeError("explicit SpatialMapKit code identity requires a 40-digit commit and WORKTREE_DIRTY=true|false")
+        return {"package_version": __version__, "git_commit": explicit_commit.lower(),
+                "worktree_dirty": dirty_value == "true",
+                "dependencies": {name: version(name) for name in ("numpy", "scipy", "anndata", "psutil")}}
     try:
         commit = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"],
                                           stderr=subprocess.DEVNULL, text=True).strip()
