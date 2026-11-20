@@ -32,6 +32,8 @@ This is a candidate integration record, not evidence that Celloc passed scientif
 
 **Constrained optimizer progress (2026-11-20 11:26 UTC):** At 11:26:40 UTC worker PID 40491 remained alive with RSS 110,365,572 KiB and zero process swap. A ninth matching loss checkpoint confirmed another ten iterations, roughly ten minutes after the previous one. No producer graph, mapping config or report existed.
 
+**Constrained optimizer progress (2026-11-20 11:46 UTC):** At 11:46:46 UTC launcher PID 40216, supervisor PID 40217 and worker PID 40491 were still alive; the worker had run 5:52:44 and used 110,366,680 KiB RSS across 94 threads, with `VmSwap=0`. Its cumulative average CPU use was about 14.0 logical CPUs against the 24-CPU allocation. Host `MemAvailable` was 388,779,920 KiB and host swap remained fully allocated. The eleventh periodic loss checkpoint repeated (`expression_term` 6.548, `space_term` approximately 0, `density_term` 3.187). The supervisor log was empty and the output directory contained no files. The worker remains inside its 24-CPU/384-GiB/48-hour envelope; no producer output or scientific qualification is established.
+
 ## Source and license
 
 - Vendored code snapshot: `D:\Benchmarking` commit `933a678ac08bf9ac6b630a0b29152a8e3c882689`, which last updated the tracked Celloc `CELLOC.py`, `mapping_optimizer.py`, `utils.py`, and `loss.py` files.
