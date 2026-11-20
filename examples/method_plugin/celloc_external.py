@@ -6,6 +6,11 @@ per-spot capacities. Its native transport is transposed to the SpatialMapKit
 spot-by-reference score-graph contract; the project's exact decoder and the
 snapshot's existing CPU/kNN fallback changes are disclosed adaptations. No
 evaluator truth is read by this producer.
+
+The upstream reference-cell spatial graph requires ``X_pca``. This adapter
+computes that representation from the normalized frozen matching-feature
+matrix, so the reference graph does not depend on held-out or ancillary source
+features.
 """
 import argparse
 from importlib.metadata import version
@@ -262,8 +267,11 @@ def export_score_graph(graph_dir, native_reference_by_spot, spatial_ids, referen
             "with source-backed per-spot capacities supplied as b_init; transpose the native reference-by-spot "
             "softmax transport to the project spot-by-reference graph; retain every positive native edge; "
             "apply SpatialMapKit's separate exact capacity-constrained unique-reference decoder. "
+            "Compute the required reference-cell X_pca with Scanpy from normalized matching features only "
+            "(100 components, zero-centered Arpack, random_state=2024); no held-out features enter that graph. "
             "This is adapted Celloc: the vendored source snapshot also contains the previously disclosed "
-            "CPU-device and sklearn-kNN fallback changes; this adapter adds the graph transpose and decoder."),
+            "CPU-device and sklearn-kNN fallback changes; this adapter adds the reference PCA, graph transpose, "
+            "and decoder."),
         environment=environment,
         method_parameters={**parameters, "capacity_source": str(capacity_source),
             "native_score_orientation": "reference_by_spot", "export_orientation": "spot_by_reference",
@@ -350,6 +358,14 @@ def produce(config):
         raise ValueError("Celloc normalized mapping values must remain finite")
     if np.any(np.std(reference.X, axis=1) == 0):
         raise ValueError("Celloc PCC reference dissimilarity requires nonconstant reference profiles")
+    if min(reference.shape) <= 100:
+        raise ValueError("Celloc reference PCA requires more than 100 cells and mapping features")
+    sc.pp.pca(reference, n_comps=100, zero_center=True, use_highly_variable=False,
+        svd_solver="arpack", random_state=2024)
+    if reference.obsm["X_pca"].shape != (reference.n_obs, 100):
+        raise ValueError("Celloc reference PCA did not produce the frozen 100-component embedding")
+    if not np.isfinite(reference.obsm["X_pca"]).all():
+        raise ValueError("Celloc reference PCA contains nonfinite values")
     output.mkdir(parents=True, exist_ok=False)
 
     parameters = {"task": CELLOC_TASK, "b_init": "source-backed integer capacities",
@@ -357,6 +373,7 @@ def produce(config):
         "alpha": 0, "lambda_rate": 0.1, "num_epochs": 500,
         "learning_rate": 0.001, "random_state": 2024,
         "normalization": "normalize_total(1e6), log1p", "threads": budget.threads,
+        "reference_graph_embedding": "Scanpy PCA, 100 components, zero-centered Arpack, seed 2024, all frozen matching features",
         "full_reference_axis": True}
     started = time.monotonic()
     native = celloc.paired_align(reference, spatial, b_init=capacities,
