@@ -18,7 +18,11 @@ Polyomino 完整输入预检已于 2026-11-20 00:45 UTC 通过：1,991 个 spot�
 
 监督式 producer 于 00:55 UTC 在 tmux 会话 `spatialmapkit_polyomino_dbitplus_20261120` 启动，日志为 `/data/linzishu/spatialmapkit/logs/polyomino-dbitplus-producer-20261120.log`，配置上限为 16 CPU、384 GiB、48 小时、48 GiB 磁盘预留、32 GiB 输出；运行时 RSS 上限为配置值和启动时可用内存 75% 的较小者。01:19 UTC 核验时 supervisor PID 57662 与 worker PID 58108 均存活，worker 累计 CPU 时间约 4 小时 13 分钟，持续使用约 10.9 个 CPU，RSS 约 10.1 GiB、峰值约 11 GiB；主机可用内存约 471 GiB。尚无终态、失败标记、score graph 或 producer report。不得因 tmux 存在而推断成功，也不得重启此一次性候选。
 
-Celloc 继续等 Polyomino 到终态后再独立走自己的资源门。若 Polyomino producer 成功，接续冻结的 4 CPU mapping、原值转移审计、held-out RNA evaluator 和两种 99 次随机对照/999 次 bootstrap；只有完整满足预设效应与覆盖标准才算路线合格。生产者成功本身不是 mapping、科学资格或发行通过。远端 core CLI 加暂存的 `celloc-adapter-42a7aef/src` 已通过帮助与 `random_null_evaluation`、`benchmark` 模块导入检查，后续评价实现已具备。
+Polyomino 到终态后，Celloc 已独立通过资源门并启动单次生产者尝试。Polyomino 的评价未通过冻结资格标准，详见 `docs/IMPLEMENTATION_STATUS.md` 和 `docs/METHOD_SELECTION.md`。Celloc 使用项目 `uv` 环境，生产预算为 24 CPU、384 GiB、48 小时、48 GiB 磁盘预留和 32 GiB 输出；2026-11-20 04:09 UTC 时 worker PID 41802 仍在运行，RSS 约 85.4 GiB，CPU 利用约 1 核，主机可用内存约 391 GiB。已有运行未触及资源上限，因此不再提高该进程上限，也不重复启动。若生产成功，依次执行冻结的 4 CPU mapping、原值转移审计、held-out RNA evaluator、两种随机对照和 999 次 bootstrap；只有全部满足预设结构、覆盖和效应标准才可判定路线合格。生产成功本身不代表 mapping、科学资格或发行通过。后续评价须使用记录在 `docs/IMPLEMENTATION_STATUS.md` 的核心代码身份变量。
+
+### 当前执行重点（2026-11-20 04:09 UTC）
+
+目前唯一在运行的 spot 候选是 Celloc。资源预算已提高到 24 CPU 和 384 GiB；实时状态显示瓶颈处于单核阶段，继续增加 CPU 配额不会使单线程代码自动并行。保持该单次运行，直至监督记录给出终态；不要因暂时没有日志或产物而重启。Celloc 成功后立即完成冻结 mapping、转移审计和一次性评价链；失败时保留失败证据，不加入替代方法或更换样本。运行期间只推进不依赖该产物的文档与发行准备，并逐项核对 `docs/ACCEPTANCE_MATRIX_20261118.md`。由于 Polyomino 未通过且尚无第二条合格 spot 路线，0.1.0 发行仍未解阻；不得用停止报告或临时阈值替代强制科学门槛。
 
 ## 对现行思路的审查结论
 
