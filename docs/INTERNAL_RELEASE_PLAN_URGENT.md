@@ -52,7 +52,7 @@ Celloc 首次生产者已终止。远端 `failure.json` 记录 worker exit code 
 
 ### COVID-19 肺组织候选的有界来源复核（2026-11-20）
 
-论文报告四个感染样本 LN1–LN4 共 2,615 个 Visium spots，每个样本 129–969 个 spots；研究另有 CODEX 单细胞蛋白数据。CODEX 与 Visium 来自相邻切片，作者使用仿射和 B-spline 配准，并把 CODEX 细胞坐标映射到 Visium 坐标，再按 55 μm 半径汇总信号。[论文](https://onlinelibrary.wiley.com/doi/10.1111/imm.13679) 与 [UQ 数据目录记录](https://researchdata.edu.au/a-robust-platform-lung-tissues/3367824) 声明 Visium、GeoMx、CODEX 图像和计数数据存于 UQ eSpace。项目本地 `data/` 及 gs150 项目 `data/`、`jobs/` 的有界文件名检查没有发现该数据集文件。对官方 eSpace 记录的只读请求收到 CloudFront challenge（HTTP 202），记录 API 路径返回 403；浏览工具跟随数据落地页时也收到 403，因此本轮无法核实归档目录、第四份矩阵、样本交叉表或 CODEX 坐标文件。
+论文报告四个感染样本 LN1–LN4 共 2,615 个 Visium spots，每个样本 129–969 个 spots；研究另有 CODEX 单细胞蛋白数据。CODEX 与 Visium 来自相邻切片，作者使用仿射和 B-spline 配准，并把 CODEX 细胞坐标映射到 Visium 坐标，再按 55 μm 半径汇总信号。[论文](https://onlinelibrary.wiley.com/doi/10.1111/imm.13679) 与 [UQ 数据目录记录](https://researchdata.edu.au/a-robust-platform-lung-tissues/3367824) 声明 Visium、GeoMx、CODEX 图像和计数数据存于 UQ eSpace。项目本地 `data/` 及 gs150 项目 `data/`、`jobs/` 的有界文件名检查没有发现该数据集文件。DOI 注册元数据只列出 UQ eSpace 一个目标 URL，`formats`、`sizes` 和文件级关联标识均为空，没有可转用的镜像或归档清单。对官方 eSpace 记录的只读请求收到 CloudFront challenge（HTTP 202），记录 API 路径返回 403；浏览工具跟随数据落地页时也收到 403，因此本轮无法核实归档目录、第四份矩阵、样本交叉表或 CODEX 坐标文件。
 
 这条线索暂不准入 `spot_capacity`：相邻切片的配准细胞数不能直接称为 Visium 同切片实测容量。只有取得完整 LN 样本对应关系、全部所需 Visium 矩阵、原始 CODEX 细胞坐标及配准变换，并能预先定义可复核的整数容量和独立评价端点后，才进行无映射的准入裁决。当前不下载整包、不从论文的 1–9 cells/spot 概述推造容量，也不启动候选映射。
 
