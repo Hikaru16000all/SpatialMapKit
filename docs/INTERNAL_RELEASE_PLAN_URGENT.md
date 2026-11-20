@@ -46,9 +46,9 @@ Celloc 首次生产者已终止。远端 `failure.json` 记录 worker exit code 
 
 一次限定修复已在项目适配器中准备：用 Scanpy 对 73,260 个训练参考细胞的 7,768 个冻结匹配特征执行 100 维 PCA，并记录零中心、Arpack solver 与随机种子 2024。已分发的 paired RNA 对象另有 10,237 特征 PCA，但其元数据表明使用了未保留特征掩码的高变基因选择，无法证明排除了留出特征，因此不复用。修复不改参考轴、容量、任务、Celloc 500 个 epoch、评分阈值或评价划分；新配置使用独立输出路径 `dbitplus_spot_rna_holdout_celloc_pca_retry1`，原失败记录保持不变。提交后先做语法/API核验、只读远端配置核验及一次实时完整路径预检；只有共享资源余量合格时才启动这次定向重试。重试再失败即关闭 Celloc 候选，不扩增重复次数或候选集。
 
-### 当前有效状态（2026-11-20 06:45 UTC 远端复核）
+### 当前有效状态（2026-11-20 06:51 UTC 远端复核）
 
-本节取代上方 11–41 行中所有旧的“Polyomino/Celloc 正在运行”“等待原进程终态”及其 PID、时长和资源快照指令；这些内容只保留为历史记录。Polyomino 未通过资格门；Celloc 首次生产者因适配器缺少 `X_pca` 退出，未被资源监督器杀死。PCA 定向修复配置已在提交 `a4cb3446c564aad230d170bdbec38c8eebef036b` 下隔离部署，完整路径预检通过，唯一一次修复重试已于约 05:54 UTC 启动。06:45:18 UTC 核验时 launcher PID 40216、supervisor PID 40217 与 worker PID 40491 均存活；worker 已运行 51:17，累计 CPU 时间 2:31:43，当前 CPU 占用约 295%，RSS 约 153 GiB。worker 日志和输出目录仍为空，没有终态监督记录；主机可用内存约 324 GiB，`/data` 剩余约 3.7 TiB。该进程仍在启动时确定的内存上限内。保持同一进程运行，不得重复启动。若 producer 成功，再接续冻结 mapping、原值转移审计、两种 null 与 bootstrap 评价。
+本节取代上方 11–41 行中所有旧的“Polyomino/Celloc 正在运行”“等待原进程终态”及其 PID、时长和资源快照指令；这些内容只保留为历史记录。Polyomino 未通过资格门；Celloc 首次生产者因适配器缺少 `X_pca` 退出，未被资源监督器杀死。PCA 定向修复配置已在提交 `a4cb3446c564aad230d170bdbec38c8eebef036b` 下隔离部署，完整路径预检通过，唯一一次修复重试已于约 05:54 UTC 启动。06:51:10 UTC 核验时 launcher PID 40216、supervisor PID 40217 与 worker PID 40491 均存活；worker 已运行 57:08，累计 CPU 时间 2:37:33，当前 CPU 占用约 275%，RSS 约 164 GiB，共有 70 个线程。worker 亲和范围为 CPU 0–23，线程环境配置为 24；用户级 cgroup 无 CPU quota、节流计数为 0，worker 没有使用 swap。因此当前计算未触及 CPU 上限，提高配置值没有已证实的提速途径。worker 日志和输出目录仍为空，没有终态监督记录；主机可用内存约 314 GiB，`/data` 剩余约 3.7 TiB。该进程仍在启动时确定的内存上限内。保持同一进程运行，不得重复启动或仅为提高未饱和的 CPU 上限而修改预算。若 producer 成功，再接续冻结 mapping、原值转移审计、两种 null 与 bootstrap 评价。
 
 ### COVID-19 肺组织候选的有界来源复核（2026-11-20）
 
