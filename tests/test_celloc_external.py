@@ -20,6 +20,7 @@ from examples.method_plugin.celloc_external import (
     export_score_graph,
     inspect_inputs,
     load_capacities,
+    validate_paired_rna_axes,
 )
 from spatialmapkit.errors import ResourceLimit
 from spatialmapkit.matching import assign_spots
@@ -69,6 +70,14 @@ class CellocExternalTests(unittest.TestCase):
         expected = 5 * 4 * 4 * 8 + 4 * 4 * 2 * 8 + 3 * 6 * 3 * 8 + 12 + 2 * 1024**3
         self.assertEqual(result, expected)
 
+    def test_paired_rna_may_contain_additional_features_but_must_cover_mapping_axis(self):
+        paired_count = validate_paired_rna_axes(
+            ["r1", "r2"], ["g1", "g2"], ["r1", "r2"], ["heldout", "g2", "g1"])
+        self.assertEqual(paired_count, 3)
+        with self.assertRaisesRegex(ValueError, "lacks 1 frozen mapping feature IDs"):
+            validate_paired_rna_axes(
+                ["r1", "r2"], ["g1", "g2"], ["r1", "r2"], ["heldout", "g1"])
+
     def test_input_preflight_checks_full_axes_capacity_provenance_and_memory_reserve(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -85,7 +94,10 @@ class CellocExternalTests(unittest.TestCase):
             spatial.write_h5ad(spatial_path)
             reference.write_h5ad(reference_path)
             paired_path = root / "paired.h5ad"
-            reference.write_h5ad(paired_path)
+            paired = ad.AnnData(np.ones((4, 4)),
+                obs=pd.DataFrame(index=["r1", "r2", "r3", "r4"]),
+                var=pd.DataFrame(index=["g3", "heldout", "g1", "g2"]))
+            paired.write_h5ad(paired_path)
             capacity_path = root / "capacities.csv"
             pd.DataFrame({"spot": ["s2", "s1"], "count": [1, 2],
                 "capacity_source": ["same_section_registered_mxif_cell_count"] * 2}).to_csv(
@@ -103,6 +115,18 @@ class CellocExternalTests(unittest.TestCase):
             self.assertEqual(result["capacity_source"], "same_section_registered_mxif_cell_count")
             self.assertTrue(result["full_reference_axis"])
             self.assertTrue(result["paired_rna_axis_checked"])
+            self.assertEqual(result["paired_rna_feature_count"], 4)
+            self.assertTrue(result["mapping_features_present_in_paired_rna"])
+            paired_missing = ad.AnnData(np.ones((4, 3)),
+                obs=pd.DataFrame(index=["r1", "r2", "r3", "r4"]),
+                var=pd.DataFrame(index=["g1", "g2", "heldout"]))
+            paired_missing_path = root / "paired_missing.h5ad"
+            paired_missing.write_h5ad(paired_missing_path)
+            with self.assertRaisesRegex(ValueError, "lacks 1 frozen mapping feature IDs"):
+                inspect_inputs(spatial_path, reference_path, capacity_path, parent / "missing", budget,
+                    spot_id_column="spot", capacity_column="count",
+                    capacity_source="same_section_registered_mxif_cell_count",
+                    paired_rna_path=paired_missing_path)
             with patch("examples.method_plugin.celloc_external.preflight", side_effect=ResourceLimit("reserve")):
                 with self.assertRaises(ResourceLimit):
                     inspect_inputs(spatial_path, reference_path, capacity_path, output, budget,

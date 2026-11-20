@@ -13,6 +13,7 @@ from examples.method_plugin.polyomino_external import (
     export_score_graph,
     load_capacities,
     read_capacity_source,
+    validate_paired_rna_axes,
 )
 from spatialmapkit.score_io import read_score_graph
 import psutil
@@ -42,6 +43,17 @@ class PolyominoExternalTests(unittest.TestCase):
         self.assertEqual(effective_memory_limit_bytes(128, 400 * gib), 128 * gib)
         with self.assertRaises(ValueError):
             effective_memory_limit_bytes(256, 0)
+
+    def test_paired_rna_may_contain_additional_features_but_must_cover_mapping_axis(self):
+        paired_count = validate_paired_rna_axes(
+            ["r1", "r2"], ["g1", "g2"], ["r1", "r2"], ["heldout", "g2", "g1"])
+        self.assertEqual(paired_count, 3)
+        with self.assertRaisesRegex(ValueError, "lacks 1 frozen mapping feature IDs"):
+            validate_paired_rna_axes(
+                ["r1", "r2"], ["g1", "g2"], ["r1", "r2"], ["heldout", "g1"])
+        with self.assertRaisesRegex(ValueError, "complete reference axis"):
+            validate_paired_rna_axes(
+                ["r1", "r2"], ["g1", "g2"], ["r2", "r1"], ["g1", "g2"])
 
     def test_supervisor_resource_sampling_reports_current_process(self):
         current = psutil.Process()

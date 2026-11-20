@@ -60,6 +60,19 @@ def _ids(values, label):
     return result
 
 
+def validate_paired_rna_axes(reference_ids, mapping_feature_ids, paired_ids, paired_feature_ids):
+    paired_ids = _ids(paired_ids, "paired RNA IDs")
+    if paired_ids != reference_ids:
+        raise ValueError("paired RNA IDs must exactly match the full mapping reference order")
+    mapping_feature_ids = _ids(mapping_feature_ids, "mapping feature IDs")
+    paired_feature_ids = _ids(paired_feature_ids, "paired RNA feature IDs")
+    paired_feature_set = set(paired_feature_ids)
+    missing = [feature for feature in mapping_feature_ids if feature not in paired_feature_set]
+    if missing:
+        raise ValueError(f"paired RNA feature axis lacks {len(missing)} frozen mapping feature IDs")
+    return len(paired_feature_ids)
+
+
 def load_capacities(path, spatial_ids, *, spot_id_column, capacity_column):
     table = pd.read_csv(path, dtype=str)
     if spot_id_column not in table or capacity_column not in table:
@@ -125,12 +138,12 @@ def inspect_inputs(spatial_path, reference_path, capacity_path, output_dir, budg
     try:
         spatial_ids = _ids(spatial.obs_names, "spatial IDs")
         reference_ids = _ids(reference.obs_names, "reference IDs")
-        if paired is not None and _ids(paired.obs_names, "paired RNA IDs") != reference_ids:
-            raise ValueError("paired RNA IDs must exactly match the full mapping reference order")
         spatial_features = _ids(spatial.var_names, "spatial feature IDs")
         reference_features = _ids(reference.var_names, "reference feature IDs")
         if spatial_features != reference_features:
             raise ValueError("spatial and reference mapping feature axes must match exactly in order")
+        paired_feature_count = (validate_paired_rna_axes(reference_ids, reference_features,
+            paired.obs_names, paired.var_names) if paired is not None else None)
         if "spatial" not in spatial.obsm:
             raise ValueError("spatial H5AD lacks its registered coordinate axis")
         coordinates = np.asarray(spatial.obsm["spatial"], dtype=np.float64)
@@ -163,6 +176,8 @@ def inspect_inputs(spatial_path, reference_path, capacity_path, output_dir, budg
         "capacity_source": str(capacity_source), "estimated_working_bytes": estimate,
         "estimate_not_measured": True, "full_reference_axis": True,
         "paired_rna_axis_checked": paired_rna_path is not None,
+        "paired_rna_feature_count": paired_feature_count,
+        "mapping_features_present_in_paired_rna": paired_feature_count is not None,
         "truth_input_used": False, **resources,
         "effective_memory_limit_bytes": effective_limit,
         "protected_memory_reserve_bytes": available_memory - effective_limit,

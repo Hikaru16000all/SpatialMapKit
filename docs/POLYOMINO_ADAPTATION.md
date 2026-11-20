@@ -46,10 +46,12 @@ supervisor refuses to start when the frozen-input estimate exceeds its
 effective ceiling.
 This changes the assignment endpoint and is
 therefore reported as **adapted Polyomino**. The native model and its scores
-are not altered. The input gate requires paired RNA cell and feature axes to
-match the frozen mapping axes exactly, and checks the capacity-table provenance
-against the declared registered-cell source. No evaluator truth is read by the
-producer.
+are not altered. The input gate requires the paired RNA cell axis to match the
+complete frozen reference order and requires every mapping feature ID to occur
+in the paired RNA feature axis. The paired RNA feature axis may also contain
+held-out genes and other measured features needed for the later transfer audit.
+The gate also checks capacity-table provenance against the declared
+registered-cell source. No evaluator truth is read by the producer.
 
 The frozen source archive is kept outside Git at
 `E:/SpatialMapKit/external_review/Polyomino-9c46888a720fd1a52e75c0612023cfc64320d4e5.zip`.
