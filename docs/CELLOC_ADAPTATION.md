@@ -56,6 +56,8 @@ This is a candidate integration record, not evidence that Celloc passed scientif
 
 **Constrained optimizer progress (2026-11-20 16:43 UTC):** At 16:43:17 UTC supervisor PID 40217 and worker PID 40491 remained alive; the worker log had 46 loss checkpoints, corresponding to optimizer index 450 after 450 completed updates of 500. The worker had run 10:49:45 wall time, used 110,371,280 KiB RSS across 94 threads, reported zero process swap, and remained allowed on CPUs 0–23. Its cumulative CPU time was 8 days 4:56:38, equivalent to about 18.2 logical CPUs on average. No score graph, producer report or terminal supervisor record existed. Keep the current run and resource limits unchanged; producer completion, downstream evaluation and route qualification remain pending.
 
+**Last confirmed Celloc state before SSH interruption (2026-11-20 17:02 UTC):** The last successful remote process check at 17:02:23 UTC found supervisor PID 40217 and worker PID 40491 alive, with 48 loss checkpoints corresponding to optimizer index 470 of 500. The worker used 110,373,644 KiB RSS and had accumulated 8 days 12:02:16 CPU time. A subsequent WSL/SSH poll stopped returning output and was interrupted locally. The remote task's current state is unknown; do not infer that it is still running or terminal. Resume remote inspection only after SSH is restored.
+
 ## Source and license
 
 - Vendored code snapshot: `D:\Benchmarking` commit `933a678ac08bf9ac6b630a0b29152a8e3c882689`, which last updated the tracked Celloc `CELLOC.py`, `mapping_optimizer.py`, `utils.py`, and `loss.py` files.

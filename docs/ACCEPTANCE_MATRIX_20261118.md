@@ -1,6 +1,6 @@
 # SpatialMapKit 0.1.0 Internal Release Acceptance Matrix
 
-Updated 2026-11-20. This matrix binds the mandatory requirements in `REQUIREMENTS.md` to current direct evidence and names the remaining action or blocker. Status applies to the complete release, not only the documented capability.
+Updated 2026-11-21. This matrix binds the mandatory requirements in `REQUIREMENTS.md` to current direct evidence and names the remaining action or blocker. Status applies to the complete release, not only the documented capability.
 
 | Requirement | Status | Direct evidence and scope | Remaining action / blocker |
 |---|---|---|---|
@@ -18,6 +18,10 @@ Updated 2026-11-20. This matrix binds the mandatory requirements in `REQUIREMENT
 | 10,000 x 100,000 technical scale | Historical synthetic comparator evidence; current-source resources unverified | At commit `79d6075e12b9dfffbaca88320508b9c70abc3752`, Pearson completed 10,000/10,000 unique assignments in 1,416.38 s with 25.23 GB sampled peak process-tree RSS; Cosine completed in 2,747.07 s with 25.25 GB. Both separately recovered 10,000/10,000 planted identities on the deterministic synthetic 50-feature case. The earlier 3,600-second Cosine timeout is preserved; measured runs used a 90-minute Cosine allowance. | Cite only as version-bound synthetic engineering evidence. Do not claim current-source resource use, biological accuracy or general support. A current-source scale repeat is not required unless a release claim specifically needs it. |
 | Linux and Windows WSL2 installation | Incomplete release-candidate verification | Historical clean Linux/WSL wheel and core/MCP checks exist for development version `0.1.0.dev1`; Windows wheel catalog check passed on CPython 3.13.3. | After all science gates pass, freeze exact source, set 0.1.0, build wheel/sdist, validate documented Linux and WSL2 locks and representative workflows, inspect package contents, align version/docs/locks, and tag the verified commit. |
 | Release artifacts, version, acceptance report, tag | Final release not started by design; source archive resource inclusion fixed | Current package remains `0.1.0.dev1`; no final acceptance report or 0.1.0 tag. Packaging commit `0bf515a` adds an explicit source manifest. A built development sdist contains the user/developer guides, platform matrix, requirements, core environment locks, user templates and Skill, with no data, outputs, runtime or job paths. | Do not freeze until every mandatory science/product row passes. Then build and inspect final wheel/sdist, validate the documented clean Linux and Windows WSL2 installs and representative workflows, complete the acceptance report, and tag the exact verified commit. |
+
+### Celloc live-status reconciliation (2026-11-21)
+
+The last successful remote check at 2026-11-20 17:02:23 UTC found Celloc worker PID 40491 alive at optimizer index 470/500. A subsequent WSL/SSH check stopped returning output and was interrupted locally. Current remote task state is unknown; the earlier “remains running” statements describe their timestamped observations only. Restore SSH before checking the job again. Do not qualify Celloc or start its downstream mapping until a successful terminal producer result and required output files are verified.
 
 ## Celloc PCA repair retry status (2026-11-20 07:11 UTC)
 
