@@ -32,3 +32,51 @@ The pinned source computes `space_loss2` in each epoch even though the default `
 For a completed producer, verify its supervisor outcome, `producer_report.json`, exact score graph axes/support, exact capacity decoding, unique-reference invariant, `truth_read=false`, exact paired RNA value transfer, and the frozen 99-replicate full-pool and selected-reference null comparisons. The producer generates its retry-specific `mapping_config.json` beside `score_graph/`; use that generated config for mapping, then run the retry-specific evaluator and null manifests below. Do not use the original Celloc mapping/evaluation configs, which point at the failed first attempt. Record whether the scikit-learn or torch-cluster graph backend ran. A completed mapping or a positive transfer result is still candidate evidence only; it does not alone provide the project's two mechanism-complementary qualified spot routes.
 
 The retry-specific downstream manifests are `examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_evaluator_v1.json`, `..._evaluation_v1.json`, and `..._null_v1.json`. They use the isolated retry mapping directory and preserve the existing evaluator, null seeds, 99 assignment replicates, 999 bootstrap replicates, common-feature coverage and qualification rule. The original Celloc manifests remain bound to the first failed attempt and must not be used for the retry output.
+
+### Post-producer execution commands
+
+Run these only after the supervised producer reports success and the generated score graph, `producer_report.json`, and `mapping_config.json` are present. The staged source tree is not a Git checkout, so explicitly bind every downstream run to its verified clean source commit and staged source path:
+
+```bash
+export PYTHONPATH=/data/linzishu/spatialmapkit/runtime/celloc-adapter-a4cb344/src
+export SPATIALMAPKIT_GIT_COMMIT=a4cb3446c564aad230d170bdbec38c8eebef036b
+export SPATIALMAPKIT_WORKTREE_DIRTY=false
+CLI=/data/linzishu/spatialmapkit/runtime/core-py312/bin/spatialmapkit
+cd /data/linzishu/spatialmapkit/runtime/celloc-adapter-a4cb344
+OUT=/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_pca_retry1
+
+"$CLI" inspect "$OUT/mapping_config.json"
+"$CLI" submit "$OUT/mapping_config.json" --operation mapping \
+  --job-directory /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_mapping_v1
+"$CLI" job-status /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_mapping_v1
+```
+
+Check `job-status` until mapping is terminal and successful, then audit all selected paired RNA rows before either evaluator reads spatial held-out truth:
+
+```bash
+"$CLI" audit-mapping-transfer \
+  --reference /data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad \
+  --selected "$OUT/mapping/transferred_rna.h5ad" \
+  --output "$OUT/mapping/transfer_audit.json" \
+  --memory-mib 8192 --block-features 128
+```
+
+Submit the candidate/comparator evaluation and the two-null/bootstrap evaluation as separate, sequential supervised jobs. Inspect and verify each terminal result before submitting the next:
+
+```bash
+"$CLI" inspect-operation examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_evaluation_v1.json \
+  --operation benchmark_evaluation
+"$CLI" submit examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_evaluation_v1.json \
+  --operation benchmark_evaluation \
+  --job-directory /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_evaluation_v1
+"$CLI" job-status /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_evaluation_v1
+
+"$CLI" inspect-operation examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_null_v1.json \
+  --operation random_null_evaluation
+"$CLI" submit examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_null_v1.json \
+  --operation random_null_evaluation \
+  --job-directory /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_null_v1
+"$CLI" job-status /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_null_v1
+```
+
+The three job directories above were absent when these commands were prepared. Use the exact frozen criteria in `METHOD_SELECTION.md`; a successful producer, mapping, transfer audit, or evaluator alone does not qualify Celloc or close the two-route release gate.
