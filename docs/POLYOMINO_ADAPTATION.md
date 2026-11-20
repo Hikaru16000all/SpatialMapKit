@@ -66,18 +66,21 @@ The corresponding runtime path and frozen inputs are recorded in
 The adapter estimates the dense cell-by-spot optimizer state, expression
 arrays, strip matrices, source storage, and fixed overhead before mapping.
 This estimate is not measured peak RSS. The producer CLI and upstream
-`spot_mapping` import were verified in the uv environment; no input preflight
-or mapping was run. The producer budget is 384 GiB, 16 threads, 48 hours,
+`spot_mapping` import were verified in the uv environment. The producer budget is 384 GiB, 16 threads, 48 hours,
 48 GiB disk reserve, and 32 GiB maximum output; runtime RSS is capped at the
 lower of the configured memory limit and 75% of launch-time available memory.
 The input estimate gate still requires at least half of available memory to
-remain free. The shared-host job gate must also be clear before execution. One run is authorized by this plan only after
-that live gate passes. Output is a native score graph, not a biological pass.
-The 48-hour execution must run in a detached `tmux` session with logs and an
-outer `timeout`; for example, first run the configured `--preflight-only`
-command after the host gate passes, then run the producer under the same
-frozen config in a separate detached session. Do not launch either command
-while the live shared-resource gate is closed.
+remain free. The frozen-input `--preflight-only` check passed on 2026-11-20
+after correcting paired-RNA feature-subset validation. It confirmed 1,991
+spots, 73,260 references, 7,768 mapping features, 9,814 total capacities, and
+complete mapping-feature coverage in the 10,237-feature paired RNA axis. The
+estimate was 12,860,980,472 bytes, below the 384-GiB configured limit and the
+then-current half-available-memory gate. This is a resource estimate, not
+measured peak RSS. A fresh shared-host check must also pass before mapping. The
+00:46 UTC check found a new 12-thread BWA alignment, so the producer remains
+unlaunched. The 48-hour execution must run in a detached `tmux` session with
+logs and an outer timeout. Output will be a native score graph, not a
+biological pass.
 Qualification still requires exact capacity totals, unique reference use,
 paired RNA transfer, frozen holdout evaluation, and the predeclared random
 controls and effect criteria. Do not interpret successful execution or RNA
@@ -85,8 +88,8 @@ reconstruction as cell-identity accuracy.
 
 ## Validation
 
-Seven focused adapter tests cover capacity axis alignment, complete support
+Eight focused adapter tests cover capacity axis alignment, complete support
 export, resource-estimate scaling, quarter-memory-reserve capping, and supervisor resource sampling. A real
-input preflight, mapping, and end-to-end evaluation have not been run; the
-preflight and mapping remain blocked while unrelated high-CPU work uses the
-shared host.
+input preflight has passed after the paired-axis fix. Mapping and end-to-end
+evaluation have not been run; mapping remains gated while the unrelated BWA
+alignment uses the shared host.
