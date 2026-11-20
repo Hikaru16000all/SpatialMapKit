@@ -35,6 +35,10 @@ Both 500-epoch graph-embedding progress bars have completed, but launcher PID 40
 
 At 10:16:39 UTC all three supervised processes remained alive. The worker log emitted constrained-optimizer loss components (`expression_term=6.548`, `space_term≈0`, `density_term=3.187`), RSS was 110,370,972 KiB, and cumulative CPU time continued to rise. No score graph, mapping config, producer report or terminal supervisor record existed. This shows active producer computation only; mapping and scientific qualification remain pending.
 
+### Celloc optimizer progress checkpoint (2026-11-20 10:25 UTC)
+
+At 10:25:12 UTC the supervised worker remained alive with RSS 110,371,860 KiB and zero process swap. A second periodic loss line appeared; the pinned optimizer reports every ten iterations. No producer graph/report or terminal record existed. This is optimizer progress only and does not close any method or release gate.
+
 ## CelLink producer preflight (2026-11-19)
 
 Read-only preflight on gs150 used source 11630f7 and the frozen DBiT-Plus inputs. It confirmed 1,991 spots, 73,260 reference cells and 7,768 shared mapping features. Estimated working memory was 18,625,320,320 bytes against a 48 GiB budget with 488,811,892,736 bytes available on the host. The producer path was unused. This is an input and resource snapshot. Refresh host availability before launch. Actual peak RSS, native score coverage and scientific qualification require the supervised trial and evaluation.

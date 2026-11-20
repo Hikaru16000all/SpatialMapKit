@@ -16,6 +16,8 @@ This is a candidate integration record, not evidence that Celloc passed scientif
 
 **Constrained optimizer state (2026-11-20 10:16 UTC):** The worker remained alive at 10:16:39 UTC under the same supervisor. Its log now includes optimizer loss components (`expression_term` 6.548, `space_term` approximately 0, `density_term` 3.187); cumulative process CPU time continued to increase, and RSS was 110,370,972 KiB. The log and output directory still had no score graph, mapping config or producer report. The source-level transition from graph embeddings to `paired_align`'s constrained optimizer is now supported by its loss output. Preserve the original resource limits and wait for producer export and a terminal supervisor record.
 
+**Constrained optimizer progress (2026-11-20 10:25 UTC):** At 10:25:12 UTC the same worker remained alive with RSS 110,371,860 KiB and zero process swap. Its log contained a second identical loss-component checkpoint (`expression_term` 6.548, `space_term` approximately 0, `density_term` 3.187). The pinned optimizer prints these checkpoints every ten iterations, so this confirms progress beyond its initial optimizer iteration; it does not establish optimizer completion. No score graph, mapping config, producer report or supervisor terminal record existed. Keep the attempt unchanged.
+
 ## Source and license
 
 - Vendored code snapshot: `D:\Benchmarking` commit `933a678ac08bf9ac6b630a0b29152a8e3c882689`, which last updated the tracked Celloc `CELLOC.py`, `mapping_optimizer.py`, `utils.py`, and `loss.py` files.

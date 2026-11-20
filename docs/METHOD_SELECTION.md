@@ -551,3 +551,7 @@ Both logged 500-epoch graph-embedding loops completed. The same launcher, superv
 ### Celloc constrained-optimizer state (2026-11-20 10:16 UTC)
 
 At 10:16:39 UTC launcher PID 40216, supervisor PID 40217 and worker PID 40491 remained alive. The worker log showed `expression_term=6.548`, `space_term≈0`, and `density_term=3.187`; RSS was 110,370,972 KiB and cumulative process CPU time continued to increase. No score graph, mapping config or producer report existed. This is progress in the frozen producer's native constrained-optimization phase, not a completed run or qualification. Do not alter the resource limits or begin mapping before a successful supervisor terminal record and producer outputs.
+
+### Celloc optimizer progress checkpoint (2026-11-20 10:25 UTC)
+
+At 10:25:12 UTC worker PID 40491 remained alive at 110,371,860 KiB RSS with zero process swap. A second periodic loss line appeared, matching the first (`expression_term=6.548`, `space_term≈0`, `density_term=3.187`). The pinned optimizer emits loss lines every ten iterations, establishing progress beyond its initial evaluation. The retry directory remained without graph or producer report; the run remains unqualified.
