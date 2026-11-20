@@ -1,0 +1,13 @@
+include README.md
+recursive-include docs *.md
+recursive-include environments *.in *.lock *.txt
+recursive-include examples/user_data *.json *.csv
+recursive-include examples/method_plugin *.py *.json *.R
+recursive-include skills/spatialmapkit *.md
+global-exclude __pycache__ *.py[cod]
+prune build
+prune dist
+prune data
+prune jobs
+prune outputs
+prune runtime
