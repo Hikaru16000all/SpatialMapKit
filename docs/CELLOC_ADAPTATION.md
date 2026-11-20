@@ -52,6 +52,8 @@ This is a candidate integration record, not evidence that Celloc passed scientif
 
 **Constrained optimizer progress (2026-11-20 15:47 UTC):** At 15:47:07 UTC supervisor PID 40217 and worker PID 40491 remained alive; the worker log had 40 loss checkpoints, corresponding to optimizer index 390 after 390 completed updates of 500. The worker had run 9:53:43 wall time, used 110,372,112 KiB RSS across 94 threads, reported zero process swap, and remained allowed on CPUs 0–23. Its cumulative CPU time was 7 days 7:35:46, equivalent to about 18.1 logical CPUs on average. No score graph, producer report or terminal supervisor record existed. Keep the current run and resource limits unchanged; producer completion, downstream evaluation and route qualification remain pending.
 
+**Constrained optimizer progress (2026-11-20 16:24 UTC):** At 16:24:27 UTC supervisor PID 40217 and worker PID 40491 remained alive; the worker log had 44 loss checkpoints, corresponding to optimizer index 430 after 430 completed updates of 500. The worker had run 10:30:32 wall time, used 110,373,640 KiB RSS across 94 threads, reported zero process swap, and remained allowed on CPUs 0–23. Its cumulative CPU time was 7 days 21:31:30, equivalent to about 17.7 logical CPUs on average. No score graph, producer report or terminal supervisor record existed. Keep the current run and resource limits unchanged; producer completion, downstream evaluation and route qualification remain pending.
+
 ## Source and license
 
 - Vendored code snapshot: `D:\Benchmarking` commit `933a678ac08bf9ac6b630a0b29152a8e3c882689`, which last updated the tracked Celloc `CELLOC.py`, `mapping_optimizer.py`, `utils.py`, and `loss.py` files.
