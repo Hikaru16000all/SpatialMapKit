@@ -539,3 +539,7 @@ The same launcher PID 40216, supervisor PID 40217 and worker PID 40491 remained 
 ### Celloc producer progress refresh (2026-11-20 09:08 UTC)
 
 The worker PID 40491 remained active under launcher PID 40216 and supervisor PID 40217. Its worker log records 362/500 training epochs completed; the latest progress line estimates about 40 minutes to finish training. Celloc built a graph with 791,686 edges for 73,260 cells. The supervisor log remains empty, but the worker log is actively recording epoch progress; the isolated output directory still has no score graph or producer report. This confirms execution progress only. Celloc remains unqualified until the supervised producer succeeds and the frozen mapping, transfer audit and evaluation chain pass.
+
+### Celloc producer progress refresh (2026-11-20 09:14 UTC)
+
+The same launcher PID 40216, supervisor PID 40217 and worker PID 40491 remained alive. The worker log advanced to epoch 383/500, with about 35 minutes estimated for training; worker RSS was 61,906,548 KiB. The supervisor log remained empty, and the isolated retry output directory still had no score graph or producer report. Preserve the single active retry and its 24-CPU/384-GiB/48-hour limits. This execution progress does not qualify Celloc; frozen mapping, paired-value transfer audit, both null comparisons and bootstrap remain required after successful supervised producer completion.
