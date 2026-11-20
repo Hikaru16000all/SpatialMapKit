@@ -428,6 +428,7 @@ def supervise(config):
                 "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
         env[key] = str(budget.threads)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONUNBUFFERED"] = "1"
     cache_root = Path(config["cache_root"]).resolve()
     cache_root.mkdir(parents=True, exist_ok=True)
     env["XDG_CACHE_HOME"] = str(cache_root / "xdg")
