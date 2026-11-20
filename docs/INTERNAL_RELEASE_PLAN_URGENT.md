@@ -10,6 +10,16 @@
 
 后续执行按 `IMPLEMENTATION_STATUS.md` 的“Revised-plan execution checkpoint”推进，取代本文早前的 CelLink→DistMap 运行顺序。细胞级评价、真实容量案例筛选和模态裁决已完成。Polyomino 的精确许可源代码快照适配器、完整参考冻结配置、进程树资源监督器和 7 项聚焦测试现已准备；它是 spot 关键路径的首选一次性资源门。当前 gs150 仍有多项无关重任务，故现在不运行映射，也不做会与其争抢资源的完整输入预检。负载解除后先复核服务端源快照、uv 运行时、完整路径资源和输出位置；通过后只允许一次 Polyomino 候选运行。无论首个候选最终合格、阴性或资源失败，终态后都按顺序执行已准备的 Celloc 单次完整路径资源门；不得让两个生产者并行，也不得据此扩展至 CelLink、DistMap 或更多方法。按用户最新要求，Polyomino 与 Celloc 的生产者上限调整为每项最多 16 个线程、48 小时、配置内存 384 GiB、磁盘预留 48 GiB、输出 32 GiB；运行时内存限制取配置上限与启动时可用内存 75% 的较小值，至少保留四分之一启动时可用内存。输入估算预检仍按通用资源门保留至少一半可用内存。映射阶段上限为 4 个线程、48 小时、64 GiB 内存、24 GiB 磁盘和 24 GiB 输出。候选仍须串行执行，且必须等待共享主机重任务结束后才能预检或运行。本文的强制验收标准、止损纪律和发行完成判定继续有效。
 
+### 2026-11-20 执行门槛与远端状态更新（覆盖上文旧的共享负载等待条件）
+
+用户授权在更高资源上限下推进已准入的 Polyomino 候选。该授权将“等所有无关重任务结束”的旧等待条件改为按实时 CPU、估算输入内存、进程树 RSS 保留和时限核定单个任务；不改变候选资格、冻结评价或最终发行门槛，也不允许中止其他用户的进程。
+
+Polyomino 完整输入预检已于 2026-11-20 00:45 UTC 通过：1,991 个 spot、73,260 个 reference、7,768 个映射特征、9,814 个实测容量槽；配对 RNA 的 10,237 特征包含全部映射特征，输入工作集估算 12,860,980,472 bytes，`truth_input_used=false`。gs150 在 00:53 UTC 有 72 个 CPU、负载 13.90/11.36/6.25、可用内存约 479 GiB。虽有无关 BWA/Seurat 作业，候选的 16 CPU affinity 与 12.0 GiB 估算满足提高后的单项门槛，并由监督器保留至少 25% 的启动时可用内存。
+
+监督式 producer 于 00:55 UTC 在 tmux 会话 `spatialmapkit_polyomino_dbitplus_20261120` 启动，日志为 `/data/linzishu/spatialmapkit/logs/polyomino-dbitplus-producer-20261120.log`，配置上限为 16 CPU、384 GiB、48 小时、48 GiB 磁盘预留、32 GiB 输出；运行时 RSS 上限为配置值和启动时可用内存 75% 的较小者。01:19 UTC 核验时 supervisor PID 57662 与 worker PID 58108 均存活，worker 累计 CPU 时间约 4 小时 13 分钟，持续使用约 10.9 个 CPU，RSS 约 10.1 GiB、峰值约 11 GiB；主机可用内存约 471 GiB。尚无终态、失败标记、score graph 或 producer report。不得因 tmux 存在而推断成功，也不得重启此一次性候选。
+
+Celloc 继续等 Polyomino 到终态后再独立走自己的资源门。若 Polyomino producer 成功，接续冻结的 4 CPU mapping、原值转移审计、held-out RNA evaluator 和两种 99 次随机对照/999 次 bootstrap；只有完整满足预设效应与覆盖标准才算路线合格。生产者成功本身不是 mapping、科学资格或发行通过。远端 core CLI 加暂存的 `celloc-adapter-42a7aef/src` 已通过帮助与 `random_null_evaluation`、`benchmark` 模块导入检查，后续评价实现已具备。
+
 ## 对现行思路的审查结论
 
 现行计划已要求停止无限扩张候选，也正确要求保留阴性结果，但关键路径有四处需要纠正：
