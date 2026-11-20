@@ -46,13 +46,13 @@ Celloc 首次生产者已终止。远端 `failure.json` 记录 worker exit code 
 
 一次限定修复已在项目适配器中准备：用 Scanpy 对 73,260 个训练参考细胞的 7,768 个冻结匹配特征执行 100 维 PCA，并记录零中心、Arpack solver 与随机种子 2024。已分发的 paired RNA 对象另有 10,237 特征 PCA，但其元数据表明使用了未保留特征掩码的高变基因选择，无法证明排除了留出特征，因此不复用。修复不改参考轴、容量、任务、Celloc 500 个 epoch、评分阈值或评价划分；新配置使用独立输出路径 `dbitplus_spot_rna_holdout_celloc_pca_retry1`，原失败记录保持不变。提交后先做语法/API核验、只读远端配置核验及一次实时完整路径预检；只有共享资源余量合格时才启动这次定向重试。重试再失败即关闭 Celloc 候选，不扩增重复次数或候选集。
 
-### 当前有效状态（2026-11-20 06:32 UTC 远端复核）
+### 当前有效状态（2026-11-20 06:45 UTC 远端复核）
 
-本节取代上方 11–41 行中所有旧的“Polyomino/Celloc 正在运行”“等待原进程终态”及其 PID、时长和资源快照指令；这些内容只保留为历史记录。Polyomino 未通过资格门；Celloc 首次生产者因适配器缺少 `X_pca` 退出，未被资源监督器杀死。PCA 定向修复配置已在提交 `a4cb3446c564aad230d170bdbec38c8eebef036b` 下隔离部署，完整路径预检通过，唯一一次修复重试已于约 05:54 UTC 启动。06:32:34 UTC 核验时 launcher PID 40216、supervisor PID 40217 与 worker PID 40491 均存活；worker 已运行 39:10，累计 CPU 时间 2:19:38，当前 CPU 占用约 356%，RSS 约 134 GiB。worker 日志和输出目录仍为空，没有终态监督记录；主机可用内存约 340 GiB，`/data` 剩余约 3.7 TiB。该进程仍在启动时确定的内存上限内。保持同一进程运行，不得重复启动。若 producer 成功，再接续冻结 mapping、原值转移审计、两种 null 与 bootstrap 评价。
+本节取代上方 11–41 行中所有旧的“Polyomino/Celloc 正在运行”“等待原进程终态”及其 PID、时长和资源快照指令；这些内容只保留为历史记录。Polyomino 未通过资格门；Celloc 首次生产者因适配器缺少 `X_pca` 退出，未被资源监督器杀死。PCA 定向修复配置已在提交 `a4cb3446c564aad230d170bdbec38c8eebef036b` 下隔离部署，完整路径预检通过，唯一一次修复重试已于约 05:54 UTC 启动。06:45:18 UTC 核验时 launcher PID 40216、supervisor PID 40217 与 worker PID 40491 均存活；worker 已运行 51:17，累计 CPU 时间 2:31:43，当前 CPU 占用约 295%，RSS 约 153 GiB。worker 日志和输出目录仍为空，没有终态监督记录；主机可用内存约 324 GiB，`/data` 剩余约 3.7 TiB。该进程仍在启动时确定的内存上限内。保持同一进程运行，不得重复启动。若 producer 成功，再接续冻结 mapping、原值转移审计、两种 null 与 bootstrap 评价。
 
 ### COVID-19 肺组织候选的有界来源复核（2026-11-20）
 
-论文报告四个感染样本 LN1–LN4 共 2,615 个 Visium spots，每个样本 129–969 个 spots；研究另有 CODEX 单细胞蛋白数据。CODEX 与 Visium 来自相邻切片，作者使用仿射和 B-spline 配准，并把 CODEX 细胞坐标映射到 Visium 坐标，再按 55 μm 半径汇总信号。[论文](https://onlinelibrary.wiley.com/doi/10.1111/imm.13679) 与 [UQ 数据目录记录](https://researchdata.edu.au/a-robust-platform-lung-tissues/3367824) 声明 Visium、GeoMx、CODEX 图像和计数数据存于 UQ eSpace。项目本地 `data/` 及 gs150 项目 `data/`、`jobs/` 的有界文件名检查没有发现该数据集文件。对官方 eSpace 记录的只读请求收到 CloudFront challenge（HTTP 202）；浏览工具跟随数据落地页时收到 403，因此本轮无法核实归档目录、第四份矩阵、样本交叉表或 CODEX 坐标文件。
+论文报告四个感染样本 LN1–LN4 共 2,615 个 Visium spots，每个样本 129–969 个 spots；研究另有 CODEX 单细胞蛋白数据。CODEX 与 Visium 来自相邻切片，作者使用仿射和 B-spline 配准，并把 CODEX 细胞坐标映射到 Visium 坐标，再按 55 μm 半径汇总信号。[论文](https://onlinelibrary.wiley.com/doi/10.1111/imm.13679) 与 [UQ 数据目录记录](https://researchdata.edu.au/a-robust-platform-lung-tissues/3367824) 声明 Visium、GeoMx、CODEX 图像和计数数据存于 UQ eSpace。项目本地 `data/` 及 gs150 项目 `data/`、`jobs/` 的有界文件名检查没有发现该数据集文件。对官方 eSpace 记录的只读请求收到 CloudFront challenge（HTTP 202），记录 API 路径返回 403；浏览工具跟随数据落地页时也收到 403，因此本轮无法核实归档目录、第四份矩阵、样本交叉表或 CODEX 坐标文件。
 
 这条线索暂不准入 `spot_capacity`：相邻切片的配准细胞数不能直接称为 Visium 同切片实测容量。只有取得完整 LN 样本对应关系、全部所需 Visium 矩阵、原始 CODEX 细胞坐标及配准变换，并能预先定义可复核的整数容量和独立评价端点后，才进行无映射的准入裁决。当前不下载整包、不从论文的 1–9 cells/spot 概述推造容量，也不启动候选映射。
 
