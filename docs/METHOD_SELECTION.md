@@ -535,3 +535,7 @@ The single corrected retry uses the matching-feature PCA repair and the isolated
 ### Celloc PCA retry resource refresh (2026-11-20 08:56 UTC)
 
 The same launcher PID 40216, supervisor PID 40217 and worker PID 40491 remained live after about three hours of wall time. A thread-level `pidstat -t` sample found 94 threads, 24 with CPU activity, and summed thread CPU use of 1,839.5%, or about 18.4 logical CPUs. The worker's affinity remained CPUs 0–23 on the 72-CPU host; this sample did not prove the 24-CPU budget was saturated. RSS was 60,928,524 KiB, swap was zero, `/data` had about 3.7 TiB free, the retry log was empty, and the isolated output directory had no files. No producer report or score graph exists, so Celloc remains unqualified. Preserve this sole corrected retry and proceed only after its supervised terminal outcome.
+
+### Celloc producer progress refresh (2026-11-20 09:08 UTC)
+
+The worker PID 40491 remained active under launcher PID 40216 and supervisor PID 40217. Its worker log records 362/500 training epochs completed; the latest progress line estimates about 40 minutes to finish training. Celloc built a graph with 791,686 edges for 73,260 cells. The supervisor log remains empty, but the worker log is actively recording epoch progress; the isolated output directory still has no score graph or producer report. This confirms execution progress only. Celloc remains unqualified until the supervised producer succeeds and the frozen mapping, transfer audit and evaluation chain pass.
