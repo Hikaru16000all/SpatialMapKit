@@ -28,3 +28,5 @@ The pinned source computes `space_loss2` in each epoch even though the default `
 ## Required post-run evidence
 
 For a completed producer, verify its supervisor outcome, exact score graph axes/support, exact capacity decoding, unique-reference invariant, `truth_read=false`, exact paired RNA value transfer, and the frozen 99-replicate full-pool and selected-reference null comparisons. Record whether the scikit-learn or torch-cluster graph backend ran. A completed mapping or a positive transfer result is still candidate evidence only; it does not alone provide the project's two mechanism-complementary qualified spot routes.
+
+The retry-specific downstream manifests are `examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_evaluator_v1.json`, `..._evaluation_v1.json`, and `..._null_v1.json`. They use the isolated retry mapping directory and preserve the existing evaluator, null seeds, 99 assignment replicates, 999 bootstrap replicates, common-feature coverage and qualification rule. The original Celloc manifests remain bound to the first failed attempt and must not be used for the retry output.
