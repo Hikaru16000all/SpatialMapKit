@@ -16,6 +16,8 @@ The first Celloc producer attempt terminated with the documented missing-`X_pca`
 
 **Optimizer progress (2026-11-20 10:33 UTC):** At 10:33:22 UTC the worker remained alive with RSS 110,371,876 KiB and zero process swap. A third matching loss checkpoint appeared, confirming another ten-iteration interval completed. No producer output or terminal supervisor result existed. Continue the single frozen attempt under its current limits.
 
+**Optimizer progress (2026-11-20 10:42 UTC):** At 10:42:55 UTC worker 40491 remained alive at 110,371,260 KiB RSS with zero process swap. A fourth matching loss checkpoint confirmed another ten-iteration interval. The latest interval took about nine minutes; a linear estimate leaves roughly seven hours of optimizer work if the rate holds. This estimate is provisional. The score graph, mapping config, producer report and supervisor terminal record remain absent.
+
 ### Celloc first producer attempt failed; targeted PCA repair prepared (2026-11-20 05:25 UTC)
 
 The supervised producer at `/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_adapted_v1` is terminally failed, not resource-limited. `failure.json` records worker exit code 1, 4,943.49 seconds, sampled peak process-tree RSS 177,539,084,288 bytes, no termination reason, and zero output bytes. The worker traceback ends in the pinned `Celloc.CELLOC.Cal_Spatial_Net` with `KeyError: 'X_pca'`: the adapter supplied the reference matrix and features but had removed the reference PCA representation that upstream Celloc requires to construct its reference-cell kNN graph.
