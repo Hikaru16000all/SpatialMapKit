@@ -27,6 +27,10 @@ The feature-restricted PCA repair is committed and has passed a fresh supervised
 
 A fresh SSH check confirmed the same launcher, supervisor and worker were alive. The worker log reached epoch 383/500, with about 35 minutes estimated for training; RSS was 61,906,548 KiB. The supervisor log remained empty and no score graph or producer report existed in the isolated output directory. Continue the existing supervised attempt without changing its resource limits. This remains execution evidence only; mapping, transfer, evaluation, qualification and release acceptance are incomplete.
 
+### Celloc post-embedding refresh (2026-11-20 10:03 UTC)
+
+Both 500-epoch graph-embedding progress bars have completed, but launcher PID 40216, supervisor PID 40217 and worker PID 40491 remain active. At 10:03:51 UTC worker RSS was 78,776,976 KiB and cumulative CPU time continued to increase. No score graph, mapping config, producer report or terminal supervisor record existed. The pinned source performs distance calculations and constrained transport optimization after the graph-embedding loops, so their completion alone is not producer success. Preserve the existing attempt; mapping and all scientific acceptance gates remain incomplete.
+
 ## CelLink producer preflight (2026-11-19)
 
 Read-only preflight on gs150 used source 11630f7 and the frozen DBiT-Plus inputs. It confirmed 1,991 spots, 73,260 reference cells and 7,768 shared mapping features. Estimated working memory was 18,625,320,320 bytes against a 48 GiB budget with 488,811,892,736 bytes available on the host. The producer path was unused. This is an input and resource snapshot. Refresh host availability before launch. Actual peak RSS, native score coverage and scientific qualification require the supervised trial and evaluation.

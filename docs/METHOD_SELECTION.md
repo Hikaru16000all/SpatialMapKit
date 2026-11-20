@@ -543,3 +543,7 @@ The worker PID 40491 remained active under launcher PID 40216 and supervisor PID
 ### Celloc producer progress refresh (2026-11-20 09:14 UTC)
 
 The same launcher PID 40216, supervisor PID 40217 and worker PID 40491 remained alive. The worker log advanced to epoch 383/500, with about 35 minutes estimated for training; worker RSS was 61,906,548 KiB. The supervisor log remained empty, and the isolated retry output directory still had no score graph or producer report. Preserve the single active retry and its 24-CPU/384-GiB/48-hour limits. This execution progress does not qualify Celloc; frozen mapping, paired-value transfer audit, both null comparisons and bootstrap remain required after successful supervised producer completion.
+
+### Celloc post-embedding state (2026-11-20 10:03 UTC)
+
+Both logged 500-epoch graph-embedding loops completed. The same launcher, supervisor and worker were alive at 10:03:51 UTC; worker RSS was 78,776,976 KiB, cumulative CPU time was increasing, and the retry output directory still contained no score graph or producer report. In the pinned source, `paired_align` next computes method distances and runs its constrained transport optimizer before the adapter exports a graph. The current log does not identify the exact active operation. Keep the candidate unqualified until supervised producer success and all frozen downstream gates pass.
