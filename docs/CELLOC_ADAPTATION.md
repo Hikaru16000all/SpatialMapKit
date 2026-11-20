@@ -18,6 +18,8 @@ This is a candidate integration record, not evidence that Celloc passed scientif
 
 **Constrained optimizer progress (2026-11-20 10:25 UTC):** At 10:25:12 UTC the same worker remained alive with RSS 110,371,860 KiB and zero process swap. Its log contained a second identical loss-component checkpoint (`expression_term` 6.548, `space_term` approximately 0, `density_term` 3.187). The pinned optimizer prints these checkpoints every ten iterations, so this confirms progress beyond its initial optimizer iteration; it does not establish optimizer completion. No score graph, mapping config, producer report or supervisor terminal record existed. Keep the attempt unchanged.
 
+**Constrained optimizer progress (2026-11-20 10:33 UTC):** The worker remained alive at 10:33:22 UTC, with RSS 110,371,876 KiB and zero process swap. A third loss-component checkpoint appeared with the same values. This confirms another ten-iteration interval completed in the pinned optimizer; the score graph and producer report are still absent. Preserve the current attempt and limits.
+
 ## Source and license
 
 - Vendored code snapshot: `D:\Benchmarking` commit `933a678ac08bf9ac6b630a0b29152a8e3c882689`, which last updated the tracked Celloc `CELLOC.py`, `mapping_optimizer.py`, `utils.py`, and `loss.py` files.
