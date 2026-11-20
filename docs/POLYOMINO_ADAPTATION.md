@@ -76,11 +76,15 @@ spots, 73,260 references, 7,768 mapping features, 9,814 total capacities, and
 complete mapping-feature coverage in the 10,237-feature paired RNA axis. The
 estimate was 12,860,980,472 bytes, below the 384-GiB configured limit and the
 then-current half-available-memory gate. This is a resource estimate, not
-measured peak RSS. A fresh shared-host check must also pass before mapping. The
-00:46 UTC check found a new 12-thread BWA alignment, so the producer remains
-unlaunched. The 48-hour execution must run in a detached `tmux` session with
-logs and an outer timeout. Output will be a native score graph, not a
-biological pass.
+measured peak RSS. At 00:53 UTC the 72-CPU host had load 13.90/11.36/6.25 and
+479 GiB available memory; active BWA used about 12 CPUs and Seurat clustering
+about one CPU. Under the user's raised resource threshold, the producer
+started at 00:55 UTC in detached tmux session
+`spatialmapkit_polyomino_dbitplus_20261120`, with a 16-CPU affinity, 48-hour
+timeout and 25% runtime memory reserve. Its supervisor and worker were live at
+00:56 UTC. The process log is
+`/data/linzishu/spatialmapkit/logs/polyomino-dbitplus-producer-20261120.log`.
+Output, if successful, will be a native score graph, not a biological pass.
 Qualification still requires exact capacity totals, unique reference use,
 paired RNA transfer, frozen holdout evaluation, and the predeclared random
 controls and effect criteria. Do not interpret successful execution or RNA
@@ -90,6 +94,6 @@ reconstruction as cell-identity accuracy.
 
 Eight focused adapter tests cover capacity axis alignment, complete support
 export, resource-estimate scaling, quarter-memory-reserve capping, and supervisor resource sampling. A real
-input preflight has passed after the paired-axis fix. Mapping and end-to-end
-evaluation have not been run; mapping remains gated while the unrelated BWA
-alignment uses the shared host.
+input preflight has passed after the paired-axis fix. Producer execution is
+active and has not yet generated a terminal result; mapping and end-to-end
+evaluation remain pending.
