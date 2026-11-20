@@ -547,3 +547,7 @@ The same launcher PID 40216, supervisor PID 40217 and worker PID 40491 remained 
 ### Celloc post-embedding state (2026-11-20 10:03 UTC)
 
 Both logged 500-epoch graph-embedding loops completed. The same launcher, supervisor and worker were alive at 10:03:51 UTC; worker RSS was 78,776,976 KiB, cumulative CPU time was increasing, and the retry output directory still contained no score graph or producer report. In the pinned source, `paired_align` next computes method distances and runs its constrained transport optimizer before the adapter exports a graph. The current log does not identify the exact active operation. Keep the candidate unqualified until supervised producer success and all frozen downstream gates pass.
+
+### Celloc constrained-optimizer state (2026-11-20 10:16 UTC)
+
+At 10:16:39 UTC launcher PID 40216, supervisor PID 40217 and worker PID 40491 remained alive. The worker log showed `expression_term=6.548`, `space_term≈0`, and `density_term=3.187`; RSS was 110,370,972 KiB and cumulative process CPU time continued to increase. No score graph, mapping config or producer report existed. This is progress in the frozen producer's native constrained-optimization phase, not a completed run or qualification. Do not alter the resource limits or begin mapping before a successful supervisor terminal record and producer outputs.
