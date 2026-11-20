@@ -22,6 +22,8 @@ This is a candidate integration record, not evidence that Celloc passed scientif
 
 **Constrained optimizer progress (2026-11-20 10:42 UTC):** At 10:42:55 UTC the worker remained alive with RSS 110,371,260 KiB and zero process swap. A fourth loss checkpoint appeared (`expression_term` 6.548, `space_term` approximately 0, `density_term` 3.187), confirming another ten optimizer iterations. The interval from the prior checkpoint was about nine minutes; if that pace holds, the remaining optimizer epochs may require roughly seven hours. This is a provisional runtime estimate, not a completion guarantee. No score graph, mapping config or producer report existed.
 
+**Constrained optimizer progress (2026-11-20 10:50 UTC):** At 10:50:08 UTC worker PID 40491 remained alive with RSS 110,374,520 KiB and zero process swap. A fifth loss checkpoint appeared, confirming another ten optimizer iterations. This interval was about seven minutes. At the recent rate, roughly 5.5–6 hours of optimizer work may remain, subject to substantial runtime uncertainty. No score graph, mapping config or producer report existed.
+
 ## Source and license
 
 - Vendored code snapshot: `D:\Benchmarking` commit `933a678ac08bf9ac6b630a0b29152a8e3c882689`, which last updated the tracked Celloc `CELLOC.py`, `mapping_optimizer.py`, `utils.py`, and `loss.py` files.

@@ -47,6 +47,10 @@ At 10:33:22 UTC worker PID 40491 remained alive with RSS 110,371,876 KiB and zer
 
 At 10:42:55 UTC worker PID 40491 remained alive at 110,371,260 KiB RSS with zero process swap. A fourth loss checkpoint confirmed another ten optimizer iterations; the latest interval took about nine minutes. A linear estimate leaves roughly seven hours of optimizer work if the rate holds, but this is not a completion guarantee. No producer graph/report or supervisor terminal record existed.
 
+### Celloc optimizer progress checkpoint (2026-11-20 10:50 UTC)
+
+At 10:50:08 UTC worker PID 40491 remained alive at 110,374,520 KiB RSS with zero process swap. A fifth loss checkpoint confirmed another ten optimizer iterations, completed in about seven minutes. A provisional linear estimate leaves roughly 5.5–6 hours if recent speed holds. No producer graph/report or supervisor terminal record existed.
+
 ## CelLink producer preflight (2026-11-19)
 
 Read-only preflight on gs150 used source 11630f7 and the frozen DBiT-Plus inputs. It confirmed 1,991 spots, 73,260 reference cells and 7,768 shared mapping features. Estimated working memory was 18,625,320,320 bytes against a 48 GiB budget with 488,811,892,736 bytes available on the host. The producer path was unused. This is an input and resource snapshot. Refresh host availability before launch. Actual peak RSS, native score coverage and scientific qualification require the supervised trial and evaluation.
