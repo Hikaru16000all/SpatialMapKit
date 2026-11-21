@@ -7,10 +7,14 @@ import argparse
 import importlib.metadata
 import json
 import platform
-import resource
 import subprocess
 import time
 from pathlib import Path
+
+try:
+    import resource
+except ImportError:  # The adapter's tests also run under native Windows Python.
+    resource = None
 
 import anndata as ad
 import numpy as np
@@ -18,7 +22,6 @@ import pandas as pd
 from scipy import sparse
 
 SWOT_COMMIT = "cb364d2e3716bea606b79ff2ea54f0a07a3db477"
-OVERHEAD_BYTES = 1_073_741_824
 PARAMETERS = {
     "api": "SWOTscsm.compute_transportplan",
     "knn_scale_method": "MinMaxScaler", "save_dis": True, "Spa_cost": True,
@@ -34,7 +37,32 @@ PARAMETERS = {
 }
 
 
-def read_inputs(spatial_path, reference_path):
+def estimate_peak_working_bytes(n_spots, n_cells, n_features):
+    """Bound peak dense arrays by the pinned upstream execution phases.
+
+    SWOT retains the normalized cell-distance matrix while building later costs.
+    Its cell-distance phase can hold the Dijkstra result, MinMaxScaler result,
+    and rounded DataFrame backing array together. The transport phase has one
+    squared cell-distance temporary plus several cell-by-spot intermediates.
+    An 8-GiB allowance covers Python, sparse graphs, and allocator overhead.
+    """
+    expression = 8 * n_features * (n_spots + n_cells)
+    cell_square = 8 * n_cells * n_cells
+    spot_square = 8 * n_spots * n_spots
+    cross = 8 * n_cells * n_spots
+    allowance = 8 * 1024**3
+    phases = {
+        "cell_distance_build": 3 * cell_square + 2 * expression + allowance,
+        "cross_distance_build": cell_square + 3 * cross + 2 * expression + allowance,
+        "spatial_cost_build": cell_square + 4 * spot_square + 2 * expression + allowance,
+        "structured_transport": 2 * cell_square + 10 * cross + 2 * spot_square
+            + 2 * expression + allowance,
+    }
+    return max(phases.values()), phases
+
+
+def read_inputs(spatial_path, reference_path, annotation_h5ad=None,
+                annotation_column="CellType"):
     spatial = ad.read_h5ad(spatial_path)
     reference = ad.read_h5ad(reference_path)
     for label, data in (("spatial", spatial), ("reference", reference)):
@@ -44,8 +72,22 @@ def read_inputs(spatial_path, reference_path):
             raise ValueError(f"{label} H5AD must be nonempty")
     if "spatial" not in spatial.obsm:
         raise ValueError("spatial H5AD requires obsm['spatial'] coordinates")
+    if "cell_types" not in reference.obs and annotation_h5ad is not None:
+        annotations = ad.read_h5ad(annotation_h5ad, backed="r")
+        try:
+            if not annotations.obs_names.is_unique:
+                raise ValueError("annotation H5AD observation IDs must be unique")
+            if annotation_column not in annotations.obs:
+                raise ValueError(f"annotation H5AD requires column {annotation_column!r}")
+            if set(annotations.obs_names.astype(str)) != set(reference.obs_names.astype(str)):
+                raise ValueError("annotation H5AD IDs must exactly match the complete reference axis")
+            labels = annotations.obs[annotation_column]
+            labels.index = annotations.obs_names.astype(str)
+            reference.obs["cell_types"] = labels.reindex(reference.obs_names.astype(str)).to_numpy()
+        finally:
+            annotations.file.close()
     if "cell_types" not in reference.obs or reference.obs["cell_types"].isna().any():
-        raise ValueError("reference H5AD requires nonmissing cell_types annotation")
+        raise ValueError("reference H5AD requires nonmissing cell_types annotation or an exact-ID annotation H5AD")
     reference_features = set(reference.var_names.astype(str))
     shared = [f for f in spatial.var_names.astype(str) if f in reference_features]
     if len(shared) < 2:
@@ -54,15 +96,15 @@ def read_inputs(spatial_path, reference_path):
     if coordinates.shape != (spatial.n_obs, 2) or not np.isfinite(coordinates).all():
         raise ValueError("coordinates must be finite n_obs × 2 values")
     n_spots, n_cells, n_features = spatial.n_obs, reference.n_obs, len(shared)
-    expression_bytes = 8 * n_features * (n_spots + n_cells)
-    pairwise_entries = n_cells*n_cells + n_spots*n_spots + 2*n_cells*n_spots
-    estimated = 6*expression_bytes + 32*pairwise_entries*8 + OVERHEAD_BYTES
+    estimated, phase_estimates = estimate_peak_working_bytes(n_spots, n_cells, n_features)
     return spatial, reference, shared, coordinates, {
         "spatial_units": int(n_spots), "reference_cells": int(n_cells),
         "shared_features": int(n_features),
         "shared_feature_order": "spatial H5AD order; exact ID intersection",
         "reference_celltype_count": int(reference.obs["cell_types"].nunique()),
-        "estimated_working_bytes": int(estimated), "estimate_not_measured": True,
+        "estimated_working_bytes": int(estimated),
+        "peak_estimate_by_phase_bytes": {key: int(value) for key, value in phase_estimates.items()},
+        "estimate_not_measured": True,
     }
 
 
@@ -75,7 +117,11 @@ def dense_values(data, features):
     return result
 
 
-def git_identity():
+def git_identity(source_commit=None):
+    if source_commit is not None:
+        if len(source_commit) != 40 or any(char not in "0123456789abcdef" for char in source_commit):
+            raise ValueError("adapter source commit must be a full lowercase Git commit ID")
+        return source_commit, False
     repo = Path(__file__).resolve().parents[2]
     commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
                             check=True, capture_output=True, text=True).stdout.strip()
@@ -93,6 +139,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spatial", required=True, type=Path)
     parser.add_argument("--reference", required=True, type=Path)
+    parser.add_argument("--annotation-h5ad", type=Path,
+                        help="optional source-backed reference labels keyed by exact observation IDs")
+    parser.add_argument("--annotation-column", default="CellType")
+    parser.add_argument("--adapter-source-commit",
+                        help="full commit ID for an immutable source snapshot executed outside its Git worktree")
     parser.add_argument("--output-root", required=True, type=Path)
     parser.add_argument("--memory-gib", type=float, default=16)
     parser.add_argument("--inspect", action="store_true",
@@ -104,7 +155,8 @@ def main():
         raise SystemExit(f"refusing to overwrite existing output: {args.output_root}")
     if not args.spatial.is_file() or not args.reference.is_file():
         raise SystemExit("both spatial and reference H5AD inputs must exist")
-    spatial, reference, features, xy, preflight = read_inputs(args.spatial, args.reference)
+    spatial, reference, features, xy, preflight = read_inputs(
+        args.spatial, args.reference, args.annotation_h5ad, args.annotation_column)
     preflight["memory_budget_bytes"] = int(args.memory_gib * 1024**3)
     if preflight["estimated_working_bytes"] > preflight["memory_budget_bytes"]:
         raise SystemExit("preflight estimate exceeds declared memory budget")
@@ -159,7 +211,7 @@ def main():
     graph.mkdir()
     np.savez_compressed(graph/"edges.npz", row_indices=rows.astype(np.int64),
                         column_indices=cols.astype(np.int64), scores=scores.astype(np.float64))
-    adapter_commit, adapter_dirty = git_identity()
+    adapter_commit, adapter_dirty = git_identity(args.adapter_source_commit)
     packages = {name: importlib.metadata.version(name)
                 for name in ("SWOT", "numpy", "pandas", "scipy", "torch", "POT")}
     adaptation = ("Transpose SWOT's native reference-cell-by-spot transport plan into "
@@ -187,7 +239,8 @@ def main():
         "zero_native_entries_omitted_as_unsupported": int(cell_by_spot.size-scores.size),
         "positive_score_min": float(scores.min()), "positive_score_max": float(scores.max()),
         "truth_input_used": False, "wall_seconds": float(time.perf_counter()-started),
-        "process_peak_rss_bytes": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024),
+        "process_peak_rss_bytes": (int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024)
+                                   if resource is not None else None),
         "preflight": preflight, "score_graph": str(graph),
         "claim": "native SWOT scores exported for downstream fixed-capacity assignment; no biological accuracy claim",
     }
