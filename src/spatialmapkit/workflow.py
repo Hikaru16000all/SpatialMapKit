@@ -222,8 +222,11 @@ def inspect_run(config):
             expanded_edges = edge_count
         # Account for loaded edge arrays, duplicate/order validation scratch,
         # expanded CSR data plus solver workspace, and a fixed process allowance.
+        # The DBiT-Plus solver reached its 96-GiB process cap while expanding
+        # 719 million assignment edges. Reserve 160 bytes per expanded edge
+        # for the sparse solver's internal copies and graph workspace.
         estimated = (sum(item["working_bytes"] for item in storage)
-                     + edge_bytes + edge_count * 32 + expanded_edges * 24
+                     + edge_bytes + edge_count * 32 + expanded_edges * 160
                      + (ns + nr) * 512 + 2 * 1024**3)
         score_graph_preflight = {"score_graph_edge_count": edge_count,
                                  "expanded_assignment_edges": expanded_edges}
