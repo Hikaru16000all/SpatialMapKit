@@ -809,10 +809,10 @@ def method_catalog():
                     "feasible_under_comparison_budget": False,
                     "candidate_run_budget_gib": 160,
                     "feasible_under_candidate_run_budget": True,
-                    "basis": "phase-based dense-array lifetime estimate in examples/method_plugin/run_swot_score_graph.py; unmeasured and subject to fresh host preflight"},
+                    "basis": "phase-based dense-array lifetime estimate in examples/method_plugin/run_swot_score_graph.py; actual 7,768-feature holdout preflight passed, but runtime RSS is unmeasured"},
                 "limitations": ["HER2ST capacities are estimates rather than measured assignment truth",
                     "no independent identity or modality-accuracy evaluation",
-                    "DBiT-Plus phase-based estimate is 138.97 GiB under a planned 160-GiB candidate budget; fresh full-path preflight and a completed scientific evaluation remain required",
+                    "DBiT-Plus phase-based estimate is 136.67 GiB for the frozen holdout under a 160-GiB candidate budget; measured producer resources and completed scientific evaluation remain required",
                     "runtime adaptation may affect numerical results"],
             }, {
                 "id": "CytoSPACE",
