@@ -1,0 +1,23 @@
+# CellMap external adaptation
+
+Updated 2026-11-21. CellMap is admitted only to one bounded DBiT-Plus `spot_capacity` trial. The frozen case has 1,991 spots, 73,260 reference cells, 7,768 mapping features and 9,814 source-registered capacity slots. Its 44 reference `CellType` groups have a minimum size of 74. This annotation is joined by exact reference ID from the paired source; the producer does not read held-out RNA, transferred CODEX labels, or evaluator truth.
+
+## Source and license
+
+The producer targets the official `v1.1.0` tag at commit `748480cabad08d8f2b16741b07ed1fbf7c9862a4`. The tag's `DESCRIPTION` declares package version `1.0.0` and `GPL (>= 3)`; the source archive has no standalone `LICENSE` file. The external plugin files declare `GPL-3.0-or-later`. This plugin remains separate from the core mapping runtime and is not a general method recommendation.
+
+## Method path and disclosed changes
+
+The adapter does not call the public `CellMap()` wrapper because that wrapper infers spot counts from RNA and generates synthetic within-spot coordinates. It calls the package's normalization, marker, RF and nearest-cell helpers, supplies the registered capacity vector, retains the CCA anchor and `TransferData` stages, and exports within-cluster CellMap cosine scores. The high-resolution spatial workflow's documented clustering step is run before RF prediction. A compatibility bridge replaces the source function's direct `Assay@data` access with Seurat accessors while preserving transferred expression, scaling, PCA and UMAP operations.
+
+Two helpers are replaced by bounded equivalents because upstream `getDistMatrix()` and `getSimMatrix()` use `parallel::detectCores()` without honoring the configured worker count. The distance and cosine formulas are retained; BLAS is single-threaded while CellMap's future pools use the declared worker limit. The pinned `linearAllocation()` formula is retained with the Hungarian solver for both rectangular and square feasible groups. A cluster whose registered capacity exceeds its distinct RF-predicted reference candidates fails explicitly; the upstream with-replacement fallback is not used. SpatialMapKit separately decodes the exported score graph with the same exact capacity and global uniqueness contract. Results must be labeled as adapted CellMap.
+
+The input conversion writes the frozen sparse H5AD matrices as compressed MatrixMarket files without changing their observation-by-feature orientation. The bridge requires exact ordered IDs and features, finite two-dimensional spatial coordinates, and complete paired `CellType` labels. Score support is restricted to positive-capacity spots and the reference cells predicted into their spatial cluster. Zero-capacity spots remain in the declared spatial axis.
+
+## Resource and validation state
+
+The full-path data preflight passed with the complete frozen axes and source-backed capacity selectors. It estimated 196,533,614,112 working bytes, observed 474,199,601,152 bytes available memory and 3,819,055,227,648 bytes free disk, and declared 192 GiB memory, 8 threads, a 24-hour timeout and a 24 GiB output cap. The estimate is not measured RSS. Its large fixed workspace allowance, H5AD representation, complete spot-reference distance matrix and capacity-expanded assignment copies are included. Recheck the shared host and half-available-memory reserve immediately before any producer launch.
+
+The initial isolated R user-library installation failed because the project R runtime's `Makeconf` names compiler executables absent from that runtime. That first attempt also inherited the remote shell `PATH` and resolved `pkg-config` through `/home/ug1128u9/miniconda3`; package installation itself targeted only the project R user library. The repaired attempt removes that path and uses `/usr/bin` system compiler tools, `/usr/bin/pkg-config`, and a project-owned `R_MAKEVARS_USER` while keeping `R_LIBS_USER`, build temporary files, and logs under `/data/linzishu/spatialmapkit/runtime`. No files were written to the unrelated Conda environment. The repaired dependency installation must finish and pass its package-load audit before the method can run.
+
+No CellMap producer, mapping, paired-RNA transfer, null evaluation or scientific qualification has completed. A successful environment check or resource preflight alone does not close the second-route release gate. The one candidate run must retain the frozen DBiT-Plus split and pass exact capacity, unique-reference, paired-value audit, frozen null/bootstrap and measured-resource checks before any case-specific qualification claim.

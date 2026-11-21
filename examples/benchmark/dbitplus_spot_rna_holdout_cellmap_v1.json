@@ -1,0 +1,31 @@
+{
+  "spatial": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/spatial_training.h5ad",
+  "reference": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad",
+  "capacity_file": "/data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/spatialmapkit_import_v6/mapping_inputs/capacity.csv",
+  "capacity_dataset_id": "GSE308167_GSM9239734",
+  "capacity_slice_id": "GSM9239734",
+  "capacity_split_id": "codex_registered_spots_v1",
+  "paired_rna": "/data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
+  "output": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_cellmap_v1",
+  "bridge": "/data/linzishu/spatialmapkit/examples/method_plugin/cellmap_capacity_bridge.R",
+  "rscript": "/data/linzishu/spatialmapkit/runtime/distmap-r43-miniforge/lib/R/bin/Rscript",
+  "r_library_user": "/data/linzishu/spatialmapkit/runtime/cellmap-r-library",
+  "r_library_site": "/data/linzishu/spatialmapkit/runtime/distmap-r43-miniforge/lib/R/library",
+  "r_library_path": "/data/linzishu/spatialmapkit/runtime/distmap-r43-miniforge/lib:/usr/lib/x86_64-linux-gnu",
+  "r_preload": "/data/linzishu/spatialmapkit/runtime/distmap-r43-miniforge/lib/libstdc++.so.6",
+  "tmp_dir": "/data/linzishu/spatialmapkit/runtime/cellmap-run-tmp",
+  "producer_budget": {
+    "memory_gib": 192,
+    "disk_gib": 24,
+    "threads": 8,
+    "timeout_seconds": 86400,
+    "max_output_gib": 24
+  },
+  "mapping_budget": {
+    "memory_gib": 64,
+    "disk_gib": 24,
+    "threads": 4,
+    "timeout_seconds": 86400,
+    "max_output_gib": 24
+  }
+}
