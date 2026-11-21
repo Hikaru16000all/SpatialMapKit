@@ -7,7 +7,11 @@ import argparse
 import importlib.metadata
 import json
 import platform
+import os
+import psutil
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -151,6 +155,113 @@ def write_json(path, value):
                     encoding="utf-8")
 
 
+def supervise(config_path):
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    output = Path(config["output"]).resolve()
+    if output.exists() or not output.parent.is_dir():
+        raise ValueError("output must be new and its parent directory must exist")
+    budget = {key: config[key] for key in
+              ("memory_gib", "disk_gib", "threads", "timeout_seconds", "max_output_gib")}
+    if budget["threads"] != 8 or budget["memory_gib"] != 160 or budget["timeout_seconds"] != 86400:
+        raise ValueError("SWOT producer must use the frozen eight-thread, 160-GiB, 24-hour budget")
+    snapshot = output.with_name(output.name + ".submitted.json")
+    log_path = output.with_name(output.name + ".worker.log")
+    status_path = output.with_name(output.name + ".supervisor.json")
+    failure_path = output.with_name(output.name + ".failure.json")
+    if any(path.exists() for path in (snapshot, log_path, status_path, failure_path)):
+        raise FileExistsError("SWOT supervisor artifacts already exist; refusing duplicate submission")
+    available_memory = psutil.virtual_memory().available
+    required_memory = 320 * 1024**3
+    required_disk = budget["disk_gib"] * 1024**3
+    available_cpus = sorted(psutil.Process().cpu_affinity())
+    if available_memory < required_memory or shutil.disk_usage(output.parent).free < required_disk:
+        raise RuntimeError("SWOT shared-host RAM or disk reserve gate is closed")
+    if len(available_cpus) < budget["threads"]:
+        raise RuntimeError("fewer available CPUs than the frozen SWOT thread budget")
+    if config.get("adapter_source_commit") in (None, "PENDING_COMMIT"):
+        config["adapter_source_commit"] = git_identity()[0]
+    write_json(snapshot, {"config": config, "adapter_source_commit": config["adapter_source_commit"],
+                          "preflight_available_memory_bytes": available_memory,
+                          "preflight_cpu_affinity": available_cpus})
+    environment = os.environ.copy()
+    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                 "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        environment[name] = str(budget["threads"])
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    environment["PYTHONUNBUFFERED"] = "1"
+    for name in ("PYTHONHOME", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "CONDA_EXE",
+                 "CONDA_PYTHON_EXE", "CONDA_SHLVL"):
+        environment.pop(name, None)
+    command = [sys.executable, str(Path(__file__).resolve()),
+        "--spatial", config["spatial"], "--reference", config["reference"],
+        "--annotation-h5ad", config["annotation_h5ad"],
+        "--annotation-column", config["annotation_column"],
+        "--adapter-source-commit", config["adapter_source_commit"],
+        "--output-root", str(output), "--memory-gib", str(budget["memory_gib"]),
+        "--expected-spatial-units", str(config["expected_spatial_units"]),
+        "--expected-reference-cells", str(config["expected_reference_cells"]),
+        "--expected-shared-features", str(config["expected_shared_features"])]
+    started = time.monotonic()
+    peak = 0
+    reason = None
+    with log_path.open("x", encoding="utf-8") as log:
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=environment)
+    root = psutil.Process(process.pid)
+    try:
+        root.cpu_affinity(available_cpus[:budget["threads"]])
+    except (psutil.Error, OSError) as exc:
+        root.kill()
+        process.wait()
+        raise RuntimeError(f"could not enforce SWOT CPU affinity: {exc}") from exc
+    affinity = root.cpu_affinity()
+    while process.poll() is None:
+        try:
+            tree = [root] + root.children(recursive=True)
+        except psutil.Error:
+            tree = [root]
+        tree_rss = 0
+        for item in tree:
+            try:
+                tree_rss += item.memory_info().rss
+            except psutil.Error:
+                pass
+        peak = max(peak, tree_rss)
+        elapsed = time.monotonic() - started
+        output_bytes = sum(p.stat().st_size for p in output.rglob("*") if p.is_file()) if output.exists() else 0
+        if peak > budget["memory_gib"] * 1024**3:
+            reason = "process-tree RSS exceeded declared memory budget"
+        elif elapsed > budget["timeout_seconds"]:
+            reason = "wall time exceeded declared timeout"
+        elif output_bytes > budget["max_output_gib"] * 1024**3:
+            reason = "producer output exceeded declared budget"
+        elif shutil.disk_usage(output.parent).free < required_disk:
+            reason = "free disk fell below declared reserve"
+        if reason:
+            for child in reversed(root.children(recursive=True)):
+                try:
+                    child.kill()
+                except psutil.Error:
+                    pass
+            root.kill()
+            break
+        time.sleep(0.5)
+    return_code = process.wait()
+    record = {"worker_exit_code": return_code, "sampled_peak_tree_rss_bytes": peak,
+        "wall_seconds": time.monotonic() - started, "termination_reason": reason,
+        "worker_log": str(log_path), "cpu_affinity": affinity,
+        "cpu_affinity_status": "enforced", "preflight_start_available_memory_bytes": available_memory}
+    write_json(status_path, record)
+    if reason or return_code or not (output / "producer_result.json").is_file():
+        write_json(failure_path, {"status": "failed", "reason": reason or "worker_nonzero_exit",
+            "worker_exit_code": return_code, "supervisor": record})
+        raise RuntimeError(reason or f"SWOT worker exited with code {return_code}")
+    result_path = output / "producer_result.json"
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    result["supervisor"] = record
+    write_json(result_path, result)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spatial", required=True, type=Path)
@@ -167,7 +278,12 @@ def main():
     parser.add_argument("--expected-shared-features", type=int)
     parser.add_argument("--inspect", action="store_true",
                         help="validate inputs and estimate memory without running SWOT")
+    parser.add_argument("--config", type=Path,
+                        help="run the frozen producer config under the resource supervisor")
     args = parser.parse_args()
+    if args.config is not None:
+        supervise(args.config)
+        return
     if args.memory_gib <= 0:
         parser.error("--memory-gib must be positive")
     if args.output_root.exists():
