@@ -4,6 +4,10 @@ Date: 2026-11-21 09:23 UTC
 Source branch: `codex/initial-release`  
 Package version: `0.1.0.dev1`
 
+## Latest decision (2026-11-21 12:23 UTC)
+
+The user abandoned the CellMap candidate after its initial producer failed in `identSeedGenes` and its one documented repair retry failed on the pinned SeuratObject `slot=` API. A compatibility patch changing the bridge to `layer=` passed local parse and remote R 4.3.3 read/write checks, but no producer output, score graph, assignment or evaluation exists. Do not resume CellMap. The existing task-fit review admits no replacement DBiT-Plus candidate, so only adapted Celloc qualifies for the required `spot_capacity` routes. The project remains development-state and incomplete; do not freeze version 0.1.0 or tag it.
+
 ## Decision
 
 The project is not ready for the internal `0.1.0` release. The mandatory `spot_capacity` route count remains unmet: adapted Celloc qualifies for one case-specific DBiT-Plus held-out-RNA recovery result, while no second mechanism-complementary route has passed the frozen qualification rule. Keep the source on its development version and do not create a release tag.
