@@ -8,7 +8,7 @@ Package version: `0.1.0.dev1`
 
 The user abandoned the CellMap candidate after its initial producer failed in `identSeedGenes` and its one documented repair retry failed on the pinned SeuratObject `slot=` API. A compatibility patch changing the bridge to `layer=` passed local parse and remote R 4.3.3 read/write checks, but no producer output, score graph, assignment or evaluation exists. Do not resume CellMap. The existing task-fit review admits no replacement DBiT-Plus candidate, so only adapted Celloc qualifies for the required `spot_capacity` routes. The project remains development-state and incomplete; do not freeze version 0.1.0 or tag it.
 
-## Decision
+## Decision at 09:23 UTC
 
 The project is not ready for the internal `0.1.0` release. The mandatory `spot_capacity` route count remains unmet: adapted Celloc qualifies for one case-specific DBiT-Plus held-out-RNA recovery result, while no second mechanism-complementary route has passed the frozen qualification rule. Keep the source on its development version and do not create a release tag.
 
@@ -29,6 +29,12 @@ See [`METHOD_SELECTION.md`](METHOD_SELECTION.md), [`CELL_UNIQUE_ROUTE_QUALIFICAT
 1. **Second `spot_capacity` route:** Polyomino completed the frozen chain but failed the bootstrap lower-bound rule. Tangram was negative, TangramRefinement exceeded its frozen CPU budget, and the current task-fit screen does not admit CytoSPACE, SpaTrio, SWOT, CelLink, or DistMap for another run. Do not change the case, split, capacities, feature axis, nulls, threshold, or method adaptation to obtain a pass. Reopen candidate work only when new task-matched evidence changes admission.
 2. **Final package acceptance:** `0.1.0` wheel/sdist, final dependency locks, release report, Linux and Windows WSL2 clean-install workflows, and a tag have not been produced. These are intentionally downstream of the scientific gate.
 3. **Bounded claims:** Existing source, platform, modality, resource, interface, and scale evidence remains limited to the exact revisions, data, versions, and workflows named in the acceptance matrix. Do not generalize development evidence to the eventual release artifact.
+
+## Current update (2026-11-21 13:34 UTC)
+
+The later CellMap trial and its single repair retry both failed. The user has abandoned CellMap; no further CellMap producer, mapping or evaluation is authorized. The earlier statement that no replacement candidate was admitted has changed after a pinned-source SWOT allocation-lifetime review and a truth-free full-input preflight. The exact DBiT-Plus holdout preflight passed for 1,991 spots, 73,260 references, 7,768 shared features and 44 reference labels, at 136.67 GiB estimated peak under a 160-GiB cap. RAM and disk reserve checks passed. Other shared-host jobs were still active, so the SWOT producer had not started as of this update.
+
+The project remains incomplete with one qualified spot route. Continue with the single prepared SWOT attempt after the shared-host gate opens; then require exact-capacity mapping, paired-RNA value audit and the frozen null/bootstrap qualification before closing the second-route gate. The 0.1.0 package, final install acceptance and tag remain downstream of that scientific result. The requirements in `docs/REQUIREMENTS.md` remain frozen.
 
 ## Resume procedure
 
