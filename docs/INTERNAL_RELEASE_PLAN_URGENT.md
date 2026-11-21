@@ -1,5 +1,17 @@
 # SpatialMapKit 0.1.0 内部正式版：紧急完成计划
 
+## Current controlling checkpoint (2026-11-21 11:20 UTC)
+
+This checkpoint supersedes the older Polyomino/Celloc execution queue and the dated host snapshots below. The controlling release contract remains `docs/REQUIREMENTS.md`; current acceptance decisions and evidence are in `docs/ACCEPTANCE_MATRIX_20261118.md` and `docs/IMPLEMENTATION_STATUS.md`.
+
+- `cell_unique` has its bounded case-specific qualification decisions, including the supervised current-source four-method Slide-tags comparison. RNA, ATAC and protein evidence has been adjudicated within the existing measured cases; do not rerun those mappings.
+- `spot_capacity` still has only the adapted Celloc DBiT-Plus route qualified. Polyomino failed its frozen criterion. The current one-shot complementary candidate is the pinned CellMap v1.1.0 adapter on the same source-backed DBiT-Plus case; its committed adapter, targeted checks, isolated R runtime, uv-managed Python runtime and complete input/resource preflight passed.
+- The CellMap producer was launched detached at 2026-11-21 10:54 UTC with 8 threads, a 192-GiB memory cap, a 24-hour timeout and a 24-GiB output cap. The last verified snapshot at 11:05 UTC showed supervisor PID 5714, worker PID 6360 and R bridge PID 8504 alive, processing reference RNA SCTransform. A later SSH connection closed. The current process and outcome are unverified; do not restart or infer success from the old PID snapshot.
+- Remote execution is paused until gs150 SSH connectivity is restored. After restoration, first inspect the original supervisor, process identity, logs and outputs. If the producer completed, audit its report and score graph before deciding whether to submit the separately supervised frozen mapping/evaluation chain. If it failed, retain the failure and diagnose its root cause before considering another admitted route; do not rerun CellMap or expand the candidate set automatically.
+- A development sdist content audit on clean commit `72af380` confirmed that the CellMap adapter, R bridge, docs and locks package correctly while data/output/runtime/job paths remain excluded. The host-specific benchmark config is not a portable template. Current version remains `0.1.0.dev1`; no final bundle or tag exists. Do not freeze or tag until every mandatory science/product row, including two qualified complementary routes per task, has direct evidence.
+
+The dated execution notes below remain historical evidence unless a newer checkpoint explicitly supersedes them. A development stop report may document unresolved blockers, but does not count as project completion or release acceptance.
+
 ## 目标与原则
 
 目标是在满足 `docs/REQUIREMENTS.md` 全部强制条款的前提下，尽快完成内部正式版。计划采用并行工作流、复用已有证据和明确止损点。紧急程度改变执行顺序和等待方式，不改变验收标准，也不把失败证据改写成通过。
