@@ -2,15 +2,15 @@
 
 ## Status
 
-This is a candidate integration record, not evidence that Celloc passed scientific qualification. The first supervised DBiT-Plus producer attempt ended after 4,943.49 seconds with worker exit code 1 and no output graph. The failure is a repairable adapter-input omission: the pinned source requires `reference.obsm["X_pca"]` to construct the reference-cell graph, while the adapter intentionally rebuilt the reference AnnData without that representation. The source's preexisting PCA in the broader paired-RNA object cannot be reused because its `use_highly_variable=True` provenance does not retain a feature mask proving that held-out genes were excluded. One targeted retry calculates 100 PCs from the normalized 7,768 frozen matching features on the 73,260 training references, then reruns the same frozen method, cells, capacities and evaluation split. The first failure record remains preserved. Label any resulting output **adapted Celloc**.
+This record documents a disclosed **adapted Celloc** route. The single targeted PCA repair produced a qualified result for measured RNA recovery on one frozen DBiT-Plus `spot_capacity` split. It does not establish individual cell identity, cross-source generalization or a general recommendation. The first producer failure, the two mapping memory failures and all frozen artifacts remain preserved.
 
-### Current execution state (2026-11-21 05:24 UTC)
+### Completed execution state (2026-11-21 06:22 UTC)
 
-The corrected producer completed with worker exit 0 and wrote the complete score graph, mapping config and producer report. The wrapper failed when it tried to attach supervisor metadata to the existing report with an exclusive-create JSON writer. Local commit `bcd725a` fixes that update atomically. Preserve the completed artifacts; do not rerun the producer. This producer result alone does not qualify Celloc.
+The corrected producer completed once, writing the complete 145,860,660-edge score graph, mapping config and report. Its supervisor recorded 42,160 seconds wall time and 182,199,721,984-byte sampled peak tree RSS. The report finalization collision was fixed in local commit `bcd725a`; the producer was not rerun. The graph contains all 1,991 spots and 73,260 references with 9,814 source-backed capacity slots and no truth input.
 
-The first mapping was cancelled at a rising RSS of 61,611,388 KiB under a 64-GiB cap. The second mapping reached the 96-GiB cap after 531.35 seconds, with sampled peak process-tree RSS 103,149,391,872 bytes and no mapping result. The score-graph preflight was revised from 24 to 160 bytes per expanded assignment edge, based on the observed workspace. Local source commit `7c81941` and remote source commit `815082e2` contain the change. The updated estimate is 138,405,273,488 bytes (128.9 GiB), not a measured peak.
+The 64-GiB mapping reached 61,611,388 KiB while RSS was still rising and was stopped; the 96-GiB mapping exceeded its cap at 103,149,391,872 bytes. Those failures are retained. Based on the measured solver workspace, local commit `7c81941` and remote commit `815082e2` changed the conservative estimate to 160 bytes per expanded edge; the new 138,405,273,488-byte estimate (128.9 GiB) is explicitly an estimate. The 192-GiB retry completed successfully: 9,814 assignments, 9,814 unique reference IDs, `truth_read=false`, 887.06 seconds wall time, 172,289,798,144-byte sampled peak tree RSS and enforced four-CPU affinity.
 
-A third mapping is now running in a separate output directory with a 192-GiB memory cap, four threads and a 24-hour timeout. At 05:24:46 UTC, job PID 12963 and worker PID 14299 were live; the worker used 12,176,268 KiB RSS, zero swap and CPUs 43-46. Host available memory was 484,995,280,896 bytes, leaving more than half in reserve after this limit. The candidate/comparator evaluator and 99-replicate null plus 999-replicate bootstrap manifests point to the new output. The mapping, paired-RNA transfer audit and every scientific gate remain pending.
+The transfer audit passed exact original RNA values for all 9,814 selected cells × 10,237 features, with full stable-ID alignment. The candidate/comparator evaluator scored all three cases without unscored results. The frozen 99-replicate uniform-injection and conditional-permutation nulls plus 999-query bootstrap also completed. On their 1,867/1,942 common-defined held-out genes, adapted Celloc's mean Pearson was 0.013228; null q95 values were -0.003520 and -0.002405, both empirical p-values were 0.01, and the query-bootstrap 95% interval was [0.009341, 0.017867]. Its lower bound exceeds both null q95 values, meeting the frozen case-level qualification rule. Resource and file details are recorded below and in the stage-specific `resource_usage.json` files.
 ### Earlier monitoring snapshots (superseded by the current state above)
 
 **Live retry state (2026-11-20 07:11 UTC):** The retry's supervised full-path preflight passed and its sole producer was launched under `nohup` at about 05:54 UTC. Launcher PID 40216, supervisor PID 40217 and worker PID 40491 were alive at 07:11:54 UTC; the worker had run 1:17:52, accumulated about 3:06 CPU time, used 62,439,460 KiB RSS, reported zero process swap and had 94 threads. CPU use remained about 239%. RSS had fallen from 171,757,768 KiB at 07:07:02 UTC; this is a live observation, not evidence of producer completion. The host had 418 GiB available memory and 3.7 TiB free on `/data`; the retry log and output directory still contained no result. Do not rerun preflight or launch another producer while these processes remain active. This snapshot is operational only; producer completion and scientific qualification are still unproven.
@@ -84,56 +84,16 @@ The adapter computes the reference-cell `X_pca` required by `Cal_Spatial_Net` us
 
 ## Resource and numerical gates
 
-The complete DBiT-Plus dimensions are 1,991 spots, 73,260 reference cells and 7,768 mapping genes. The single float64 reference-distance matrix is about 39.98 GiB. The producer's shape-based memory estimate includes multiple simultaneous copies of that matrix, score and optimizer arrays, dense expression inputs and overhead; it is a preflight bound, not measured memory. The first producer's supervisor measured a 177,539,084,288-byte peak process-tree RSS over 4,943.49 seconds, with an enforced 24-CPU affinity, no termination reason and zero output bytes. The worker failed before training because of the missing PCA input; this is not a measured successful-method resource result. The retry configuration retains 24 CPUs, a 384 GiB configured cap, 48 hours, a 48 GiB disk reserve and 32 GiB of producer output. Before launch, the supervised gate set the runtime RSS ceiling to the lower of the configured limit and 75% of available host memory, preserving at least 25% for the host. That gate has already passed; do not alter limits for the active process. Mapping remains separately limited to 4 CPUs, 64 GiB memory, 48 hours, a 24 GiB disk reserve and 24 GiB output. A fresh host snapshot is required before any later mapping or evaluation stage.
+The complete DBiT-Plus dimensions are 1,991 spots, 73,260 reference cells and 7,768 mapping genes. The single float64 reference-distance matrix is about 39.98 GiB. The successful producer used 24 enforced CPUs under its 384-GiB/48-hour configured cap and reached 182,199,721,984-byte sampled peak tree RSS over 42,160 seconds. Its earlier failed worker reached 177,539,084,288 bytes but wrote zero output; the corrected producer's peak is the measured successful resource record. Mapping used four enforced CPUs under the raised 192-GiB/24-hour cap and peaked at 172,289,798,144 bytes over 887.06 seconds. The 64-GiB and 96-GiB mapping failures remain historical evidence; the current memory estimate is 138,405,273,488 bytes and is still an estimate. The evaluator used two CPUs, peaked at 584,519,680 bytes and took 95.13 seconds. Null/bootstrap evaluation used four CPUs, peaked at 499,113,984 bytes and took 1,255.27 seconds. A fresh shared-host and half-memory-reserve check remains required before any additional heavy job.
 
-The pinned source computes `space_loss2` in each epoch even though the default `alpha` is zero. This adapter does not skip or rewrite that branch. The first producer failure is preserved at `/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_adapted_v1.failure.json`; it produced no score graph and therefore has no mapping, transfer audit, null comparison or scientific evaluation. The PCA repair does not relax the frozen task contract. If the retry preflight fails, or the one corrected attempt fails, retain the evidence and close this candidate; do not truncate the reference pool, remove features or alter Celloc's optimizer.
+The pinned source computes `space_loss2` in each epoch even though the default `alpha` is zero. This adapter does not skip or rewrite that branch. The first producer failure is preserved at `/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_adapted_v1.failure.json`; the 64-GiB and 96-GiB mapping failures are separately retained. Do not truncate the reference pool, remove features or alter Celloc's optimizer. Any later candidate attempt must use a separately admitted method and preserve this completed case as historical evidence.
 
-## Required post-run evidence
+## Completed evidence chain
 
-For a completed producer, verify its supervisor outcome, `producer_report.json`, exact score graph axes/support, exact capacity decoding, unique-reference invariant, `truth_read=false`, exact paired RNA value transfer, and the frozen 99-replicate full-pool and selected-reference null comparisons. The producer generates its retry-specific `mapping_config.json` beside `score_graph/`; use that generated config for mapping, then run the retry-specific evaluator and null manifests below. Do not use the original Celloc mapping/evaluation configs, which point at the failed first attempt. Record whether the scikit-learn or torch-cluster graph backend ran. A completed mapping or a positive transfer result is still candidate evidence only; it does not alone provide the project's two mechanism-complementary qualified spot routes.
+The completed chain is bound to the remote execution records under `/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_pca_retry1/`: producer, `mapping_mem192`, exact RNA transfer audit, `evaluation_mem192` and `null_evaluation_mem192`. Null preflight verified the mapping's slot sequence against every frozen integer capacity and checked global reference uniqueness before truth access. The transfer audit confirmed exact original values; evaluator truth was read only by the separate evaluation stages. The producer's exact graph backend and adaptations remain declared in `producer_report.json` and `docs/CELLOC_ADAPTATION.md`.
 
-The retry-specific downstream manifests are `examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_mem192_evaluator_v1.json`, `..._evaluation_v1.json`, and `..._null_v1.json`. They use the isolated retry mapping directory and preserve the existing evaluator, null seeds, 99 assignment replicates, 999 bootstrap replicates, common-feature coverage and qualification rule. The original Celloc manifests remain bound to the first failed attempt and must not be used for the retry output.
+The retry-specific manifests are `examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_mem192_evaluator_v1.json`, `..._evaluation_v1.json`, and `..._null_v1.json`. They preserve the original split, 99 assignment replicates, seeds, 999 bootstrap replicates, common-feature coverage and qualification rule. The original Celloc manifests remain bound to the first failed attempt.
 
-### Current mapping and post-mapping commands
+### Current qualification boundary
 
-The 192-GiB mapping has already been submitted. Query this exact job until terminal; do not submit it again:
-
-```bash
-export PYTHONPATH=/data/linzishu/spatialmapkit/source/src
-CLI=/data/linzishu/spatialmapkit/runtime/core-py312/bin/python
-cd /data/linzishu/spatialmapkit/source
-OUT=/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_pca_retry1
-MAPPING="$OUT/mapping_mem192"
-
-"$CLI" -m spatialmapkit job-status /data/linzishu/spatialmapkit/jobs/dbitplus_spot_rna_holdout_celloc_pca_retry1_mapping_mem192
-```
-
-After successful mapping, audit every selected paired RNA row before evaluating held-out spatial truth:
-
-```bash
-"$CLI" -m spatialmapkit audit-mapping-transfer \
-  --reference /data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad \
-  --selected "$MAPPING/transferred_rna.h5ad" \
-  --output "$MAPPING/transfer_audit.json" \
-  --memory-mib 8192 --block-features 128
-```
-
-Then submit the candidate/comparator evaluation and the two-null/bootstrap evaluation as separate, sequential supervised jobs. Inspect each terminal result before submitting the next:
-
-```bash
-"$CLI" -m spatialmapkit inspect-operation examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_mem192_evaluation_v1.json \
-  --operation benchmark_evaluation
-"$CLI" -m spatialmapkit submit examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_mem192_evaluation_v1.json \
-  --operation benchmark_evaluation \
-  --job-directory /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_mem192_evaluation_v1
-"$CLI" -m spatialmapkit job-status /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_mem192_evaluation_v1
-
-"$CLI" -m spatialmapkit inspect-operation examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_mem192_null_v1.json \
-  --operation random_null_evaluation
-"$CLI" -m spatialmapkit submit examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1_mem192_null_v1.json \
-  --operation random_null_evaluation \
-  --job-directory /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_mem192_null_v1
-"$CLI" -m spatialmapkit job-status /data/linzishu/spatialmapkit/jobs/celloc_spot_pca_retry1_mem192_null_v1
-```
-
-If mapping is terminally unsuccessful, preserve its supervisor outcome and do not run the transfer or evaluators. These candidate/null criteria remain frozen. A successful mapping, transfer audit, or evaluator alone does not qualify Celloc or close the two-route release gate.
+Adapted Celloc is qualified only for held-out measured RNA recovery on this DBiT-Plus spot split. The task contract and exact transfer chain pass; the score exceeds both frozen assignment-null q95 values and its bootstrap lower bound exceeds them. This remains one case-specific route. The project still needs a second scientifically qualified, mechanism-complementary `spot_capacity` route and the other release requirements in `docs/REQUIREMENTS.md`; do not present this result as project completion.
