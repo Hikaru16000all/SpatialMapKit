@@ -264,14 +264,14 @@ def supervise(config_path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spatial", required=True, type=Path)
-    parser.add_argument("--reference", required=True, type=Path)
+    parser.add_argument("--spatial", type=Path)
+    parser.add_argument("--reference", type=Path)
     parser.add_argument("--annotation-h5ad", type=Path,
                         help="optional source-backed reference labels keyed by exact observation IDs")
     parser.add_argument("--annotation-column", default="CellType")
     parser.add_argument("--adapter-source-commit",
                         help="full commit ID for an immutable source snapshot executed outside its Git worktree")
-    parser.add_argument("--output-root", required=True, type=Path)
+    parser.add_argument("--output-root", type=Path)
     parser.add_argument("--memory-gib", type=float, default=16)
     parser.add_argument("--expected-spatial-units", type=int)
     parser.add_argument("--expected-reference-cells", type=int)
@@ -284,6 +284,8 @@ def main():
     if args.config is not None:
         supervise(args.config)
         return
+    if args.spatial is None or args.reference is None or args.output_root is None:
+        parser.error("--spatial, --reference, and --output-root are required without --config")
     if args.memory_gib <= 0:
         parser.error("--memory-gib must be positive")
     if args.output_root.exists():
