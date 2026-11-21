@@ -8,7 +8,7 @@ Package version: `0.1.0.dev1`
 
 The project is not ready for the internal `0.1.0` release. The mandatory `spot_capacity` route count remains unmet: adapted Celloc qualifies for one case-specific DBiT-Plus held-out-RNA recovery result, while no second mechanism-complementary route has passed the frozen qualification rule. Keep the source on its development version and do not create a release tag.
 
-This is a development-state closeout, not a release acceptance report. The detailed requirements and claim boundaries remain in [`REQUIREMENTS.md`](REQUIREMENTS.md), the requirement-by-requirement evidence remains in [`ACCEPTANCE_MATRIX_20261118.md`](ACCEPTANCE_MATRIX_20261118.md), and the dated implementation record remains in [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
+This is a development-state closeout, not a release acceptance report. It records the state at 09:23 UTC. A later source review admitted CellMap v1.1.0 to one bounded technical preflight; that review does not yet qualify another route or change the release decision. See the candidate review in [`METHOD_SELECTION.md`](METHOD_SELECTION.md). The detailed requirements and claim boundaries remain in [`REQUIREMENTS.md`](REQUIREMENTS.md), the requirement-by-requirement evidence remains in [`ACCEPTANCE_MATRIX_20261118.md`](ACCEPTANCE_MATRIX_20261118.md), and the dated implementation record remains in [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
 
 ## Work that can be retained
 

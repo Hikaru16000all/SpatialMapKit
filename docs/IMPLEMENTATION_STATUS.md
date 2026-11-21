@@ -1,8 +1,8 @@
 # Current implementation status
 
-Updated 2026-11-21 09:23 UTC. The internal SpatialMapKit 0.1.0 release remains incomplete. `REQUIREMENTS.md` defines the acceptance contract and `IMPLEMENTATION_HISTORY.md` retains prior evidence. The fixed DBiT-Plus candidate chain is terminal: Polyomino failed its frozen qualification rule and adapted Celloc passed for one case-specific held-out-RNA claim. The current task-fit screen does not admit another candidate. Do not repeat environment installation, preflight, or a completed mapping as a substitute for new task-matched evidence. Continue independent documentation and package-preparation work, and keep the release incomplete until a second complementary spot route is admitted and qualifies.
+Updated 2026-11-21 09:37 UTC. The internal SpatialMapKit 0.1.0 release remains incomplete. `REQUIREMENTS.md` defines the acceptance contract and `IMPLEMENTATION_HISTORY.md` retains prior evidence. The fixed DBiT-Plus candidate chain is terminal: Polyomino failed its frozen qualification rule and adapted Celloc passed for one case-specific held-out-RNA claim. A new primary-source review admits CellMap v1.1.0 to one bounded technical preflight; its method fit is promising, while exact registered capacities and the host-wide parallel defaults require explicit adaptation. No CellMap adapter or run exists yet, and no second route is qualified. Do not repeat environment installation, preflight, or a completed mapping as a substitute for new task-matched evidence. Keep the release incomplete until a second complementary spot route is admitted and qualifies.
 
-The development-state decision, retained evidence categories, open release gates, and resume procedure are summarized in [`DEVELOPMENT_STATE_CLOSEOUT_20261121.md`](DEVELOPMENT_STATE_CLOSEOUT_20261121.md).
+The 09:23 UTC development-state closeout is recorded in [`DEVELOPMENT_STATE_CLOSEOUT_20261121.md`](DEVELOPMENT_STATE_CLOSEOUT_20261121.md). The later CellMap candidate review is recorded below and in [`METHOD_SELECTION.md`](METHOD_SELECTION.md); it does not close the release gate.
 
 ### Current gs150 capacity snapshot (verified 2026-11-21 09:23 UTC)
 
