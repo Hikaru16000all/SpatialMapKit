@@ -63,8 +63,8 @@ def estimate_peak_working_bytes(n_spots, n_cells, n_features):
 
 def read_inputs(spatial_path, reference_path, annotation_h5ad=None,
                 annotation_column="CellType"):
-    spatial = ad.read_h5ad(spatial_path)
-    reference = ad.read_h5ad(reference_path)
+    spatial = ad.read_h5ad(spatial_path, backed="r")
+    reference = ad.read_h5ad(reference_path, backed="r")
     for label, data in (("spatial", spatial), ("reference", reference)):
         if not data.obs_names.is_unique or not data.var_names.is_unique:
             raise ValueError(f"{label} observation and feature IDs must be unique")
@@ -170,13 +170,15 @@ def main():
     started = time.perf_counter()
     spatial_ids = spatial.obs_names.astype(str).tolist()
     reference_ids = reference.obs_names.astype(str).tolist()
-    sc_exp = pd.DataFrame(dense_values(reference, features).T,
-                          index=features, columns=reference_ids)
-    st_exp = pd.DataFrame(dense_values(spatial, features).T,
-                          index=features, columns=spatial_ids)
+    sc_values = dense_values(reference, features)
+    st_values = dense_values(spatial, features)
     sc_meta = pd.DataFrame({"cell_types": reference.obs["cell_types"].astype(str).to_numpy()},
                            index=reference_ids)
     st_xy = pd.DataFrame(xy, index=spatial_ids, columns=["X", "Y"])
+    reference.file.close()
+    spatial.file.close()
+    sc_exp = pd.DataFrame(sc_values.T, index=features, columns=reference_ids)
+    st_exp = pd.DataFrame(st_values.T, index=features, columns=spatial_ids)
 
     from SWOT.swot import SWOTscsm
     model = SWOTscsm(sc_exp=sc_exp, sc_meta=sc_meta, st_exp=st_exp, st_xy=st_xy,

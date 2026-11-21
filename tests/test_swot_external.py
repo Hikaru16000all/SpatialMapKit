@@ -41,20 +41,24 @@ def test_swot_annotation_h5ad_is_aligned_by_exact_reference_ids(tmp_path):
     spatial, reference, annotations = _write_inputs(tmp_path)
 
     _, aligned, _, _, preflight = read_inputs(spatial, reference, annotations)
-
-    assert aligned.obs["cell_types"].tolist() == ["type-a", "type-b"]
-    assert preflight["reference_celltype_count"] == 2
-    assert set(preflight["peak_estimate_by_phase_bytes"]) == {
-        "cell_distance_build", "cross_distance_build", "spatial_cost_build",
-        "structured_transport",
-    }
+    try:
+        assert aligned.isbacked
+        assert aligned.obs["cell_types"].tolist() == ["type-a", "type-b"]
+        assert preflight["reference_celltype_count"] == 2
+        assert set(preflight["peak_estimate_by_phase_bytes"]) == {
+            "cell_distance_build", "cross_distance_build", "spatial_cost_build",
+            "structured_transport",
+        }
+    finally:
+        aligned.file.close()
 
 
 def test_swot_annotation_h5ad_rejects_a_different_reference_axis(tmp_path):
     spatial, reference, annotations = _write_inputs(tmp_path, ("cell-a", "cell-c"))
 
     with pytest.raises(ValueError, match="exactly match the complete reference axis"):
-        read_inputs(spatial, reference, annotations)
+        _, aligned, _, _, _ = read_inputs(spatial, reference, annotations)
+        aligned.file.close()
 
 
 def test_swot_resource_estimate_scales_with_dense_reference_axis():
