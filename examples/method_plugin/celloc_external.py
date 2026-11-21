@@ -408,9 +408,18 @@ def produce(config):
 
 
 def _attach_supervisor_record(report_path, record):
+    report_path = Path(report_path)
     report = json.loads(report_path.read_text(encoding="utf-8"))
     report["supervisor"] = record
-    write_json(report_path, report)
+    temporary_path = report_path.with_name(f".{report_path.name}.{os.getpid()}.tmp")
+    try:
+        with temporary_path.open("x", encoding="utf-8") as stream:
+            json.dump(report, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.write("\n")
+        os.replace(temporary_path, report_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+    return report
 
 
 def supervise(config):

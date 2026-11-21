@@ -17,6 +17,7 @@ from examples.method_plugin.celloc_external import (
     estimate_working_bytes,
     effective_memory_limit_bytes,
     build_mapping_config,
+    _attach_supervisor_record,
     export_score_graph,
     inspect_inputs,
     load_capacities,
@@ -29,6 +30,17 @@ from spatialmapkit.score_io import read_score_graph
 
 
 class CellocExternalTests(unittest.TestCase):
+    def test_supervisor_record_updates_existing_producer_report(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            report_path = Path(temporary_directory) / "producer_report.json"
+            report_path.write_text('{"status":"completed"}\n', encoding="utf-8")
+            record = {"worker_exit_code": 0, "wall_seconds": 1.0}
+
+            result = _attach_supervisor_record(report_path, record)
+
+            self.assertEqual(result["supervisor"], record)
+            self.assertEqual(json.loads(report_path.read_text(encoding="utf-8")), result)
+
     def test_frozen_config_has_raised_producer_and_mapping_budgets(self):
         path = ROOT / "examples/benchmark/dbitplus_spot_rna_holdout_celloc_v1.json"
         config = json.loads(path.read_text(encoding="utf-8"))
