@@ -2,6 +2,8 @@
 
 Updated 2026-11-21. This matrix binds the mandatory requirements in `REQUIREMENTS.md` to current direct evidence and names the remaining action or blocker. Status applies to the complete release, not only the documented capability.
 
+The current development-state decision and resume procedure are summarized in [`DEVELOPMENT_STATE_CLOSEOUT_20261121.md`](DEVELOPMENT_STATE_CLOSEOUT_20261121.md). That report is not release acceptance.
+
 | Requirement | Status | Direct evidence and scope | Remaining action / blocker |
 |---|---|---|---|
 | Cell and spot assignment contracts | Implemented; bounded mechanics and user error paths verified | Known-answer/infeasibility tests; synthetic CLI/Python/MCP parity; DBiT-Plus 1,991 spots, 9,814 exact-capacity unique assignments and exact paired-value transfer audit. On 2026-11-18, two targeted current-source pytest runs passed eight checks covering duplicate IDs, missing paired reference IDs, Hall deficiency, too few supported references, unsupported spatial query, impossible spot capacity and exact capacity/reference uniqueness. | Reuse current evidence; freeze-source rerun only for affected behavior. These checks do not qualify method accuracy. |

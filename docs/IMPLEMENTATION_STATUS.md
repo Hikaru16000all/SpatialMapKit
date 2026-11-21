@@ -2,6 +2,8 @@
 
 Updated 2026-11-21 09:23 UTC. The internal SpatialMapKit 0.1.0 release remains incomplete. `REQUIREMENTS.md` defines the acceptance contract and `IMPLEMENTATION_HISTORY.md` retains prior evidence. The fixed DBiT-Plus candidate chain is terminal: Polyomino failed its frozen qualification rule and adapted Celloc passed for one case-specific held-out-RNA claim. The current task-fit screen does not admit another candidate. Do not repeat environment installation, preflight, or a completed mapping as a substitute for new task-matched evidence. Continue independent documentation and package-preparation work, and keep the release incomplete until a second complementary spot route is admitted and qualifies.
 
+The development-state decision, retained evidence categories, open release gates, and resume procedure are summarized in [`DEVELOPMENT_STATE_CLOSEOUT_20261121.md`](DEVELOPMENT_STATE_CLOSEOUT_20261121.md).
+
 ### Current gs150 capacity snapshot (verified 2026-11-21 09:23 UTC)
 
 SSH through WSL succeeded. The host reported load averages 4.38/4.77/5.47 and 456 GiB available memory. Two unrelated STEM mappings and one unrelated Seurat mapping each used about one CPU core; no SpatialMapKit producer, mapping, or evaluator process was present. Preserve the unrelated jobs. The project permits at most eight threads and 24 hours per task and requires reserving at least half of then-available memory, which gives a theoretical memory ceiling of about 228 GiB at this snapshot. These figures do not admit a method or authorize a run: the remaining candidate screen has no route with task-matched admission evidence. Recheck live resources only if new evidence admits a candidate.
