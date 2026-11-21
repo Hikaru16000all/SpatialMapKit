@@ -29,9 +29,9 @@ The current source at `f67657c` was invoked from the existing WSL2 CPython 3.12 
 
 The same configuration's Windows-native preflight was refused because the estimated 6.18-GiB working set exceeded half of the available memory at that observation. The WSL2 preflight passed; no resource threshold or project code was changed to bypass the reserve.
 
-### Celloc live-status reconciliation (2026-11-21)
+### Celloc final status reconciliation (2026-11-21)
 
-The last successful remote check at 2026-11-20 17:02:23 UTC found Celloc worker PID 40491 alive at optimizer index 470/500. A subsequent WSL/SSH check stopped returning output and was interrupted locally. Current remote task state is unknown; the earlier “remains running” statements describe their timestamped observations only. Restore SSH before checking the job again. Do not qualify Celloc or start its downstream mapping until a successful terminal producer result and required output files are verified.
+The earlier live-status snapshots in this matrix record what was known while the SSH session was unavailable; they are not the current task state. After SSH recovery, the remote source checkout was verified clean at `dd7d6e5a` (`dd7d6e5a20b38a8a033e33f6736212e603d4440fe`), with the completed DBiT-Plus Celloc mapping, evaluation, null and bootstrap result files present under `outputs/dbitplus_spot_rna_holdout_celloc_pca_retry1/`. No matching candidate process remained active. The final measurements and bounded qualification are recorded in the acceptance row above and `docs/METHOD_SELECTION.md`; this establishes one spot route only, so the second complementary route remains a formal release blocker.
 
 ## Celloc PCA repair retry status (2026-11-20 07:11 UTC)
 
