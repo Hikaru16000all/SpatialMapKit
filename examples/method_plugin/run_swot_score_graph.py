@@ -61,6 +61,22 @@ def estimate_peak_working_bytes(n_spots, n_cells, n_features):
     return max(phases.values()), phases
 
 
+def validate_expected_axes(preflight, expected_axes):
+    actual_names = {
+        "spatial_units": "spatial_units",
+        "reference_cells": "reference_cells",
+        "shared_features": "shared_features",
+    }
+    mismatches = {
+        key: {"expected": int(value), "actual": int(preflight[actual_names[key]])}
+        for key, value in expected_axes.items()
+        if value is not None and key in actual_names
+        and int(value) != int(preflight[actual_names[key]])
+    }
+    if mismatches:
+        raise ValueError(f"frozen input axis sizes changed: {mismatches}")
+
+
 def read_inputs(spatial_path, reference_path, annotation_h5ad=None,
                 annotation_column="CellType"):
     spatial = ad.read_h5ad(spatial_path, backed="r")
@@ -146,6 +162,9 @@ def main():
                         help="full commit ID for an immutable source snapshot executed outside its Git worktree")
     parser.add_argument("--output-root", required=True, type=Path)
     parser.add_argument("--memory-gib", type=float, default=16)
+    parser.add_argument("--expected-spatial-units", type=int)
+    parser.add_argument("--expected-reference-cells", type=int)
+    parser.add_argument("--expected-shared-features", type=int)
     parser.add_argument("--inspect", action="store_true",
                         help="validate inputs and estimate memory without running SWOT")
     args = parser.parse_args()
@@ -157,6 +176,11 @@ def main():
         raise SystemExit("both spatial and reference H5AD inputs must exist")
     spatial, reference, features, xy, preflight = read_inputs(
         args.spatial, args.reference, args.annotation_h5ad, args.annotation_column)
+    validate_expected_axes(preflight, {
+        "spatial_units": args.expected_spatial_units,
+        "reference_cells": args.expected_reference_cells,
+        "shared_features": args.expected_shared_features,
+    })
     preflight["memory_budget_bytes"] = int(args.memory_gib * 1024**3)
     if preflight["estimated_working_bytes"] > preflight["memory_budget_bytes"]:
         raise SystemExit("preflight estimate exceeds declared memory budget")

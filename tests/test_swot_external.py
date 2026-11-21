@@ -7,6 +7,7 @@ from examples.method_plugin.run_swot_score_graph import (
     estimate_peak_working_bytes,
     git_identity,
     read_inputs,
+    validate_expected_axes,
 )
 
 
@@ -74,3 +75,15 @@ def test_swot_manifest_accepts_the_commit_of_an_immutable_snapshot():
     assert git_identity(commit) == (commit, False)
     with pytest.raises(ValueError, match="full lowercase Git commit ID"):
         git_identity("not-a-commit")
+
+
+def test_swot_preflight_rejects_changes_to_frozen_axis_sizes():
+    preflight = {"spatial_units": 1991, "reference_cells": 73260, "shared_features": 7768}
+
+    validate_expected_axes(preflight, {
+        "spatial_units": 1991,
+        "reference_cells": 73260,
+        "shared_features": 7768,
+    })
+    with pytest.raises(ValueError, match="frozen input axis sizes changed"):
+        validate_expected_axes(preflight, {"shared_features": 9814})

@@ -3,10 +3,14 @@
   "reference": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/mapping_inputs/reference_training.h5ad",
   "annotation_h5ad": "/data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
   "annotation_column": "CellType",
+  "expected_spatial_units": 1991,
+  "expected_reference_cells": 73260,
+  "expected_shared_features": 7768,
   "output": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_swot_v1",
   "memory_gib": 160,
-  "disk_gib": 128,
+  "disk_gib": 512,
   "threads": 8,
   "timeout_seconds": 86400,
-  "max_output_gib": 128
+  "max_output_gib": 128,
+  "upstream_source_commit": "cb364d2e3716bea606b79ff2ea54f0a07a3db477"
 }
