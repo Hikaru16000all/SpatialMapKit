@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import zipfile
 
 import anndata as ad
 import numpy as np
@@ -415,9 +416,25 @@ def test_native_score_graph_inspection_counts_capacity_expanded_edges(tmp_path):
                           "timeout_seconds": 60})
     path.write_text(json.dumps(config))
 
-    inspection = inspect_run(load_config(path))
+    loaded = load_config(path)
+    inspection = inspect_run(loaded)
     assert inspection["score_graph_edge_count"] == 6
     assert inspection["expanded_assignment_edges"] == 9
+    with zipfile.ZipFile(tmp_path / "score_graph/edges.npz") as archive:
+        edge_bytes = sum(item.file_size for item in archive.infolist())
+    storage = [matrix_storage(loaded[key]) for key in ("spatial", "reference")]
+    spatial_count = storage[0]["shape"][0]
+    reference_count = storage[1]["shape"][0]
+    expected = (sum(item["working_bytes"] for item in storage) + edge_bytes
+        + 6 * 32 + 9 * 160 + (spatial_count + reference_count) * 512
+        + 2 * 1024**3)
+    for paired_path in loaded.get("paired_modalities", {}).values():
+        paired_storage = matrix_storage(paired_path)
+        _, columns = paired_storage["shape"]
+        selected = sum(loaded["capacities"])
+        expected += (paired_storage["working_bytes"]
+                     + min(paired_storage["stored_entries"], selected * columns) * 32)
+    assert inspection["estimated_working_bytes"] == expected
     assert inspection["estimated_working_bytes"] < 8 * 1024**3
 
 
