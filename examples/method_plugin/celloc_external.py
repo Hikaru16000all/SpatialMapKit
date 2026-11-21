@@ -104,6 +104,22 @@ def read_capacity_source(path, source_column="capacity_source"):
     return sources[0]
 
 
+def resolve_config_input_paths(config, config_path):
+    """Resolve optional input paths against a portable config's input root."""
+    resolved = dict(config)
+    input_root_value = resolved.get("input_root")
+    if input_root_value is None:
+        return resolved
+    input_root = Path(input_root_value).expanduser()
+    if not input_root.is_absolute():
+        input_root = Path(config_path).resolve().parent / input_root
+    input_root = input_root.resolve()
+    for key in ("spatial", "reference", "capacities", "paired_rna"):
+        value = Path(resolved[key]).expanduser()
+        resolved[key] = str((value if value.is_absolute() else input_root / value).resolve())
+    return resolved
+
+
 def estimate_working_bytes(n_spatial, n_reference, n_features,
                            spatial_storage_bytes=0, reference_storage_bytes=0):
     """Conservative source-operation peak estimate; this is not measured RSS."""
@@ -564,7 +580,8 @@ def main():
         if args.worker_config or any(value is not None for value in (
                 args.spatial, args.reference, args.capacities, args.output)):
             parser.error("--config cannot be combined with worker or individual input arguments")
-        config = json.loads(args.config.read_text(encoding="utf-8"))
+        config = resolve_config_input_paths(
+            json.loads(args.config.read_text(encoding="utf-8")), args.config)
         if args.preflight_only:
             budget = Budget(**config["producer_budget"])
             result = inspect_inputs(config["spatial"], config["reference"], config["capacities"],

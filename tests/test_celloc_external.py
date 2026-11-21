@@ -21,6 +21,7 @@ from examples.method_plugin.celloc_external import (
     export_score_graph,
     inspect_inputs,
     load_capacities,
+    resolve_config_input_paths,
     validate_paired_rna_axes,
 )
 from spatialmapkit.errors import ResourceLimit
@@ -30,6 +31,39 @@ from spatialmapkit.score_io import read_score_graph
 
 
 class CellocExternalTests(unittest.TestCase):
+    def test_portable_config_resolves_relative_inputs_from_replaceable_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "examples" / "celloc.json"
+            config_path.parent.mkdir()
+            config = {
+                "input_root": "../../dataset-root",
+                "spatial": "inputs/spatial.h5ad",
+                "reference": "inputs/reference.h5ad",
+                "capacities": "inputs/capacity.csv",
+                "paired_rna": "inputs/paired-rna.h5ad",
+                "output": "/runs/celloc",
+            }
+
+            resolved = resolve_config_input_paths(config, config_path)
+
+            root = (config_path.parent / "../../dataset-root").resolve()
+            for key, filename in (("spatial", "spatial.h5ad"),
+                                  ("reference", "reference.h5ad"),
+                                  ("capacities", "capacity.csv"),
+                                  ("paired_rna", "paired-rna.h5ad")):
+                self.assertEqual(resolved[key], str((root / "inputs" / filename).resolve()))
+            self.assertEqual(resolved["output"], config["output"])
+            self.assertEqual(config["spatial"], "inputs/spatial.h5ad")
+
+    def test_published_portable_example_uses_relative_dataset_inputs(self):
+        path = ROOT / "examples/method_plugin/celloc_spot_capacity.example.json"
+        config = json.loads(path.read_text(encoding="utf-8"))
+        resolved = resolve_config_input_paths(config, path)
+        root = Path(config["input_root"]).resolve()
+        for key in ("spatial", "reference", "capacities", "paired_rna"):
+            self.assertFalse(Path(config[key]).is_absolute())
+            self.assertEqual(resolved[key], str((root / config[key]).resolve()))
+
     def test_supervisor_record_updates_existing_producer_report(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             report_path = Path(temporary_directory) / "producer_report.json"
@@ -45,7 +79,7 @@ class CellocExternalTests(unittest.TestCase):
         path = ROOT / "examples/benchmark/dbitplus_spot_rna_holdout_celloc_v1.json"
         config = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(config["producer_budget"], {
-            "memory_gib": 384, "disk_gib": 48, "threads": 16,
+            "memory_gib": 384, "disk_gib": 48, "threads": 24,
             "timeout_seconds": 172800, "max_output_gib": 32})
         self.assertEqual(config["mapping_budget"], {
             "memory_gib": 64, "disk_gib": 24, "threads": 4,

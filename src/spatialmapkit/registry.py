@@ -725,6 +725,7 @@ def method_catalog():
                 "upstream_source_commit": "d0f2e06ffc9783f785c769a1be8ae9fe1fa346ef",
                 "adapter": "examples/method_plugin/celloc_external.py",
                 "producer_config": "examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1.json",
+                "portable_example_config": "examples/method_plugin/celloc_spot_capacity.example.json",
                 "environment_lock": "environments/celloc-linux-py39.lock",
                 "successful_mapping_budget": {"threads": 4, "memory_gib": 192,
                     "timeout_seconds": 86400},
