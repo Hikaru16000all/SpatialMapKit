@@ -62,6 +62,33 @@ def test_swot_is_visible_as_an_unqualified_external_candidate():
     assert "no independent identity" in " ".join(swot["limitations"])
 
 
+def test_qualified_celloc_route_is_discoverable_with_case_limits_and_workflow_assets():
+    catalog = list_methods()
+    candidates = {item["id"]: item for item in catalog["external_method_candidates"]}
+    celloc = candidates["Celloc"]
+    assert celloc["status"] == "qualified_case_specific_external_route"
+    assert celloc["qualification"] == "qualified_case_specific_measured_rna_recovery"
+    assert celloc["task"] == "spot_capacity"
+    assert celloc["supported_route"] == "native_score_graph"
+    assert celloc["can_execute_from_core_config"] is False
+    assert celloc["recommended"] is False
+    assert celloc["license"] == "MIT"
+    assert celloc["adapter"] == "examples/method_plugin/celloc_external.py"
+    assert celloc["producer_config"] == (
+        "examples/benchmark/dbitplus_spot_rna_holdout_celloc_pca_retry1.json")
+    assert celloc["environment_lock"] == "environments/celloc-linux-py39.lock"
+    assert celloc["successful_mapping_budget"] == {
+        "threads": 4, "memory_gib": 192, "timeout_seconds": 86400}
+    assert celloc["resource_evidence"]["mapping_sampled_peak_tree_rss_bytes"] == 172289798144
+    assert celloc["case_evidence"]["common_defined_features"] == 1867
+    assert celloc["case_evidence"]["mean_pearson"] == 0.013228
+    assert celloc["case_evidence"]["query_bootstrap_95_interval"] == [0.009341, 0.017867]
+    assert "not cell identity accuracy" in celloc["case_evidence"]["claim"]
+    assert any("64-GiB and 96-GiB" in item for item in celloc["limitations"])
+    assert catalog["qualification_legend"]["qualified_case_specific_external_route"].startswith(
+        "A pinned external producer")
+
+
 def test_simo_and_spatrio_source_review_candidates_are_visible_but_ineligible():
     catalog = list_methods()
     candidates = {item["id"]: item for item in catalog["external_method_candidates"]}
