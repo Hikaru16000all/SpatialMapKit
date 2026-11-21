@@ -17,6 +17,8 @@ suppressPackageStartupMessages({
   library(clue)
   library(jsonlite)
 })
+bridge_path <- sub("^--file=", "", grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)[[1L]])
+source(file.path(dirname(normalizePath(bridge_path, mustWork = TRUE)), "cellmap_seed_genes.R"))
 set.seed(20261121)
 
 read_ids <- function(name) {
@@ -85,7 +87,7 @@ if (!identical(sort(Cells(sc.obj)), sort(reference_ids))) {
   stop("CellMap preprocessing filtered or reordered the frozen full reference pool")
 }
 avg.expr.ref <- AverageExpression(sc.obj, assay = "SCT", verbose = FALSE)$SCT
-seed.genes <- CellMap::identSeedGenes(avg.expr.ref, factor.size = 0.1, count = 10)
+seed.genes <- cellmap_ident_seed_genes(avg.expr.ref, factor.size = 0.1, count = 10)
 ref.data <- as.matrix(GetAssayData(sc.obj, assay = "SCT", slot = "data"))
 ref.markers <- CellMap::searchMarkersByCorr(ref.data, seed.genes, scale.data = TRUE,
                                              p.cut = 0.1, seed.num = 10, n.workers = workers)
