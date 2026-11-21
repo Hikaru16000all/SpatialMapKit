@@ -88,7 +88,7 @@ if (!identical(sort(Cells(sc.obj)), sort(reference_ids))) {
 }
 avg.expr.ref <- AverageExpression(sc.obj, assay = "SCT", verbose = FALSE)$SCT
 seed.genes <- cellmap_ident_seed_genes(avg.expr.ref, factor.size = 0.1, count = 10)
-ref.data <- as.matrix(GetAssayData(sc.obj, assay = "SCT", slot = "data"))
+ref.data <- as.matrix(GetAssayData(sc.obj, assay = "SCT", layer = "data"))
 ref.markers <- CellMap::searchMarkersByCorr(ref.data, seed.genes, scale.data = TRUE,
                                              p.cut = 0.1, seed.num = 10, n.workers = workers)
 markers <- CellMap::buildSigMatrix(ref.markers, avg.expr.ref, min.size = 10, max.size = 200)
@@ -109,10 +109,10 @@ cellmap_get_interdata <- function(sc.obj, st.obj, markers) {
   anchors <- FindTransferAnchors(reference = sc.obj, query = st.obj,
                                  features = transfer_features, reduction = "cca")
   transferred <- TransferData(anchorset = anchors, refdata =
-    GetAssayData(sc.obj, assay = "RNA", slot = "data")[transfer_features, , drop = FALSE],
+    GetAssayData(sc.obj, assay = "RNA", layer = "data")[transfer_features, , drop = FALSE],
     weight.reduction = "cca")
-  transferred_data <- GetAssayData(transferred, slot = "data")[transfer_features, , drop = FALSE]
-  reference_data <- GetAssayData(sc.obj, assay = "RNA", slot = "data")[transfer_features, , drop = FALSE]
+  transferred_data <- GetAssayData(transferred, layer = "data")[transfer_features, , drop = FALSE]
+  reference_data <- GetAssayData(sc.obj, assay = "RNA", layer = "data")[transfer_features, , drop = FALSE]
   if (!identical(colnames(transferred_data), spot_ids) || !identical(colnames(reference_data), cell_ids)) {
     stop("CellMap transfer changed the frozen spot or reference order")
   }
@@ -121,7 +121,7 @@ cellmap_get_interdata <- function(sc.obj, st.obj, markers) {
   rownames(combined_meta) <- c(spot_ids, cell_ids)
   integrated <- CreateSeuratObject(counts = combined_data, assay = "integrate",
                                    meta.data = combined_meta)
-  integrated <- SetAssayData(integrated, assay = "integrate", slot = "data",
+  integrated <- SetAssayData(integrated, assay = "integrate", layer = "data",
                              new.data = combined_data)
   integrated <- ScaleData(integrated, features = rownames(combined_data), verbose = FALSE)
   integrated <- RunPCA(integrated, features = rownames(combined_data), verbose = FALSE)
@@ -146,8 +146,8 @@ pred <- CellMap::trainModel(st.obj, sc.obj, near_cells, markers, n.workers = wor
 spot_clusters <- setNames(as.character(st.obj$seurat_clusters), Cells(st.obj))
 predicted_clusters <- setNames(as.character(pred$prediction$cluster), pred$prediction$cell)
 genes <- intersect(rownames(st.obj), markers)
-sc_data <- GetAssayData(sc.obj, assay = "SCT", slot = "data")[genes, , drop = FALSE]
-st_data <- GetAssayData(st.obj, assay = "SCT", slot = "data")[genes, , drop = FALSE]
+sc_data <- GetAssayData(sc.obj, assay = "SCT", layer = "data")[genes, , drop = FALSE]
+st_data <- GetAssayData(st.obj, assay = "SCT", layer = "data")[genes, , drop = FALSE]
 positive_capacity_spots <- spatial_ids[capacities[spatial_ids] > 0]
 cluster_ids <- unique(spot_clusters[positive_capacity_spots])
 similarities <- list()
