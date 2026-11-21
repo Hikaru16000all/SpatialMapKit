@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "mapping": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_pca_retry1/mapping_mem96/mapping.json",
+  "prediction": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_pca_retry1/mapping_mem96/transferred_rna.h5ad",
+  "query_manifest": "/data/linzishu/spatialmapkit/outputs/gse308167_dbitplus_gsm9239734_rna_holdout_v2/manifest.json",
+  "reference_modality": "/data/linzishu/spatialmapkit/data/gse308167_dbitplus_gsm9239734_v1/reference/sc.h5ad",
+  "observed": "/data/linzishu/spatialmapkit/outputs/dbitplus_rna_feature_holdout_v3/evaluator_only/spatial_heldout_features.h5ad",
+  "modality": "rna",
+  "evidence": "heldout_features",
+  "seed": 20261119,
+  "replicates": 99,
+  "bootstrap_replicates": 999,
+  "bootstrap_seed": 20261120,
+  "block_features": 64,
+  "memory_mib": 4096,
+  "output": "/data/linzishu/spatialmapkit/outputs/dbitplus_spot_rna_holdout_celloc_pca_retry1/null_evaluation_mem96",
+  "budget": {
+    "memory_gib": 8,
+    "disk_gib": 3,
+    "threads": 4,
+    "timeout_seconds": 43200,
+    "max_output_gib": 2
+  }
+}
