@@ -1,5 +1,9 @@
 # Current implementation status
 
+### Live SWOT CPU/I/O checkpoint (2026-11-22 08:18:58 UTC)
+
+Supervisor PID 32270 and worker PID 32406 remained live. Worker elapsed time was 16:34:56, cumulative CPU time 16:37:36 and RSS 129,771,572 KiB (about 123.8 GiB), below the 160-GiB cap. Host MemAvailable was 297,863,464 KiB (about 284.0 GiB), below the 384-GiB mapping gate; swap remained full. Across a 30-second sample, worker CPU time increased by 27 seconds while its process I/O counters did not change. The log still ends at `Computing transport plan ......`, so the transport calculation is active without recent log or file-I/O progress; this does not establish a completion-time estimate. Preserve the single run under its original 24-hour cap and wait for its supervised terminal record before deciding the scientific route.
+
 ### Live SWOT execution checkpoint (2026-11-22 08:07:40 UTC)
 
 Supervisor PID 32270 and worker PID 32406 remain live. The worker has elapsed 16:23:37, accumulated 16:29:40 CPU time and currently uses 96,039,236 KiB RSS (about 91.6 GiB), within the 160-GiB cap. Host MemAvailable is 352,803,628 KiB (about 336.5 GiB), higher than the 07:45 sample but still below the 384-GiB exact-capacity mapping gate; swap remains full. The worker log still ends at `Computing transport plan ......`; no score graph or supervisor terminal record exists. Its 24-hour cap ends near 2026-11-22 15:44 UTC. Retain this single run and start mapping only after producer success plus a fresh passing resource check.
