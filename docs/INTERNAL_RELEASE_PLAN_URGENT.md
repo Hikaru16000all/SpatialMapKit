@@ -4,6 +4,8 @@
 
 This checkpoint supersedes the older candidate queue and dated host snapshots below. The release contract remains `docs/REQUIREMENTS.md`; current decisions and evidence are in `docs/ACCEPTANCE_MATRIX_20261118.md` and `docs/IMPLEMENTATION_STATUS.md`.
 
+**Live refresh (2026-11-22 07:27:52 UTC):** The same producer remains live at elapsed 15:43:50, cumulative CPU 16:04:58 and RSS 131.4 GiB under its 160-GiB cap; sampled state is Dl at wait_iff_congested. MemAvailable is about 310.8 GiB, below the 384-GiB mapping gate, and swap is full. The log and D_cell.csv remain unchanged since their recorded times, and no terminal supervisor/failure record exists. Keep the same supervised run; proceed only after success and a fresh resource-gate pass.
+
 **Live refresh (2026-11-22 07:23:38 UTC):** Worker PID 32406 remains alive under supervisor PID 32270, elapsed 15:39:35, cumulative CPU 16:02:55, RSS 128.5 GiB, and sampled state D at wait_iff_congested. The submitted snapshot and 1,369-byte worker log exist beside the output directory; supervisor/failure records are absent. The log is still at “Computing transport plan ......” and D_cell.csv has not changed since 2026-11-21 21:36 UTC. MemAvailable is about 313.8 GiB, below the 384-GiB mapping gate; swap is full. Preserve this bounded run; proceed only after supervisor success and a fresh resource-gate pass.
 
 **Frozen-run diagnostic (observed 2026-11-22 07:27 UTC):** The upstream log reports four Leiden spatial clusters versus 44 reference cell types and suggests raising resolu_cluster. Do not alter the active frozen run; preserve this warning in the scientific review and judge the candidate only against the preregistered mapping and RNA-recovery gates.
