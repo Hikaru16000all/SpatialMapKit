@@ -1,12 +1,12 @@
 # SpatialMapKit 0.1.0 Internal Release Acceptance Matrix
 
-Updated 2026-11-22 08:53 China Standard Time. This matrix binds the mandatory requirements in `REQUIREMENTS.md` to current direct evidence and names the remaining action or blocker. Status applies to the complete release, not only the documented capability.
+Updated 2026-11-22 09:00 China Standard Time. This matrix binds the mandatory requirements in `REQUIREMENTS.md` to current direct evidence and names the remaining action or blocker. Status applies to the complete release, not only the documented capability.
 
 The dated development-state snapshot and resume procedure are preserved in [`DEVELOPMENT_STATE_CLOSEOUT_20261121.md`](DEVELOPMENT_STATE_CLOSEOUT_20261121.md). Current route status is updated in this matrix, [`METHOD_SELECTION.md`](METHOD_SELECTION.md) and [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md). None of these progress reports is release acceptance.
 
 ### Live SWOT execution checkpoint
 
-At 2026-11-22 00:53 UTC, supervisor PID 32270 and worker PID 32406 were alive. The worker had run for 9:09:17, accumulated 10:11:23 CPU time, and remained in native transport-plan computation. Its RSS was 124,582,908 KiB, high-water RSS 137,972,176 KiB, process swap zero, and thread count 22. The worker log still ended at `Computing transport plan`; no score graph, supervisor success record or failure record was present. `/data` had 3.4 TiB free. Host `MemAvailable` was 380,797,026,304 bytes, about 354.7 GiB, below the 384-GiB mapping gate; host swap was fully used at 214,748,360,704 bytes. Preserve the existing supervised producer and do not start mapping until the producer succeeds and a fresh resource check passes. This checkpoint supersedes the older live-resource snapshot in the route row below.
+At 2026-11-22 01:00 UTC, supervisor PID 32270 and worker PID 32406 were alive. The worker had run for 9:16:35, accumulated 10:18:40 CPU time, and remained in native transport-plan computation. Its RSS was 124,749,856 KiB, high-water RSS 137,972,176 KiB, process swap zero, and thread count 22. The worker log still ended at `Computing transport plan`; the score-graph directory and supervisor success and failure records were absent. Host `MemAvailable` was 380,292,288,512 bytes, about 354.2 GiB, below the 384-GiB mapping gate; host swap was fully used at 214,748,360,704 bytes. Preserve the existing supervised producer and do not start mapping until the producer succeeds and a fresh resource check passes. The targeted `tests/test_swot_external.py` run passed 7/7 on 2026-11-22, including annotation/frozen-axis checks, duplicate-submission refusal, and failure-record retention after a simulated memory over-limit. Test additions are in commit `d07f939`. This checkpoint supersedes the older live-resource snapshot in the route row below.
 
 | Requirement | Status | Direct evidence and scope | Remaining action / blocker |
 |---|---|---|---|
