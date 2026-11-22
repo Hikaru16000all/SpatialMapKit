@@ -154,3 +154,7 @@ On source commit `4e8899e`, `uv run --no-project --python 3.13 --with-editable .
 ## Closure rule
 
 A completed environment, producer run, mapping, or transfer audit closes only its named row and scope. `spot_capacity` complementarity remains a mandatory blocker. Spatial-protein evidence meets the minimum case requirement only in the narrow A02677B5 scope above; it does not qualify a method or satisfy any broader independent-source claim. Until every mandatory row is closed, keep the package on a development version and do not create an internal release tag.
+
+### Current-source SWOT adapter fault-path validation (2026-11-22)
+
+On source commit `0524602`, the focused `tests/test_swot_external.py` suite passed all 7 tests using an isolated Python 3.13 `uv` environment. It covers exact annotation/reference ID alignment and rejection of a mismatched axis, frozen input-axis checks, rejection of duplicate supervisor submissions, and termination with retained supervisor/failure records after the worker exceeds its declared RSS budget. The first invocation failed during collection because the temporary environment omitted the repository root from `PYTHONPATH`; rerunning the same suite with the repository root explicitly on `PYTHONPATH` passed. This closes only the adapter and supervisor fault-path checks. It does not establish SWOT producer completion or scientific qualification.
