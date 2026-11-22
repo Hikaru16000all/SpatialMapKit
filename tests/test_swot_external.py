@@ -1,7 +1,13 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
 import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
+
+from examples.method_plugin import run_swot_score_graph as swot
 
 from examples.method_plugin.run_swot_score_graph import (
     estimate_peak_working_bytes,
@@ -87,3 +93,84 @@ def test_swot_preflight_rejects_changes_to_frozen_axis_sizes():
     })
     with pytest.raises(ValueError, match="frozen input axis sizes changed"):
         validate_expected_axes(preflight, {"shared_features": 9814})
+
+
+def _supervisor_config(tmp_path):
+    return {
+        "output": str(tmp_path / "producer"),
+        "memory_gib": 160,
+        "disk_gib": 1,
+        "threads": 8,
+        "timeout_seconds": 86400,
+        "max_output_gib": 128,
+        "spatial": str(tmp_path / "spatial.h5ad"),
+        "reference": str(tmp_path / "reference.h5ad"),
+        "annotation_h5ad": str(tmp_path / "annotations.h5ad"),
+        "annotation_column": "CellType",
+        "adapter_source_commit": "a" * 40,
+        "expected_spatial_units": 2,
+        "expected_reference_cells": 2,
+        "expected_shared_features": 2,
+    }
+
+
+def test_swot_supervisor_refuses_duplicate_submission_artifacts(tmp_path):
+    config = _supervisor_config(tmp_path)
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    Path(config["output"]).with_name("producer.worker.log").touch()
+
+    with pytest.raises(FileExistsError, match="refusing duplicate submission"):
+        swot.supervise(config_path)
+
+
+def test_swot_supervisor_records_failure_when_worker_exceeds_memory(tmp_path, monkeypatch):
+    config = _supervisor_config(tmp_path)
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    process_state = SimpleNamespace(killed=False)
+
+    class FakeProcess:
+        pid = 12345
+
+        def poll(self):
+            return None
+
+        def wait(self):
+            return -9
+
+    class FakePsutilProcess:
+        def __init__(self, pid=None):
+            self.affinity = list(range(16))
+
+        def cpu_affinity(self, cpus=None):
+            if cpus is not None:
+                self.affinity = list(cpus)
+            return list(self.affinity)
+
+        def children(self, recursive=False):
+            return []
+
+        def memory_info(self):
+            return SimpleNamespace(rss=161 * 1024**3)
+
+        def kill(self):
+            process_state.killed = True
+
+    monkeypatch.setattr(swot.psutil, "Process", FakePsutilProcess)
+    monkeypatch.setattr(swot.psutil, "virtual_memory",
+                        lambda: SimpleNamespace(available=400 * 1024**3))
+    monkeypatch.setattr(swot.shutil, "disk_usage",
+                        lambda path: SimpleNamespace(free=2 * 1024**3))
+    monkeypatch.setattr(swot.subprocess, "Popen", lambda *args, **kwargs: FakeProcess())
+
+    with pytest.raises(RuntimeError, match="process-tree RSS exceeded declared memory budget"):
+        swot.supervise(config_path)
+
+    output = Path(config["output"])
+    failure = json.loads(output.with_name("producer.failure.json").read_text(encoding="utf-8"))
+    supervisor = json.loads(output.with_name("producer.supervisor.json").read_text(encoding="utf-8"))
+    assert process_state.killed
+    assert failure["status"] == "failed"
+    assert failure["reason"] == "process-tree RSS exceeded declared memory budget"
+    assert supervisor["sampled_peak_tree_rss_bytes"] > 160 * 1024**3
