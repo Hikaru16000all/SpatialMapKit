@@ -4,6 +4,8 @@
 
 This checkpoint supersedes the older candidate queue and dated host snapshots below. The release contract remains `docs/REQUIREMENTS.md`; current decisions and evidence are in `docs/ACCEPTANCE_MATRIX_20261118.md` and `docs/IMPLEMENTATION_STATUS.md`.
 
+**Host resource sample (2026-11-22 07:45:58 UTC):** Four vmstat intervals showed 0% CPU idle, 0% I/O wait, 78–83 runnable tasks and 2–3 blocked tasks; swap stayed full with no swap-in/out. MemAvailable was about 319.9 GiB, below the 384-GiB mapping gate. SWOT supervisor/worker remained live, worker at elapsed 16:02:00, cumulative CPU 16:16:11, RSS 115.8 GiB and state Rl at sample end. This confirms host CPU contention but does not identify the cause of prior kernel waits. Continue the same bounded producer; do not overlap mapping.
+
 **Live refresh (2026-11-22 07:42:32 UTC):** Worker PID 32406 remains live under supervisor 32270 at elapsed 15:58:29, CPU time 16:15:36, RSS 109.6 GiB and sampled state Dl at wait_iff_congested. MemAvailable is about 328.4 GiB, below the 384-GiB mapping gate; swap is full. The log, D_cell.csv and terminal-record state are unchanged. Keep the existing producer and proceed only after successful supervisor completion and a fresh resource-gate pass.
 
 **Live refresh (2026-11-22 07:34:02 UTC):** The same producer remains live at elapsed 15:50:00, cumulative CPU 16:08:30, RSS 101.4 GiB, and sampled Rl state. MemAvailable recovered to about 341.0 GiB but remains below the 384-GiB mapping gate; swap remains full. RSS and available memory each shifted by about 30 GiB since 07:27:52, while the log and D_cell.csv remain unchanged and no supervisor/failure record exists. Preserve the same run; proceed only after successful terminal evidence and a fresh resource-gate pass.
