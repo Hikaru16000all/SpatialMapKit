@@ -1,6 +1,6 @@
 # SpatialMapKit
 
-Development-stage toolkit for unique reference-cell mapping and auditable paired-modality transfer. **Not yet a complete or validated first release.** Full agreed scope and pending acceptance evidence are tracked in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+Internal 0.1.0 release candidate for unique reference-cell mapping and auditable paired-modality transfer. Release acceptance is in progress; the agreed scope and remaining evidence are tracked in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and [docs/ACCEPTANCE_MATRIX_20261118.md](docs/ACCEPTANCE_MATRIX_20261118.md).
 
 ## Working core
 
@@ -17,7 +17,7 @@ For task selection, the bundled cell and spot examples, user-supplied data, job 
 - Resource estimation before matrix loading; sampled worker-tree memory and timeout enforcement.
 - Independent identity evaluation with partial-truth coverage; constant feature correlations remain undefined.
 
-Pearson and cosine are transparent reference comparators, **not certified best-performing methods**. Tangram 1.0.4 has an experimental native-training adapter with a disclosed independent unique decoder (see `docs/TANGRAM_ADAPTATION.md`). `methods` and MCP `list_methods` include measured resource evidence for documented runs, each labeled as synthetic scale or engineering-only; these are planning references, not generic guarantees or biological performance recommendations. The fixed-split benchmark campaign and evaluator interfaces are available through the CLI and MCP, while independent-source method qualification, broader segmentation accuracy and release-scale acceptance remain incomplete. A bounded stdio MCP interface and toolkit Skill are implemented; official MCP Python SDK parity and synthetic Codex desktop MCP workflows are documented. A fresh 2026-11-19 app-server check discovered the current Skill and configured MCP tool catalog, but tool invocation from the active desktop conversation remains unverified.
+Tangram on the named M068 case and adapted scVI on the strict Slide-tags split support measured-RNA recovery within those cases. Adapted Celloc supports measured-RNA recovery on the named DBiT-Plus spot-capacity case. These qualifications do not establish cell identity or universal method performance. Pearson and cosine remain transparent comparators. The method catalog reports measured resource evidence for named runs and identifies each evidence scope. The current 0.1.0 candidate retains the platform, paired-modality, evaluation, CLI, Python, MCP and Skill workflows; final package and installation acceptance are in progress. A second complementary spot route is a post-0.1.0 research objective.
 
 ## Run from source
 
