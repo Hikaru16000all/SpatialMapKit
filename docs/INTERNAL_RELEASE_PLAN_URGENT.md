@@ -1,5 +1,9 @@
 # SpatialMapKit 0.1.0 内部正式版：紧急完成计划
 
+## Final closeout (2026-11-23)
+
+The revised internal release is accepted. The second complementary `spot_capacity` route was deferred under the approved scope change; the original scientific thresholds and method qualifications remain intact. Final package acceptance, real-result workflow checks and the `v0.1.0` tag are recorded in [`RELEASE_ACCEPTANCE_0.1.0.md`](RELEASE_ACCEPTANCE_0.1.0.md). The dated checkpoint and execution notes below are historical evidence and do not describe current release status.
+
 ## Current verifiable checkpoint (2026-11-22 15:45 UTC)
 
 This checkpoint supersedes the older candidate queue and dated host snapshots below. The release contract remains `docs/REQUIREMENTS.md`; current decisions and evidence are in `docs/ACCEPTANCE_MATRIX_20261118.md` and `docs/IMPLEMENTATION_STATUS.md`.

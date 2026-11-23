@@ -1,12 +1,12 @@
 # SpatialMapKit
 
-Internal 0.1.0 release candidate for unique reference-cell mapping and auditable paired-modality transfer. Release acceptance is in progress; the agreed scope and remaining evidence are tracked in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and [docs/ACCEPTANCE_MATRIX_20261118.md](docs/ACCEPTANCE_MATRIX_20261118.md).
+SpatialMapKit 0.1.0 is the internally accepted release for unique reference-cell mapping and auditable paired-modality transfer. The accepted scope and evidence are recorded in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md), the [release acceptance report](docs/RELEASE_ACCEPTANCE_0.1.0.md), and the [acceptance matrix](docs/ACCEPTANCE_MATRIX_20261118.md).
 
 ## Working core
 
 Method candidates and the evidence required before recommendation are tracked in [docs/METHOD_SELECTION.md](docs/METHOD_SELECTION.md).
 
-Current evidence boundaries and unresolved use limitations are summarized in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md). The report is an interim internal snapshot, not a release acceptance statement.
+Current evidence boundaries and unresolved use limitations are summarized in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 
 For task selection, the bundled cell and spot examples, user-supplied data, job handling and result interpretation, see the [user guide](docs/USER_GUIDE.md). Method integration is covered by the [developer guide](docs/METHOD_DEVELOPER_GUIDE.md).
 
@@ -17,7 +17,7 @@ For task selection, the bundled cell and spot examples, user-supplied data, job 
 - Resource estimation before matrix loading; sampled worker-tree memory and timeout enforcement.
 - Independent identity evaluation with partial-truth coverage; constant feature correlations remain undefined.
 
-Tangram on the named M068 case and adapted scVI on the strict Slide-tags split support measured-RNA recovery within those cases. Adapted Celloc supports measured-RNA recovery on the named DBiT-Plus spot-capacity case. These qualifications do not establish cell identity or universal method performance. Pearson and cosine remain transparent comparators. The method catalog reports measured resource evidence for named runs and identifies each evidence scope. The current 0.1.0 candidate retains the platform, paired-modality, evaluation, CLI, Python, MCP and Skill workflows; final package and installation acceptance are in progress. A second complementary spot route is a post-0.1.0 research objective.
+Tangram on the named M068 case and adapted scVI on the strict Slide-tags split support measured-RNA recovery within those cases. Adapted Celloc supports measured-RNA recovery on the named DBiT-Plus spot-capacity case. These qualifications do not establish cell identity or universal method performance. Pearson and cosine remain transparent comparators. The method catalog reports measured resource evidence for named runs and identifies each evidence scope. The 0.1.0 release retains the verified platform, paired-modality, evaluation, CLI, Python, MCP and Skill workflows. A second complementary spot route remains a post-0.1.0 research objective.
 
 ## Run from source
 
