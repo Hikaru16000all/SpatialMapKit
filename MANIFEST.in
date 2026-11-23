@@ -1,5 +1,6 @@
 include README.md
 recursive-include docs *.md
+include docs/RELEASE_MANIFEST_0.1.0.json
 recursive-include environments *.in *.lock *.txt
 recursive-include examples/user_data *.json *.csv
 recursive-include examples/method_plugin *.py *.json *.R
