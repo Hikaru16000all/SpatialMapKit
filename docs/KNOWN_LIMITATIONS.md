@@ -1,6 +1,6 @@
 # SpatialMapKit known limitations
 
-Status: internal release-candidate limits, updated 2026-11-23. The package remains at `0.1.0.dev1` while final 0.1.0 packaging and acceptance proceed. A second complementary spot route is deferred beyond 0.1.0 under the approved scope revision in [requirements](REQUIREMENTS.md); scientific results and method qualifications are unchanged.
+Status: internal 0.1.0 release limits, updated 2026-11-23. The approved scope revision defers a second complementary spot route beyond 0.1.0; scientific results and method qualifications are unchanged. This report records the bounded evidence and limitations delivered with the internal release.
 
 ## Scientific interpretation
 
@@ -26,7 +26,7 @@ Status: internal release-candidate limits, updated 2026-11-23. The package remai
 
 - Package-level CLI, Python and MCP checks cover pinned engineering environments and bounded workflows. The active Codex desktop session previously served stale dynamic method and platform catalogs. Fresh-session catalog refresh and Skill discovery remain unverified. See [Codex host setup](CODEX_HOST_SETUP.md) and the [SpatialMapKit Skill](../skills/spatialmapkit/SKILL.md).
 - Synthetic examples establish interface behavior, not biological eligibility. The user guide now documents a real M068 cell-level flow and a source-capacity DBiT-Plus spot case, but a clean end-to-end workflow on a fully admitted real dataset remains outstanding. The external Tangram developer example proves score-graph integration and evaluator separation, not biological method validity.
-- The package version remains `0.1.0.dev1`; final acceptance, release artifacts and the `0.1.0` tag remain open. Public distribution remains outside scope. The second complementary spot route is planned after 0.1.0 rather than listed as a release blocker.
+- The internal 0.1.0 release does not include a second complementary spot route. Public distribution remains outside scope.
 
 ## Acceptance boundary
 
