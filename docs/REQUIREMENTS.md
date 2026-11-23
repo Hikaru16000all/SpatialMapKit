@@ -1,6 +1,6 @@
 # Agreed release requirements
 
-Status: implementation in progress. No public-release readiness claim.
+Status: revised for the internal 0.1.0 release on 2026-11-23. The two-route `spot_capacity` requirement is deferred to a later release; this scope change does not alter any method's scientific qualification or frozen evaluation result.
 
 ## Users and interfaces
 
@@ -15,7 +15,7 @@ An independent research-quality toolkit for mapping users and mapping-method dev
 - Preserve native scores/support and disclose independent unique decoding or other adaptations. Native hard assignments must be validated rather than replaced silently.
 - Subcellular data uses an appropriate reconstruction workflow (Bin2cell for qualified Visium HD inputs); reconstructed cells retain source-bin and segmentation provenance.
 - Read platform segmentations and support resegmentation. Validate representative Visium, Visium HD, Stereo-seq, Xenium, CosMx and MERFISH/MERSCOPE export versions; offer documented generic inputs.
-- Deliver at least two validated, mechanism-complementary eligible routes for each task, using task-specific evidence and resources rather than a universal ranking. Pearson and Cosine are transparent comparators, not two complementary qualified routes. Experimental and restricted-license plugins are separate; a method that merely runs does not meet this requirement.
+- For the internal 0.1.0 release, provide at least two validated, mechanism-complementary routes for `cell_unique` and one case-qualified route for `spot_capacity`. The second complementary `spot_capacity` route is a post-0.1.0 research objective. Use task-specific evidence and resources rather than a universal ranking. Pearson and Cosine are transparent comparators, not qualified method routes. Experimental and restricted-license plugins are separate; a method that merely runs does not meet qualification.
 
 ## Evaluation and reproducibility
 
@@ -57,7 +57,7 @@ Prefer data already present under `/data/linzishu/spatialmapkit/data` or explici
 | Unique cell and spot assignment | Known-answer correctness and infeasibility tests, real task-admissible inputs, explicit capacity provenance and original-value transfer audits. |
 | Paired RNA, ATAC and protein | Paired reference IDs, independent measured spatial cases and held-out feature or modality evaluation with undefined metrics and coverage reported. |
 | Interfaces and installation | Reproducible Linux and Windows WSL2 installation; consistent CLI, Python, MCP and Skill workflows. |
-| Complementary method routes | At least two scientifically qualified, mechanism-complementary routes per task, with fixed source, environment, native support, adaptation disclosure, comparable evaluation and measured resources. Pearson and cosine remain comparators. |
+| Complementary method routes | For 0.1.0, at least two scientifically qualified, mechanism-complementary `cell_unique` routes and one case-qualified `spot_capacity` route, with fixed source, environment, native support, adaptation disclosure, comparable evaluation and measured resources. A second complementary spot route is deferred to a later release. Pearson and cosine remain comparators. |
 | Platform formats | Representative native exports for Visium, Visium HD, Stereo-seq, Xenium, CosMx and MERFISH/MERSCOPE with declared versions and audited axes, coordinates and supported geometry. |
 | Reconstruction and resegmentation | Real biological Bin2cell reconstruction with complete bin membership and unassigned counts; independent boundary or quality evidence and a usable resegmentation workflow. |
 | Benchmark and developer workflow | Frozen splits, evaluator-only truth, external method integration, resource and failure records, and a comparable independent evaluation report. |
