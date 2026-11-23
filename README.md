@@ -1,6 +1,6 @@
 # SpatialMapKit
 
-SpatialMapKit 0.1.0 is the internally accepted release for unique reference-cell mapping and auditable paired-modality transfer. The accepted scope and evidence are recorded in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md), the [release acceptance report](docs/RELEASE_ACCEPTANCE_0.1.0.md), and the [acceptance matrix](docs/ACCEPTANCE_MATRIX_20261118.md).
+SpatialMapKit 0.1.0 is the internally accepted release for unique reference-cell mapping and auditable paired-modality transfer. The accepted scope and evidence are recorded in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md), the [release acceptance report](docs/RELEASE_ACCEPTANCE_0.1.0.md), the [release manifest](docs/RELEASE_MANIFEST_0.1.0.json), and the [acceptance matrix](docs/ACCEPTANCE_MATRIX_20261118.md).
 
 ## Working core
 

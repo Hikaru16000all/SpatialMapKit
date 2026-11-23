@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "distribution": "internal",
+  "package": "spatialmapkit",
+  "version": "0.1.0",
+  "source_tag": "v0.1.0",
+  "build_command": "uv build --out-dir E:\\SpatialMapKit\\acceptance\\release-0.1.0-candidate\\dist-v0.1.0",
+  "artifacts": [
+    {
+      "file": "spatialmapkit-0.1.0-py3-none-any.whl",
+      "type": "wheel"
+    },
+    {
+      "file": "spatialmapkit-0.1.0.tar.gz",
+      "type": "source_distribution"
+    }
+  ],
+  "acceptance_report": "docs/RELEASE_ACCEPTANCE_0.1.0.md",
+  "dependency_locks": {
+    "windows_core": "environments/core-win-py313.lock",
+    "linux_wsl2_core": "environments/core-linux-py312.lock",
+    "linux_wsl2_mcp_client": "environments/mcp-client-linux-py312.lock"
+  },
+  "deferred_research": [
+    "second complementary spot_capacity route"
+  ],
+  "public_upload": false
+}

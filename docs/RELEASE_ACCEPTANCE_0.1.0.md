@@ -10,7 +10,7 @@ The release includes the six platform families and their documented input limits
 
 ## Package and installation checks
 
-The final source commit was built with `uv build` into the release acceptance directory under `E:\SpatialMapKit\acceptance\release-0.1.0-candidate\`. The wheel and sdist both declare version `0.1.0`. Archive inspection confirmed the user and developer guides, platform and method locks, examples, adapters and Skill are present in the source distribution. Neither distribution includes `data/`, `outputs/`, `runtime/` or `jobs/` research contents.
+The source commit identified by `v0.1.0` was built with the command and artifact names in [`RELEASE_MANIFEST_0.1.0.json`](RELEASE_MANIFEST_0.1.0.json), under `E:\SpatialMapKit\acceptance\release-0.1.0-candidate\dist-v0.1.0\`. The wheel and sdist both declare version `0.1.0`. Archive inspection confirmed the user and developer guides, platform and method locks, examples, adapters, Skill, acceptance report and release manifest are present in the source distribution. Neither distribution includes `data/`, `outputs/`, `runtime/` or `jobs/` research contents.
 
 The Windows CPython 3.13.3 environment installed the wheel after syncing `environments/core-win-py313.lock`. The installed CLI printed its help and `uv pip check` found all 24 packages compatible. The Linux WSL2 CPython 3.12.16 environment installed the sdist after syncing `environments/core-linux-py312.lock`; `uv pip check` passed all 15 packages. The WSL2 package import resolved to the installed `site-packages/spatialmapkit` directory and reported version `0.1.0`.
 
