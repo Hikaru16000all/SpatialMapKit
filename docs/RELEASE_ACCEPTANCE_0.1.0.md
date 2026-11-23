@@ -16,6 +16,12 @@ The Windows CPython 3.13.3 environment installed the wheel after syncing `enviro
 
 The official MCP client lock installed MCP SDK 2.3.0 and pytest into the WSL2 acceptance environment. All three checks in `tests/test_mcp_interop.py` passed. They cover tool discovery, Python/CLI/MCP parity, exact spot capacities including a zero-capacity spot, distinct reference assignment, paired original-value transfer, validation failures and MCP path confinement. The test subprocess points at the matching source checkout; installed CLI and Python package resolution were checked separately.
 
+The final installed WSL2 package was also started as an MCP stdio server and called through the official MCP SDK. The client discovered 12 tools, listed methods, inspected the 3 × 12 spot fixture, completed a three-assignment mapping and verified terminal job status. The mapping reported `truth_read=false`.
+
+## Packaged developer workflow
+
+The final sdist's `examples/method_plugin/native_score_graph.py` was extracted from the built archive and run against the bundled synthetic H5ADs, using the installed WSL2 runtime. The installed CLI imported the resulting score graph, completed six unique cell assignments and evaluated them against the separate synthetic identity truth. The assignment stage reported `truth_read=false`; the evaluator reported 6/6 valid identities and accuracy 1.0. This confirms the developer handoff and evaluator separation on a synthetic example only. It does not qualify any biological method.
+
 ## Existing real-result workflows
 
 The final wheel was installed in the project-owned gs150 core release environment and reported version `0.1.0`. The package read existing mapping artifacts only; it did not rerun mapping producers or training.
