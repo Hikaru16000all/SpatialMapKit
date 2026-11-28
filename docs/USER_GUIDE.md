@@ -40,9 +40,9 @@ The committed [`GSE346380 CosMx cell-table config`](../examples/platforms/gse346
 ## 2. Choose the task
 
 - Use `cell_unique` when each measured or reconstructed spatial cell should select one distinct observed reference cell. Unused reference cells are allowed.
-- Use `spot_capacity` when each spot has a reviewed nonnegative integer capacity. The assignment fills those slots with globally distinct observed reference cells. Capacity values need an explicit source; evaluation truth cannot be used as production input.
+- Use `spot_capacity` when each spot has a reviewed nonnegative integer capacity. Most routes fill these slots with distinct reference cells. The CytoSPACE route creates one unique sampled instance per slot and permits a source cell to recur when a rare type is sampled with replacement. Capacity values need an explicit source; evaluation truth cannot be used as production input.
 
-Both tasks fail when reference supply or supported candidate edges are insufficient. The system will not duplicate cells, silently reduce the reference pool or invent supported pairs. A cross-sample reference ID is the algorithm's selection; it is not proof of the spatial cell's biological identity.
+Each assignment instance can be used only once. For CytoSPACE spot mapping, separate instances may point to the same source reference ID. The output records both identifiers. Mapping fails when its declared instance supply or supported edges are insufficient. A cross-sample reference ID records the algorithm's selection; it does not prove the spatial cell's biological identity.
 
 | Your biological question | How to choose and check the analysis |
 |---|---|
@@ -287,7 +287,7 @@ spatialmapkit submit examples/benchmark/gse308167_spot_rna_holdout_tangram_v1.js
 
 ## 7. Common failure messages
 
-- **Not enough reference cells or infeasible support:** verify the task units, full reference axis and native method support. Correct the inputs or method; do not duplicate references or silently reduce the query.
+- **Not enough reference cells or infeasible support:** verify the task units, full reference axis and native method support. CytoSPACE spot mapping can reuse a source cell only through explicitly recorded replacement instances; other routes require distinct reference cells. Correct the inputs or method without silently reducing the query.
 - **No observed values on the shared matching-feature axis:** the mapping method cannot use a required spatial unit or reference candidate without an expression profile. Check source counts and the feature link, then correct the source or prepare a scientifically justified new feature axis. Do not drop the row or fill it with synthetic counts. Zero-capacity spots are exempt because they receive no assignment.
 - **Capacity missing, invalid or from `benchmark_truth`:** supply one nonnegative integer capacity per spot from an allowed, documented source and rerun inspection.
 - **Missing paired IDs or feature mismatch:** repair the input pairing or create a reviewed explicit feature link. Do not align by row order or guess aliases.

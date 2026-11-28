@@ -4,11 +4,13 @@
 
 [简体中文](README.zh-CN.md)
 
+**New here?** Read [the Furo guide source](docs/site/index.md). Tagged release builds package the generated HTML documentation as a downloadable artifact in [GitHub Actions](https://github.com/Hikaru16000all/SpatialMapKit/actions).
+
 ## The analysis this project supports
 
 You have an RNA matrix measured in tissue and an RNA reference from dissociated single cells. You want to ask which reference cell best matches each measured spatial cell. If the reference cells also have paired ATAC or protein measurements, you can associate those measurements with the spatial locations selected by the RNA mapping.
 
-SpatialMapKit connects these steps: prepare an eligible spatial input, score spatial-to-reference matches, assign distinct observed reference cells, transfer their original paired assay rows by cell ID, and evaluate predictions against separately held-out spatial measurements.
+SpatialMapKit connects these steps: prepare an eligible spatial input, score spatial-to-reference matches, assign reference profiles to cells or declared spot slots, transfer the selected cells' measured paired assay rows by cell ID, and evaluate predictions against separately held-out spatial measurements. CytoSPACE can sample rare cell types with replacement. Its output records a unique assignment-instance ID and the original reference-cell ID, which may recur.
 
 The spatial-to-reference relationship is computationally inferred. A transferred ATAC or protein row contains measurements taken from the selected reference cell and inherits its inferred spatial association. It is not a measurement taken directly from the tissue.
 
@@ -29,7 +31,7 @@ flowchart LR
 | You provide | SpatialMapKit produces |
 |---|---|
 | Spatial RNA with one row per measured spatial unit and stable feature IDs | One assignment per required spatial cell, or one assignment per declared spot-capacity slot |
-| Reference RNA with one row per observed reference cell and stable cell IDs | `mapping.json` linking each `spatial_id` to a selected `reference_id` and recording the method score |
+| Reference RNA with one row per observed reference cell and stable cell IDs | `mapping.json` linking each spatial unit to a selected reference ID and recording the method score; CytoSPACE also records the sampled instance ID |
 | Optional ATAC or protein matrices measured on the same reference cells | H5AD matrices containing the selected original assay rows, annotated with their spatial and reference IDs |
 | Optional, separate spatial truth | An evaluation report with metrics and coverage for that declared truth |
 
@@ -39,9 +41,9 @@ The method score ranks supported candidates; it is not a calibrated probability 
 
 **Use cell mapping** for a cell-resolved assay such as MERFISH or Xenium, or for cells reconstructed from a qualified Visium HD workflow. Each spatial cell receives one distinct reference cell. For example, the included six-cell tutorial makes six assignments from a pool of twelve references.
 
-**Use spot mapping** when one spatial observation may contain several cells. Each spot needs a nonnegative integer capacity from a documented source, such as a registered cell count. A spot with capacity zero receives no assignment. The included spot tutorial uses capacities 2, 0 and 1, so three distinct reference cells fill the three slots.
+**Use spot mapping** when one spatial observation may contain several cells. Each spot needs a nonnegative integer capacity from a documented source, such as a registered cell count. A spot with capacity zero receives no assignment. The included spot tutorial uses capacities 2, 0 and 1, so three distinct references fill the slots. CytoSPACE can sample a rare cell type more often than the reference contains cells of that type; repeated draws retain separate instance IDs and point back to the same measured source row.
 
-You need at least as many eligible references as query cells or total spot slots. **Reference composition matters too.** If the tissue contains 40 cells of one type and the reference contains ten, at most ten can receive a reference of that type. Check rare types using independent annotations where available. If your endpoint is the proportion of each cell type in a spot, choose a method that estimates proportions and evaluate it against composition measurements. [Task selection](docs/USER_GUIDE.md#2-choose-the-task)
+For `cell_unique`, the reference pool must contain at least as many cells as query cells. Other spot routes also require enough unique references. CytoSPACE instead records one assignment instance per requested slot and may draw the same source cell more than once within a rare cell type. Check reference composition with independent annotations where available. If your endpoint is the proportion of each cell type in a spot, choose a method that estimates proportions and evaluate it against composition measurements. [Task selection](docs/USER_GUIDE.md#2-choose-the-task)
 
 The RNA inputs need shared gene IDs and finite, nonnegative measurements in `X`. The scVI adapter also needs integer counts. Optional ATAC or protein assays join to reference RNA by cell ID and may have a different row order. [Prepare your own inputs](docs/USER_GUIDE.md#4-configure-your-own-data)
 
@@ -89,4 +91,4 @@ Adapted scVI on a Slide-tags subset (0.18203) and adapted Celloc on DBiT-Plus sp
 - [Integrate an external method](docs/METHOD_DEVELOPER_GUIDE.md)
 - [Set up Windows, MCP or optional runtimes](docs/SETUP_AND_OPERATIONS.md)
 
-Version 0.1.0 completed internal release acceptance on 2026-11-23. A second complementary spot route is a later research objective. The repository is private and has no project-wide open-source license. External methods have their own terms. [Release acceptance](docs/RELEASE_ACCEPTANCE_0.1.0.md) · [Celloc source and license record](docs/CELLOC_ADAPTATION.md#source-and-license)
+Version 0.1.0 completed internal release acceptance on 2026-11-23. The current development route adds CytoSPACE replacement sampling and image-derived spot capacities. SpatialMapKit's own code is licensed under MIT; external methods, model weights and datasets retain their own terms. [Release acceptance](docs/RELEASE_ACCEPTANCE_0.1.0.md) · [Celloc source and license record](docs/CELLOC_ADAPTATION.md#source-and-license)

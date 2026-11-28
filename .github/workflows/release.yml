@@ -1,0 +1,31 @@
+name: Build release artifacts
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --upgrade pip build
+      - run: python -m build
+      - run: python -m pip install --no-deps dist/*.whl
+      - run: python -m spatialmapkit methods
+      - run: python -m pip install --force-reinstall --no-deps dist/*.tar.gz
+      - run: python -m spatialmapkit methods
+      - run: python -m pip install -r docs/requirements.txt
+      - run: sphinx-build -nW --keep-going -b html -c docs docs/site docs/_build/html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spatialmapkit-${{ github.ref_name }}
+          path: |
+            dist/*
+            docs/_build/html/
+          if-no-files-found: error
