@@ -27,11 +27,13 @@ SpatialMapKit 将数据准备、空间与参考细胞匹配、互不重复的细
 
 **如果一个观测点包含多个细胞，使用空间点容量映射。** 每个点都需要有来源说明的非负整数容量，例如从配准图像独立计数的细胞数。零容量点没有分配。示例使用容量 `2、0、1`，为两个空间点总共分配三个互不重复的参考细胞。
 
-两种任务都需要足够的参考细胞和双方共享的 RNA 特征。可选 ATAC 或蛋白测量必须能通过细胞 ID 与 RNA 参考中的同一批细胞配对。矩阵行顺序可以不同，程序按 ID 对齐。具体要求见[准备自己的数据](docs/USER_GUIDE.md#4-configure-your-own-data)。
+参考细胞数至少要达到待分配的空间细胞数或所有空间点的容量之和。参考的**类型组成**也会影响结果。例如，切片中有 40 个某类型细胞，参考中只有 10 个，唯一分配最多只能为其中 10 个选到同类型参考。分析前可用独立注释检查稀缺类型。若研究问题是各空间点的细胞类型比例，应选用能估计比例并接受相应真值评价的方法。[任务选择与输入准备](docs/USER_GUIDE.md#2-choose-the-task)
+
+空间与参考两侧须有共享的 RNA 基因 ID。核心流程读取 `X` 中有限、非负的测量值，scVI 另要求整数计数。配对 ATAC 或蛋白按参考细胞 ID 对齐，矩阵行顺序可以不同。[准备自己的数据](docs/USER_GUIDE.md#4-configure-your-own-data)
 
 ## 运行一个完整示例
 
-下列命令在 Linux 或 WSL2 Python 3.12 环境中安装已锁定的核心依赖：
+在 Linux 或 WSL2 上，从仓库根目录运行下列命令。六细胞示例只需这一份 [Python 3.12 核心环境锁文件](environments/core-linux-py312.lock)。使用 Tangram 或 scVI 时再安装对应的独立环境。[完整安装说明](docs/SETUP_AND_OPERATIONS.md#run-from-source)
 
 ```bash
 python3.12 -m venv .venv
@@ -59,7 +61,9 @@ spatialmapkit evaluate demo_cell/run_pearson/mapping.json \
 
 ## 已有研究证据
 
-三个冻结案例中的 Tangram、改编 scVI 和改编 Celloc 均超过了各自事先规定的随机分配对照，支持 M068 MERFISH、Slide-tags 子集和 DBiT-Plus 上的案例限定 RNA 恢复。这些案例使用不同数据和特征范围，不能用来给方法作跨数据集排名。测试的 Slide-tags 空间 ATAC 恢复接近随机水平；测试的蛋白案例没有检测到显著空间模式关联。完整设计、分数和证据范围见[研究结果报告](docs/RESEARCH_RESULTS.md)。
+在 M068 小鼠脑 MERFISH 切片上，同一份 Tangram 分数有两种读法。把多个参考细胞的表达加权投影到空间位置，30 个共同可评价的留出基因平均 Pearson 相关为 **0.22930**。每个位置只取一个互不重复的参考细胞，相关降到 **0.11717**。后者让使用者能按 ID 追溯到一条实测表达谱，在这个样本上付出了表达恢复精度的代价。[同分数对照](docs/M068_ANIMAL12_TANGRAM_FEATURE_HOLDOUT_RESULTS_20261117.md#native-soft-projection-and-unique-decoder-effect)
+
+RNA 另有两个通过各自随机对照的结果。改编 scVI 在 Slide-tags 子集上得到 0.18203，改编 Celloc 在 DBiT-Plus 空间点上得到 0.01323。换到同一 Slide-tags 子集，Tangram 得到 −0.01886。新样本选法时应预留空间实测基因做评价。现有空间 ATAC 的恢复接近随机水平，蛋白案例也没有检出空间模式关联。两种模态的功能可用于追溯转移值，生物学预测能力仍待验证。[研究结果与评价范围](docs/RESEARCH_RESULTS.md)
 
 ## 继续使用
 
@@ -67,7 +71,8 @@ spatialmapkit evaluate demo_cell/run_pearson/mapping.json \
 - [准备 AnnData 和真实数据配置](docs/USER_GUIDE.md#4-configure-your-own-data)
 - [平台导出版本和数据层范围](docs/PLATFORM_SUPPORT_MATRIX.md)
 - [方法资格与研究证据](docs/RESEARCH_RESULTS.md#methods-and-adaptations)
+- [同行评审逐条裁决](docs/METHODOLOGY_REVIEW.zh-CN.md) · [优先实验方案](docs/VALIDATION_PRIORITIES.zh-CN.md)
 - [开发者接入自己的方法](docs/METHOD_DEVELOPER_GUIDE.md)
 - [Windows、MCP 和可选运行环境](docs/SETUP_AND_OPERATIONS.md)
 
-0.1.0 已完成内部发行验收。第二条互补的空间点路线留待后续研究。项目尚未指定整体开源许可证。发行和第三方方法的许可状态见[验收报告](docs/RELEASE_ACCEPTANCE_0.1.0.md)。
+0.1.0 已完成内部发行验收，第二条互补的空间点路线留待后续研究。仓库为私有，项目尚未指定整体开源许可证。外部方法有各自的许可条款。[发行验收](docs/RELEASE_ACCEPTANCE_0.1.0.md) · [Celloc 源码与许可记录](docs/CELLOC_ADAPTATION.md#source-and-license)

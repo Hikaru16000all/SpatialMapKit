@@ -41,11 +41,13 @@ The method score ranks supported candidates; it is not a calibrated probability 
 
 **Use spot mapping** when one spatial observation may contain several cells. Each spot needs a nonnegative integer capacity from a documented source, such as a registered cell count. A spot with capacity zero receives no assignment. The included spot tutorial uses capacities 2, 0 and 1, so three distinct reference cells fill the three slots.
 
-Both tasks require enough eligible reference cells and RNA features shared by spatial and reference data. Optional paired assays must identify the same reference cells as the RNA reference. Row order may differ because transfer joins by cell ID. See the [data preparation and input requirements](docs/USER_GUIDE.md#4-configure-your-own-data).
+You need at least as many eligible references as query cells or total spot slots. **Reference composition matters too.** If the tissue contains 40 cells of one type and the reference contains ten, at most ten can receive a reference of that type. Check rare types using independent annotations where available. If your endpoint is the proportion of each cell type in a spot, choose a method that estimates proportions and evaluate it against composition measurements. [Task selection](docs/USER_GUIDE.md#2-choose-the-task)
+
+The RNA inputs need shared gene IDs and finite, nonnegative measurements in `X`. The scVI adapter also needs integer counts. Optional ATAC or protein assays join to reference RNA by cell ID and may have a different row order. [Prepare your own inputs](docs/USER_GUIDE.md#4-configure-your-own-data)
 
 ## Try a complete example
 
-Install the pinned Linux/WSL2 Python 3.12 core environment:
+From the repository root on Linux or WSL2, install the [Python 3.12 core lock](environments/core-linux-py312.lock). This is the only environment needed for the tutorial. Tangram and scVI each have a separate optional runtime. [Full installation instructions](docs/SETUP_AND_OPERATIONS.md#run-from-source)
 
 ```bash
 python3.12 -m venv .venv
@@ -58,6 +60,7 @@ Run and evaluate the six-cell example:
 
 ```bash
 spatialmapkit example demo_cell
+spatialmapkit inspect demo_cell/mapping.json
 spatialmapkit run demo_cell/mapping.json
 spatialmapkit evaluate demo_cell/run_pearson/mapping.json \
   --identity-truth demo_cell/identity_truth.json \
@@ -72,9 +75,9 @@ These fixtures are synthetic and demonstrate software behavior. To adapt the wor
 
 ## What has been demonstrated
 
-In three named frozen cases, Tangram, adapted scVI and adapted Celloc each exceeded their prespecified random-assignment controls for held-out RNA recovery. The experiments cover M068 MERFISH cells, a Slide-tags subset and DBiT-Plus spots. Their datasets and feature domains differ, so their scores do not form a cross-study ranking. Separately measured spatial ATAC was near chance in the tested Slide-tags case, and the tested protein analysis found no detectable spatial-pattern association.
+On the M068 mouse-brain MERFISH section, the same Tangram scores gave two different RNA predictions. A weighted projection across references recovered 30 held-out genes with mean Pearson correlation **0.22930**. Selecting one distinct reference per spatial cell gave **0.11717**. The latter output identifies the measured reference profile behind each prediction at a cost in RNA recovery in this sample. [Paired comparison](docs/M068_ANIMAL12_TANGRAM_FEATURE_HOLDOUT_RESULTS_20261117.md#native-soft-projection-and-unique-decoder-effect)
 
-The software ties a mapping to distinct observed reference IDs, transfers paired values by ID, and keeps evaluation truth out of the assignment input. Its [research-results report](docs/RESEARCH_RESULTS.md) describes the experiments, thresholds, source evidence and limits.
+Adapted scVI on a Slide-tags subset (0.18203) and adapted Celloc on DBiT-Plus spots (0.01323) exceeded their case-specific RNA controls. Tangram scored −0.01886 on that Slide-tags split. On a new sample, set aside measured spatial genes to evaluate method choice. Spatial ATAC recovery was near chance in the cases tested, and the protein case showed no detectable spatial-pattern association. Both assays support tracing transferred measurements to their reference cells. Their predictive utility in tissue remains unestablished. [Results, denominators and controls](docs/RESEARCH_RESULTS.md)
 
 ## Find your next step
 
@@ -82,7 +85,8 @@ The software ties a mapping to distinct observed reference IDs, transfers paired
 - [Prepare an AnnData dataset and configure a real run](docs/USER_GUIDE.md#4-configure-your-own-data)
 - [Check supported export versions and input layers](docs/PLATFORM_SUPPORT_MATRIX.md)
 - [Review route qualifications and methods](docs/RESEARCH_RESULTS.md#methods-and-adaptations)
+- [Read the methodological review (中文)](docs/METHODOLOGY_REVIEW.zh-CN.md) and [prioritized study designs (中文)](docs/VALIDATION_PRIORITIES.zh-CN.md)
 - [Integrate an external method](docs/METHOD_DEVELOPER_GUIDE.md)
 - [Set up Windows, MCP or optional runtimes](docs/SETUP_AND_OPERATIONS.md)
 
-Version 0.1.0 completed internal release acceptance on 2026-11-23. A second complementary spot route is a later research objective. The project has no repository-wide open-source license; the release and third-party method terms are described in the [acceptance report](docs/RELEASE_ACCEPTANCE_0.1.0.md).
+Version 0.1.0 completed internal release acceptance on 2026-11-23. A second complementary spot route is a later research objective. The repository is private and has no project-wide open-source license. External methods have their own terms. [Release acceptance](docs/RELEASE_ACCEPTANCE_0.1.0.md) · [Celloc source and license record](docs/CELLOC_ADAPTATION.md#source-and-license)

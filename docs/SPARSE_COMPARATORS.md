@@ -1,4 +1,12 @@
-# Exact sparse cosine comparator
+# Memory use of the cosine and Pearson comparators
+
+| RNA inputs | Cosine | Pearson |
+|---|---|---|
+| Both sparse | Computes row norms and dot products with sparse inputs | Computes centered dot products from sparse inputs |
+| One sparse and one dense | Converts both to CSR for the dot product | Materializes the sparse input as a dense array |
+| Both dense | Dense input calculation | Dense input calculation |
+
+All three input combinations produce a full spatial-unit × reference score matrix for these comparators. Budget for eight bytes per score plus input copies, support and solver memory. At 100,000 × 100,000, the scores alone require 80 GB (74.5 GiB). Dense spot matching can expand the assignment to one row per capacity slot. An external producer can instead supply a supported-edge graph for sparse matching. Its memory budget depends on the submitted edges and their expansion across slots. [Scoring](../src/spatialmapkit/methods.py) · [Memory planning](../src/spatialmapkit/workflow.py) · [Sparse matching](../src/spatialmapkit/sparse_matching.py)
 
 `cosine` keeps sparse RNA expression sparse: CSR float64 normalization followed by the full spatial-by-reference product. `pearson` also has a sparse path for two sparse inputs. It computes row means and centered norms from stored values plus implicit zeros, then uses the algebraic identity `sum(x*y) - sum(x)*sum(y)/n_features` for every spatial/reference pair. This preserves the same complete Pearson objective, within ordinary floating-point reduction-order differences, without materializing the full reference-by-feature dense matrix. Both routes retain the complete score matrix and exact complete-pool decoder. Neither introduces top-k restriction, reference sampling, feature selection beyond the existing common measured feature axis, score clipping or approximate nearest-neighbour search. Zero-norm cells remain unsupported.
 
