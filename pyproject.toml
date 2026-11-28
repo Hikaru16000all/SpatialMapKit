@@ -20,6 +20,7 @@ image-evaluation = ["Pillow==11.0.0"]
 cosmx-raw = ["Pillow==11.0.0"]
 cellpose-sam = ["cellpose==4.2.1", "tifffile==2026.5.15"]
 docs = ["sphinx==9.2.0", "furo==2025.12.19", "myst-nb==1.4.0"]
+notebooks = ["jupyterlab>=4,<5", "matplotlib>=3.8,<4"]
 
 [project.scripts]
 spatialmapkit = "spatialmapkit.cli:main"
