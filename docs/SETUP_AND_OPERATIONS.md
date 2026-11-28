@@ -233,8 +233,11 @@ spatialmapkit reconstruct RECONSTRUCTION_CONFIG
 spatialmapkit inspect-segmentation SEGMENTATION_CONFIG
 spatialmapkit segment-image SEGMENTATION_CONFIG
 spatialmapkit evaluate-visium-labels --labels LABELS.npz --positions tissue_positions.csv --scalefactors scalefactors_json.json --memory-mib 512 --output spot-label-overlap.json
+spatialmapkit estimate-visium-capacity --labels LABELS.npz --positions tissue_positions.csv --scalefactors scalefactors_json.json --dataset-id DATASET --slice-id SECTION --split-id all --memory-mib 512 --output capacities.csv
 spatialmapkit submit CONFIG --operation platform_import --job-directory NEW_JOB_DIRECTORY
 ```
+
+`estimate-visium-capacity` assigns each positive label centroid to at most one in-tissue spot and writes the mapping-ready capacity CSV, including zero-count spots. The label image and Space Ranger full-resolution coordinates must share a registered pixel space. This estimates nuclei per spot; it does not run segmentation or verify that each nucleus corresponds to one cell. See the [user guide](USER_GUIDE.md#estimate-spot-capacity-from-segmented-nuclei) for input details and interpretation.
 
 The existing DAPI Visium example uses an explicit OME channel name/index and
 full-resolution pixel coordinates: `examples/segmentation/visium_dapi_mouse_brain_section_1.json`.

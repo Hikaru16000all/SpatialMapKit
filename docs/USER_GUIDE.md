@@ -81,6 +81,21 @@ spatialmapkit run NEW_SPOT_EXAMPLE/mapping.json
 
 The fixture writes three spatial units, eight reference cells, twelve shared RNA genes and a paired seven-peak ATAC matrix. Its capacities are 2, 0 and 1. The zero-capacity spot is absent from assignment rows because no reference cell belongs there. The other two spots receive two and one cells, for three distinct reference IDs total. ATAC rows are deliberately shuffled relative to RNA, so a correct transfer demonstrates why stable cell IDs matter.
 
+### Estimate spot capacity from segmented nuclei
+
+For Visium, a segmentation label image can provide an image-based estimate of how many nuclei fall within each tissue spot. The command assigns each positive label's centroid to its nearest in-tissue spot, counts it only when it is within half the registered spot diameter, and therefore counts each segmented object at most once. It writes the provenance columns required by the mapping capacity input:
+
+```bash
+spatialmapkit estimate-visium-capacity \
+  --labels nuclei_labels.npz \
+  --positions tissue_positions.csv \
+  --scalefactors scalefactors_json.json \
+  --dataset-id DATASET --slice-id SECTION --split-id all \
+  --memory-mib 512 --output capacities.csv
+```
+
+`nuclei_labels.npz` is a SciPy sparse 2-D label image with zero for background and a positive integer for each segmented object. `tissue_positions.csv` may use the six-column Space Ranger header or its headerless legacy form. Use full-resolution image pixel coordinates from the same registered image represented by the label matrix. The output contains in-tissue spots only, including zero counts; align the spatial H5AD to that exact spot axis before mapping. The source is recorded as `image_estimate`. A nucleus count estimates cell capacity and can diverge from cell counts when nuclei are missing, segmented twice, or cells are multinucleated; check image registration and segmentation quality before interpreting downstream assignments. This command does not segment an image or establish segmentation accuracy. The separate [Visium DAPI example](../examples/segmentation/visium_dapi_mouse_brain_section_1.json) currently documents the project's historical StarDist route; use labels from the segmentation method you intend to evaluate.
+
 ### Read the mapping and transferred data
 
 After either run, the output folders contain an assignment and one or more AnnData matrices:
