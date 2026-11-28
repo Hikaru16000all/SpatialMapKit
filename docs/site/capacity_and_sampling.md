@@ -45,17 +45,21 @@ Invoke-WebRequest 'https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/V1_Adult
 Invoke-WebRequest 'https://datasets.cellxgene.cziscience.com/6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad' -OutFile (Join-Path $reference 'cellxgene_6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad')
 ```
 
-PowerShell 示例：
+在 Windows 下载数据后，请从 WSL2 的仓库目录运行 Notebook。CytoSPACE 插件需要在同一 Linux 内核中启动项目 Python、CytoSPACE Python 和 Rscript；Windows Python 内核不能直接调用 WSL 环境里的 Rscript。
 
-```powershell
-$env:SPATIALMAPKIT_BRAIN_DATA = (Resolve-Path 'data\visium_dapi_mouse_brain_section_1').Path
-$env:SPATIALMAPKIT_SEGMENTATION_MANIFEST = (Resolve-Path 'outputs\visium_dapi_mouse_brain_section_1_cellpose_sam_v1\result.json').Path
-$env:CYTOSPACE_PYTHON = 'D:\envs\cytospace\python.exe'
-uv pip install --python runtime\core-win-py313\Scripts\python.exe "jupyterlab>=4,<5" "matplotlib>=3.8,<4"
-runtime\core-win-py313\Scripts\jupyter-lab.exe docs\site\first_real_slice.ipynb
+先按[安装页](install.md)创建 `runtime/core-linux-py312`，再按上文创建 `runtime/cytospace-v1.1.0`。然后在 WSL2 仓库根目录执行：
+
+```bash
+cd /mnt/d/SpatialMapKit
+source runtime/core-linux-py312/bin/activate
+export SPATIALMAPKIT_BRAIN_DATA="$PWD/data/visium_dapi_mouse_brain_section_1"
+export CYTOSPACE_PYTHON="$PWD/runtime/cytospace-v1.1.0/bin/python"
+export CYTOSPACE_RSCRIPT="$PWD/runtime/cytospace-v1.1.0/bin/Rscript"
+python -m pip install "jupyterlab>=4,<5" "matplotlib>=3.8,<4"
+python -m jupyter lab --no-browser docs/site/first_real_slice.ipynb
 ```
 
-Notebook 使用的 JupyterLab 和 Matplotlib 属于可选依赖；上面的命令将它们安装到 SpatialMapKit 核心环境。若没有 Cellpose-SAM 结果，请按[用户指南](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/USER_GUIDE.md#estimate-spot-capacity-from-segmented-nuclei)检查并提交 `examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json` 作业，再把该作业的 `result.json` 路径设为 `SPATIALMAPKIT_SEGMENTATION_MANIFEST`。Notebook 每次会创建新的输出目录，并打印 `capacities.csv` 路径。运行 RNA 留出教程前，把该路径设为 `SPATIALMAPKIT_BRAIN_CAPACITY_CSV`。
+Notebook 使用的 JupyterLab 和 Matplotlib 属于可选依赖。对仓库登记的 Brain Section 1 数据，Notebook 会自动找到已有的 Cellpose-SAM 分割清单和质心表；不需要手动填写分割清单路径。若用户重新运行了分割，请按[用户指南](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/USER_GUIDE.md#estimate-spot-capacity-from-segmented-nuclei)检查并提交 `examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json` 作业，再把新作业的 `result.json` 路径设为 `SPATIALMAPKIT_SEGMENTATION_MANIFEST`。Notebook 每次会创建新的输出目录，并打印 `capacities.csv` 路径。运行 RNA 留出教程前，把该路径设为 `SPATIALMAPKIT_BRAIN_CAPACITY_CSV`。
 
 对于仓库中已登记的 Brain Section 1 数据布局，Notebook 会自动找到 `spatial_extracted/spatial/` 下的坐标文件、仓库中的脑参考 H5AD，以及 `segmentation_gpu/cellpose_sam/` 下的历史质心表和分割清单。自有文件放在其他位置时，再使用上述环境变量覆盖路径。历史清单仍按历史记录处理，不代表本轮重新分割或通过了独立分割准确性评价。
 
