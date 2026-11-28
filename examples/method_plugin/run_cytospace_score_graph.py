@@ -583,7 +583,7 @@ def main():
             fraction_labels, fractions = read_type_fractions(fraction_path, reference_types)
         else:
             fraction_path = args.cell_type_fractions
-        check_unique_duplicate_sampling(
+        type_sampling_allocation = check_unique_duplicate_sampling(
             int(capacities.sum()), fraction_labels, fractions, reference_type_counts)
         if fraction_path != input_dir / "cell_type_fractions.tsv":
             pd.DataFrame([fractions], index=["fraction"], columns=fraction_labels).to_csv(
@@ -620,6 +620,31 @@ def main():
     source_sampled_ids = [value[5:] if value.startswith("CELL_") else "" for value in sampled_ids]
     if any(not value for value in source_sampled_ids) or set(source_sampled_ids) - set(reference_ids):
         raise SystemExit("CytoSPACE sampled IDs do not map to the frozen source reference axis")
+    reference_type_by_id = pd.read_csv(
+        input_dir / "reference_cell_types.tsv", sep="\t", index_col=0)["cell_type"].astype(str).to_dict()
+    sampled_by_type = {}
+    sampled_source_ids_by_type = {}
+    for source_id in source_sampled_ids:
+        label = reference_type_by_id[source_id]
+        sampled_by_type[label] = sampled_by_type.get(label, 0) + 1
+        sampled_source_ids_by_type.setdefault(label, set()).add(source_id)
+    expected_by_type = {
+        str(label): int(allocation["requested_instances"])
+        for label, allocation in type_sampling_allocation.items()
+        if allocation["requested_instances"]
+    }
+    if sampled_by_type != expected_by_type:
+        raise SystemExit("CytoSPACE sampled type instances differ from the declared type fractions")
+    type_sampling_audit = {
+        label: {
+            **allocation,
+            "sampled_instances": sampled_by_type.get(label, 0),
+            "distinct_source_ids_used": len(sampled_source_ids_by_type.get(label, set())),
+            "reused_instances": sampled_by_type.get(label, 0)
+                - len(sampled_source_ids_by_type.get(label, set())),
+        }
+        for label, allocation in type_sampling_allocation.items()
+    }
     if not np.array_equal(columns, np.tile(np.arange(len(source_sampled_ids)),
                                           len(rows) // len(source_sampled_ids))):
         raise SystemExit("native score columns differ from the captured sampled reference order")
@@ -655,6 +680,7 @@ def main():
         "fraction_estimator_seconds": fraction_estimator_seconds,
         "shared_features": features,
         "cell_type_fractions": {label: float(value) for label, value in zip(fraction_labels, fractions)},
+        "cell_type_sampling_allocation": type_sampling_audit,
         "support": "all native costs for sampled references and positive-capacity spots",
     }
     environment = {"python": platform.python_version(), "packages": {
