@@ -297,7 +297,20 @@ def inspect_run(config):
     if config["method"] == "tangram":
         estimated += ns * nr * 48 + 1024**3
     elif config["method"] == "scvi_latent":
-        estimated += (ns + nr) * max(gs, gr) * 32 + ns * nr * 16 + 2 * 1024**3
+        parameters = config.get("method_parameters", {})
+        n_features = max(gs, gr)
+        n_hidden = int(parameters.get("n_hidden", 128))
+        n_layers = int(parameters.get("n_layers", 1))
+        n_latent = int(parameters.get("n_latent", 10))
+        batch_size = min(int(parameters.get("batch_size", 128)), ns + nr)
+        # Bound encoder and multi-head decoder feature projections plus Adam state.
+        model_parameters = (4 * n_features * n_hidden
+                            + max(0, n_layers - 1) * n_hidden**2
+                            + n_hidden * n_latent + 2 * n_features)
+        estimated += ((ns + nr) * n_features * 32 + ns * nr * 16
+                      + model_parameters * 32
+                      + batch_size * n_hidden * n_layers * 32
+                      + 2 * 1024**3)
     # Bound original paired storage plus selected rows without assuming all assays are dense.
     for name, path in config.get("paired_modalities", {}).items():
         if name == "rna" and path == config["reference"]:
