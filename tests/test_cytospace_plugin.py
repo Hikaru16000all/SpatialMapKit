@@ -104,6 +104,42 @@ class CytoSpacePluginContractTests(unittest.TestCase):
             labels = pd.read_csv(input_dir / "reference_cell_types.tsv", sep="\t", index_col=0)
             self.assertEqual(labels.loc["cell-a", "cell_type"], "A")
 
+    def test_write_upstream_inputs_streams_sparse_reference_in_bounded_feature_blocks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            features = [f"gene-{index:03d}" for index in range(65)]
+            spatial_values = np.ones((2, len(features)), dtype=np.int32)
+            reference_values = np.ones((3, len(features)), dtype=np.int32)
+            spatial = ad.AnnData(
+                X=sparse.csr_matrix(spatial_values),
+                obs=pd.DataFrame(index=["spot-a", "spot-b"]),
+                var=pd.DataFrame(index=features))
+            spatial.obsm["spatial"] = np.asarray([[0.0, 0.0], [1.0, 1.0]])
+            reference = ad.AnnData(
+                X=sparse.csr_matrix(reference_values),
+                obs=pd.DataFrame({"CellType": ["A", "B", "A"]},
+                                 index=["cell-a", "cell-b", "cell-c"]),
+                var=pd.DataFrame(index=features))
+            input_dir = root / "upstream_inputs"
+            dense_shapes = []
+            original_toarray = sparse.csr_matrix.toarray
+
+            def record_dense_shape(matrix, *args, **kwargs):
+                dense_shapes.append(matrix.shape)
+                return original_toarray(matrix, *args, **kwargs)
+
+            with patch.object(sparse.csr_matrix, "toarray", new=record_dense_shape):
+                write_upstream_inputs(
+                    spatial, reference, features, np.asarray([1, 1]),
+                    "CellType", None, None, input_dir, downsample_off=False)
+
+            self.assertIn((64, 3), dense_shapes)
+            self.assertLessEqual(max(rows for rows, _ in dense_shapes), 64)
+            saved = pd.read_csv(input_dir / "reference_expression.tsv", sep="\t", index_col=0)
+            self.assertEqual(saved.index.tolist(), features)
+            self.assertEqual(saved.columns.tolist(), ["cell-a", "cell-b", "cell-c"])
+            np.testing.assert_array_equal(saved.to_numpy(), reference_values.T)
+
     def test_official_fraction_estimator_uses_pinned_r_entry_and_declared_downsampling(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

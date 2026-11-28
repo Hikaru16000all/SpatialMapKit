@@ -22,6 +22,7 @@ The user's completion scope now extends beyond the internal 0.1.0 acceptance sco
 - Rebuilt the `0.2.0.dev1` wheel and sdist from clean commit `d115743` into ignored `outputs/spatialmapkit-0.2.0.dev1-d115743-candidate/`. The wheel contains 121 files; the sdist contains 312 and excludes datasets, outputs, runtimes and generated documentation. Both include the current worker and sparse-correlation implementation.
 - Installed those artifacts into fresh Windows CPython 3.13 and WSL CPython 3.12 environments from the committed core locks. `uv pip check` passed for 24 Windows and 15 Linux packages; both imports resolve to their environments, report `0.2.0.dev1`, and start the CLI. The Windows method catalog and both platforms' `estimate-capacity --help` passed. This is candidate package acceptance, not a formal release.
 - The focused regression set covering mapping contracts, workflow, sparse mapping, segmentation capacity and RNA holdout passed 68/68; Furo's strict HTML build passed. GitHub Actions status was not queried.
+- The CytoSPACE adapter now validates sparse values without expanding the full matrix and writes its required dense TSV format in 64-feature blocks. This bounds Python-side densification; it does not reduce the memory required by CytoSPACE's native solver. The focused adapter suite passes 17 tests, including a check that no sparse conversion exceeds one block.
 
 ### Current execution limits
 
@@ -39,6 +40,13 @@ gs150 reported `MemAvailable=421,374,104 kB`, so the 75% aggregate ceiling was a
 2. Score held-out spatial RNA on the frozen feature split, with a random/conditional null and feature-level coverage. Report the result as a one-slice case.
 3. Recheck the RNA generalization failure and the ATAC/protein failures on predeclared independent datasets and task-appropriate metrics. Keep negative results and exclude unsupported claims.
 4. Close normalized-input compatibility, method training/parameter review, sparse and memory behavior, clean-environment installation, CI, release packaging and source/data provenance against the expanded scope. Update this status as each gate is evidenced; a plan or passing unit test is not a scientific result.
+
+### Current-state refresh — 2026-11-29
+
+- Reused the existing Brain Section 1 assets on the E: data volume: the prepared spatial H5AD, 52,406 Cellpose-SAM centroids, Space Ranger coordinates, scale factors and full 73,347 × 35,254 CELLxGENE reference. A backed metadata read confirmed 42 `subclass_label` classes with no missing labels. The adjacent reference manifest still conflicts: `selection_policy=complete_unselected` and `truth_n_used_for_selection=false` coexist with `truth_n_used_for_pool_selection=true`. Keep the reference out of claims of independent validation until its generation record resolves that field.
+- The Windows notebook now accepts explicit paths for legacy Space Ranger coordinate and scale-factor locations, and its mapping view exposes each `reference_instance_id`, source cell type and source reuse count. Commits `70f8719` and `82516dd` are on `main`.
+- On gs150, the previous source-acquisition tmux session and PID `55863` are absent. The project data root has the 10x image and spatial metadata, but its filtered-matrix archive is only 30,982,144 bytes; the reference H5AD and prepared spatial H5AD are absent. The complete reference remains available locally and has not yet been transferred to gs150.
+- The refreshed host sample reports `MemAvailable=348,619,208 kB`; the 75% ceiling is `261,464,406 kB`. The four largest resident processes alone total `337,002,884 kB`, so no new Cellpose, holdout-preparation or mapping job was started. Existing processes were not touched.
 
 ### Historical SWOT CPU/I/O checkpoint (2026-11-22 08:18:58 UTC)
 

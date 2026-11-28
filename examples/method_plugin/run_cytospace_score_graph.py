@@ -22,6 +22,7 @@ from scipy import sparse
 
 
 CYTOSPACE_COMMIT = "6dfc9bd37d8c52697d86d4affd144a427619c81a"
+_DENSE_TSV_FEATURE_BLOCK_SIZE = 64
 CYTOSPACE_VERSION = "1.1.0"
 CYTOSPACE_SOURCE_URL = ("https://github.com/digitalcytometry/cytospace/archive/"
                         f"{CYTOSPACE_COMMIT}.zip")
@@ -268,27 +269,17 @@ def write_upstream_inputs(spatial, reference, features, capacities, type_key,
         raise ValueError("reference labels differ from the cell-type fraction labels")
     st_x = spatial[:, features].X
     sc_x = reference[:, features].X
-    if sparse.issparse(st_x):
-        st_x = st_x.toarray()
-    if sparse.issparse(sc_x):
-        sc_x = sc_x.toarray()
-    st_x = np.asarray(st_x)
-    sc_x = np.asarray(sc_x)
-    if not np.isfinite(st_x).all() or not np.isfinite(sc_x).all():
-        raise ValueError("mapping matrices must contain finite observed values")
-    if (st_x < 0).any() or (sc_x < 0).any():
-        raise ValueError("CytoSPACE expression matrices must be nonnegative")
-    if not downsample_off and not np.equal(sc_x, np.floor(sc_x)).all():
-        raise ValueError("CytoSPACE's default transcript downsampling requires integer reference counts")
-    if (st_x[capacities > 0].sum(axis=1) <= 0).any():
+    _validate_expression_values(st_x, "spatial", require_integer=False)
+    _validate_expression_values(sc_x, "reference", require_integer=not downsample_off)
+    if (_row_sums(st_x)[capacities > 0] <= 0).any():
         raise ValueError("a positive-capacity spot has no measured shared-feature values")
-    if (sc_x.sum(axis=1) <= 0).any():
+    if (_row_sums(sc_x) <= 0).any():
         raise ValueError("a reference cell has no measured shared-feature values")
 
-    pd.DataFrame(st_x.T, index=features, columns=spatial_ids).to_csv(
-        input_dir / "spatial_expression.tsv", sep="\t")
-    pd.DataFrame(sc_x.T, index=features, columns=reference_ids).to_csv(
-        input_dir / "reference_expression.tsv", sep="\t")
+    _write_feature_by_cell_tsv(input_dir / "spatial_expression.tsv", st_x,
+                               features, spatial_ids)
+    _write_feature_by_cell_tsv(input_dir / "reference_expression.tsv", sc_x,
+                               features, reference_ids)
     pd.DataFrame({"cell_type": cell_types}, index=reference_ids).to_csv(
         input_dir / "reference_cell_types.tsv", sep="\t")
     pd.DataFrame({"cell_count": capacities}, index=spatial_ids).to_csv(
@@ -302,6 +293,44 @@ def write_upstream_inputs(spatial, reference, features, capacities, type_key,
     pd.DataFrame(coordinates, index=spatial_ids, columns=["X", "Y"]).to_csv(
         input_dir / "coordinates.tsv", sep="\t")
     return spatial_ids, reference_ids
+
+
+def _matrix_value_blocks(matrix, *, row_block_size=128):
+    if sparse.issparse(matrix):
+        yield matrix.data
+        return
+    for start in range(0, matrix.shape[0], row_block_size):
+        yield np.asarray(matrix[start:start + row_block_size, :])
+
+
+def _validate_expression_values(matrix, name, *, require_integer):
+    for values in _matrix_value_blocks(matrix):
+        if not np.isfinite(values).all():
+            raise ValueError(f"{name} mapping matrix must contain finite observed values")
+        if (values < 0).any():
+            raise ValueError("CytoSPACE expression matrices must be nonnegative")
+        if require_integer and not np.equal(values, np.floor(values)).all():
+            raise ValueError("CytoSPACE's default transcript downsampling requires integer reference counts")
+
+
+def _row_sums(matrix):
+    return np.asarray(matrix.sum(axis=1)).reshape(-1)
+
+
+def _write_feature_by_cell_tsv(path, matrix, feature_ids, cell_ids):
+    """Stream CytoSPACE's dense TSV contract without densifying the full matrix."""
+    if matrix.shape != (len(cell_ids), len(feature_ids)):
+        raise ValueError("expression matrix dimensions do not match cell and feature IDs")
+    for start in range(0, len(feature_ids), _DENSE_TSV_FEATURE_BLOCK_SIZE):
+        stop = min(start + _DENSE_TSV_FEATURE_BLOCK_SIZE, len(feature_ids))
+        block = matrix[:, start:stop]
+        if sparse.issparse(block):
+            block = block.T.tocsr().toarray()
+        else:
+            block = np.asarray(block).T
+        pd.DataFrame(block, index=feature_ids[start:stop], columns=cell_ids).to_csv(
+            path, sep="\t", mode="w" if start == 0 else "a",
+            header=start == 0, index=True)
 
 
 def capture_upstream(module):
@@ -500,10 +529,12 @@ def main():
 
     total_slots = int(capacities.sum())
     input_memory = h5ad_matrix_working_bytes(args.spatial) + h5ad_matrix_working_bytes(args.reference)
-    # The dense feature TSVs, CytoSPACE cost/result matrices, solver arrays,
-    # Python edge tuples and compressed NPZ writer can overlap in memory. The
-    # coefficients are static conservative planning bounds, not measured RSS.
-    estimate = (input_memory + 16 * len(features) * (n_spatial + n_reference)
+    # TSV output is dense by contract, but it is written in bounded feature
+    # blocks. The estimate includes block buffers plus CytoSPACE and solver
+    # arrays; coefficients are conservative planning bounds, not measured RSS.
+    tsv_block_memory = (16 * min(_DENSE_TSV_FEATURE_BLOCK_SIZE, len(features))
+                       * (n_spatial + n_reference))
+    estimate = (input_memory + tsv_block_memory
                 + 256 * total_slots * total_slots
                 + 128 * int((capacities > 0).sum()) * total_slots
                 + 2_147_483_648)
