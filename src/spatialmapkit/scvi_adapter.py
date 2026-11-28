@@ -13,18 +13,43 @@ from .errors import ContractError
 
 def checked_parameters(parameters):
     params = {"max_epochs": 200, "seed": 0, "batch_size": 128,
-              "n_latent": 10, "accelerator": "cpu"}
+              "n_latent": 10, "accelerator": "cpu", "n_hidden": 128,
+              "n_layers": 1, "gene_likelihood": "zinb"}
     if set(parameters) - set(params):
-        raise ContractError("scvi_latent accepts max_epochs, seed, batch_size, n_latent and accelerator")
+        raise ContractError("scvi_latent received an unsupported method parameter")
     params.update(parameters)
     for key, lower, upper in (("max_epochs", 1, 100000), ("seed", 0, 2**32 - 1),
-                               ("batch_size", 4, 65536), ("n_latent", 2, 256)):
+                               ("batch_size", 4, 65536), ("n_latent", 2, 256),
+                               ("n_hidden", 8, 4096), ("n_layers", 1, 8)):
         value = params[key]
         if not isinstance(value, int) or isinstance(value, bool) or not lower <= value <= upper:
             raise ContractError(f"{key} must be an integer in [{lower}, {upper}]")
     if not isinstance(params["accelerator"], str) or params["accelerator"] not in {"auto", "cpu", "gpu"}:
         raise ContractError("accelerator must be auto, cpu or gpu")
+    gene_likelihood = params["gene_likelihood"]
+    if not isinstance(gene_likelihood, str) or gene_likelihood not in {"zinb", "nb", "poisson"}:
+        raise ContractError("gene_likelihood must be zinb, nb or poisson for count input")
     return params
+
+
+def _training_history(model):
+    history = getattr(model, "history", None)
+    if not isinstance(history, dict):
+        raise ContractError("scvi-tools did not expose its training history")
+    series = {}
+    for metric, frame in history.items():
+        values = np.asarray(frame, dtype=np.float64)
+        if values.ndim == 2:
+            if values.shape[1] != 1:
+                continue
+            values = values[:, 0]
+        if values.ndim != 1 or values.size == 0:
+            continue
+        series[str(metric)] = [float(value) if np.isfinite(value) else None for value in values]
+    if not series:
+        raise ContractError("scvi-tools returned no scalar training metrics")
+    epochs = max(len(values) for values in series.values())
+    return {"epochs_completed": epochs, "series": series}
 
 
 def count_matrix(data, genes):
@@ -61,14 +86,15 @@ def native_scores(spatial, reference, genes, parameters, *, artifact_dir):
                          index=[f"internal:{i}" for i in range(nr + ns)]),
         var=pd.DataFrame(index=genes))
     scvi.model.SCVI.setup_anndata(combined, batch_key="domain")
-    model = scvi.model.SCVI(combined, n_latent=params["n_latent"], n_hidden=128,
-                           n_layers=1, gene_likelihood="zinb")
+    model = scvi.model.SCVI(combined, n_latent=params["n_latent"], n_hidden=params["n_hidden"],
+                           n_layers=params["n_layers"], gene_likelihood=params["gene_likelihood"])
     if use_gpu:
         torch.cuda.reset_peak_memory_stats()
     model.train(max_epochs=params["max_epochs"], accelerator=accelerator, devices=1,
         train_size=1.0, validation_size=0.0, batch_size=params["batch_size"],
         early_stopping=False, enable_checkpointing=False, logger=False,
         enable_progress_bar=False, default_root_dir=str(root))
+    training_history = _training_history(model)
     gpu_name = None
     gpu_peak_bytes = 0
     if use_gpu:
@@ -93,6 +119,7 @@ def native_scores(spatial, reference, genes, parameters, *, artifact_dir):
         "accelerator_used": accelerator, "gpu_name": gpu_name,
         "gpu_peak_memory_bytes": gpu_peak_bytes,
         "score_semantics": "project_negative_squared_euclidean_of_native_posterior_mean",
+        "training_history": training_history,
         "training_features": list(genes), "training_domains": ["reference", "spatial"],
         "preprocessing": "shared nonnegative integer RNA values; domain batch covariate; no HVG selection or downsampling",
         "count_provenance": "source must independently establish count semantics; integer values alone do not prove raw counts",

@@ -27,6 +27,16 @@ def write_json(path, value):
         stream.write("\n")
 
 
+def _persist_training_history(output, method_metadata):
+    history = method_metadata.pop("training_history", None)
+    if history is None:
+        return
+    write_json(output / "training_history.json", history)
+    method_metadata["training_history_file"] = "training_history.json"
+    method_metadata["training_epochs_completed"] = history["epochs_completed"]
+    method_metadata["training_metrics"] = list(history["series"])
+
+
 def _require_observed_profiles(spatial_matrix, reference_matrix, spatial_ids,
                                reference_ids, required_spatial):
     """Reject required mapping rows without any measurement on the match axis."""
@@ -486,11 +496,13 @@ def execute(config):
         elif config["method"] == "tangram":
             from .tangram_adapter import native_scores
             scores, support, native_provenance = native_scores(spatial, reference, genes, config.get("method_parameters", {}))
+            _persist_training_history(output, native_provenance)
             provenance.update(native_provenance)
         elif config["method"] == "scvi_latent":
             from .scvi_adapter import native_scores
             scores, support, native_provenance = native_scores(spatial, reference, genes,
                 config.get("method_parameters", {}), artifact_dir=output / "scvi_artifacts")
+            _persist_training_history(output, native_provenance)
             provenance.update(native_provenance)
         else:
             candidate_route = use_sparse_candidates(config["method"], config.get("method_parameters", {}),

@@ -10,9 +10,10 @@ from .errors import ContractError
 
 def checked_parameters(parameters):
     params = {"num_epochs": 1000, "seed": 0, "learning_rate": 0.1,
-              "flat_tie_policy": "reject", "accelerator": "cpu"}
+              "flat_tie_policy": "reject", "accelerator": "cpu",
+              "density_prior": "rna_count_based", "lambda_d": 1.0}
     if set(parameters) - set(params):
-        raise ContractError("Tangram adapter only accepts num_epochs, seed, learning_rate, flat_tie_policy and accelerator")
+        raise ContractError("Tangram adapter received an unsupported method parameter")
     params.update(parameters)
     if (not isinstance(params["num_epochs"], int) or isinstance(params["num_epochs"], bool)
             or not 1 <= params["num_epochs"] <= 100000):
@@ -26,6 +27,18 @@ def checked_parameters(parameters):
         raise ContractError("flat_tie_policy must be reject or retain")
     if not isinstance(params["accelerator"], str) or params["accelerator"] not in {"auto", "cpu", "gpu"}:
         raise ContractError("accelerator must be auto, cpu or gpu")
+    density_prior = params["density_prior"]
+    if density_prior is not None and (
+            not isinstance(density_prior, str) or density_prior not in {"rna_count_based", "uniform"}):
+        raise ContractError("density_prior must be rna_count_based, uniform or null")
+    density_weight = params["lambda_d"]
+    if (not isinstance(density_weight, (int, float)) or isinstance(density_weight, bool)
+            or not np.isfinite(density_weight) or density_weight < 0):
+        raise ContractError("lambda_d must be finite and nonnegative")
+    if density_prior is None and density_weight != 0:
+        raise ContractError("lambda_d must be 0 when density_prior is null")
+    if density_prior is not None and density_weight <= 0:
+        raise ContractError("Tangram 1.0.4 resets lambda_d=0 to 1 when a density prior is supplied")
     return params
 
 
@@ -41,6 +54,34 @@ def _decoder_probability_support(values, native_support, policy):
     if policy == "reject":
         support[np.ptp(values, axis=1) == 0, :] = False
     return support
+
+
+def _native_training_history(native):
+    history = native.uns.get("training_history")
+    if not isinstance(history, dict) or "total_loss" not in history:
+        raise ContractError("pinned Tangram did not return its native training history")
+    series = {}
+    lengths = set()
+    for metric, values in history.items():
+        if not isinstance(values, (list, tuple, np.ndarray)):
+            raise ContractError("Tangram training history contains a non-series metric")
+        parsed = []
+        for value in values:
+            text = str(value).strip()
+            if text.startswith("tensor("):
+                text = text[len("tensor("):].split(",", 1)[0].rstrip(") ")
+            try:
+                number = float(text)
+            except ValueError as exc:
+                raise ContractError("Tangram training history contains a non-numeric loss") from exc
+            if not np.isfinite(number):
+                raise ContractError("Tangram training history contains a non-finite loss")
+            parsed.append(number)
+        lengths.add(len(parsed))
+        series[str(metric)] = parsed
+    if len(lengths) != 1 or not lengths or next(iter(lengths)) == 0:
+        raise ContractError("Tangram training history metrics have inconsistent epoch counts")
+    return {"epochs_completed": next(iter(lengths)), "series": series}
 
 
 def native_scores(spatial, reference, genes, parameters):
@@ -81,7 +122,9 @@ def native_scores(spatial, reference, genes, parameters):
         torch.cuda.reset_peak_memory_stats()
     native = tg.map_cells_to_space(ref, target, mode="cells", device=device,
         num_epochs=params["num_epochs"], random_state=params["seed"],
-        learning_rate=params["learning_rate"], density_prior="rna_count_based", verbose=False)
+        learning_rate=params["learning_rate"], density_prior=params["density_prior"],
+        lambda_d=params["lambda_d"], verbose=False)
+    training_history = _native_training_history(native)
     gpu_name = None
     gpu_peak_bytes = 0
     if use_gpu:
@@ -101,8 +144,9 @@ def native_scores(spatial, reference, genes, parameters):
         "gpu_name": gpu_name, "gpu_peak_memory_bytes": gpu_peak_bytes,
         "score_semantics": "native_reference_to_spatial_probability_transposed",
         "native_orientation": "reference_by_spatial", "native_objective_preserved": True,
+        "training_history": training_history,
         "parameters": params, "training_features": list(ref.uns["training_genes"]),
-        "native_density_prior": "rna_count_based", "lambda_d": 0,
+        "native_density_prior": params["density_prior"], "lambda_d": params["lambda_d"],
         "preprocessing": "native zero-gene filtering; case preserved; no added normalization",
         "unsupported_policy": ("native zero probabilities and flat rows excluded by legacy decoder policy"
                                if params["flat_tie_policy"] == "reject" else
