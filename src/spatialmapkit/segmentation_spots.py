@@ -9,6 +9,7 @@ import numpy as np
 from scipy import sparse
 from scipy.spatial import cKDTree
 
+from . import __version__
 from .errors import ContractError, ResourceLimit
 
 
@@ -133,7 +134,7 @@ def estimate_visium_spot_capacity(labels_path, positions_path, scalefactors_path
                          "capacity_source", "mean_cell_numbers", "pipeline_version"])
         for row, count in zip(spots, counts):
             writer.writerow([dataset_id, slice_id, split_id, row.get("barcode", ""), int(count),
-                             "image_estimate", "not_applicable", "spatialmapkit-0.1.0"])
+                             "image_estimate", "not_applicable", f"spatialmapkit-{__version__}"])
     manifest = {
         "schema_version": 1, "status": "completed",
         "operation": "estimate_visium_spot_capacity",

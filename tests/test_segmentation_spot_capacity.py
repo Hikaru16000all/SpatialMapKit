@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from scipy import sparse
 
+from spatialmapkit import __version__
 from spatialmapkit.cli import main
 from spatialmapkit.errors import ContractError
 from spatialmapkit.segmentation_spots import estimate_visium_spot_capacity
@@ -38,6 +39,7 @@ def test_capacity_assigns_each_label_once_and_writes_mapping_contract(tmp_path):
     assert [row["spot_id"] for row in rows] == ["spot-a", "spot-b"]
     assert [row["cell_count"] for row in rows] == ["1", "1"]
     assert {row["capacity_source"] for row in rows} == {"image_estimate"}
+    assert {row["pipeline_version"] for row in rows} == {f"spatialmapkit-{__version__}"}
     assert all(row["dataset_id"] == "mouse-brain" for row in rows)
     assert all(row["slice_id"] == "section-1" and row["split_id"] == "all" for row in rows)
     assert reader.fieldnames == ["dataset_id", "slice_id", "split_id", "spot_id", "cell_count",
