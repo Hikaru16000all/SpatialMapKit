@@ -13,7 +13,8 @@ from spatialmapkit.mcp_server import MappingTools
 from spatialmapkit.operations import declared_paths, operation_api
 
 
-def _fixture(tmp_path, capacity_source="same_section_registered_mxif_cell_count"):
+def _fixture(tmp_path, capacity_source="same_section_registered_mxif_cell_count",
+             reference_cell_type_column=None):
     spatial_path = tmp_path / "spatial.h5ad"
     reference_path = tmp_path / "reference.h5ad"
     capacity_path = tmp_path / "capacity.csv"
@@ -33,12 +34,15 @@ def _fixture(tmp_path, capacity_source="same_section_registered_mxif_cell_count"
         "cell_count": [1, 0, 1], "capacity_source": [capacity_source] * 3,
         "mean_cell_numbers": [None] * 3, "pipeline_version": ["v1"] * 3}).to_csv(capacity_path, index=False)
     config_path = tmp_path / "prepare.json"
-    config_path.write_text(json.dumps({"schema_version": 1, "dataset_id": "study", "spatial": "spatial.h5ad",
+    config = {"schema_version": 1, "dataset_id": "study", "spatial": "spatial.h5ad",
         "reference": "reference.h5ad", "capacity_file": "capacity.csv", "capacity_dataset_id": "study",
         "capacity_slice_id": "sample", "capacity_split_id": "registered", "feature_seed": 7,
         "holdout_fraction": 0.4, "output": "prepared",
         "budget": {"memory_gib": 2, "disk_gib": 0.1, "threads": 1,
-            "timeout_seconds": 60, "max_output_gib": 0.2}}))
+            "timeout_seconds": 60, "max_output_gib": 0.2}}
+    if reference_cell_type_column is not None:
+        config["reference_cell_type_column"] = reference_cell_type_column
+    config_path.write_text(json.dumps(config))
     return config_path, spatial, reference
 
 
@@ -85,6 +89,24 @@ def test_spot_rna_holdout_rejects_reference_dependent_capacity_source(tmp_path):
     with pytest.raises(ContractError, match="non-truth provenance"):
         prepare(load_config(config_path))
     assert not (tmp_path / "prepared").exists()
+
+
+def test_spot_rna_holdout_preserves_only_declared_reference_cell_type(tmp_path):
+    config_path, _, reference = _fixture(tmp_path, reference_cell_type_column="secret_cell_type")
+    manifest = prepare(load_config(config_path))
+    assert manifest["reference_cell_type_column"] == "secret_cell_type"
+
+    for key in ("reference", "paired_reference_rna"):
+        source = ad.read_h5ad(manifest["files"][key], backed="r")
+        try:
+            assert source.obs["secret_cell_type"].astype(str).tolist() == reference.obs["secret_cell_type"].tolist()
+        finally:
+            source.file.close()
+    query = ad.read_h5ad(manifest["files"]["spatial"], backed="r")
+    try:
+        assert "secret_cell_type" not in query.obs
+    finally:
+        query.file.close()
 
 
 def test_spot_rna_holdout_is_registered_for_cli_python_and_mcp(tmp_path):

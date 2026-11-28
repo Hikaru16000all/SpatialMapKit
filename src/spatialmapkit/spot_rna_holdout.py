@@ -22,7 +22,9 @@ def load_spot_rna_holdout_config(path):
     required = {"schema_version", "dataset_id", "spatial", "reference", "capacity_file",
                 "capacity_dataset_id", "capacity_slice_id", "capacity_split_id", "feature_seed",
                 "holdout_fraction", "output", "budget"}
-    if not isinstance(config, dict) or set(config) != required or config.get("schema_version") != 1:
+    optional = {"reference_cell_type_column"}
+    if (not isinstance(config, dict) or not required.issubset(config)
+            or set(config) - required - optional or config.get("schema_version") != 1):
         raise ContractError("spot RNA holdout config has missing/unknown fields or unsupported schema")
     for key in ("dataset_id", "capacity_dataset_id", "capacity_slice_id", "capacity_split_id"):
         if not isinstance(config[key], str) or not config[key].strip():
@@ -38,6 +40,9 @@ def load_spot_rna_holdout_config(path):
         raise ContractError("holdout_fraction must be strictly between zero and one")
     if not isinstance(config["budget"], dict):
         raise ContractError("budget must be an object")
+    annotation = config.get("reference_cell_type_column")
+    if annotation is not None and (not isinstance(annotation, str) or not annotation.strip()):
+        raise ContractError("reference_cell_type_column must be a nonempty string when declared")
     try:
         Budget(**config["budget"])
     except (TypeError, ValueError) as exc:
@@ -68,6 +73,16 @@ def inspect_spot_rna_holdout(config):
     estimated_output_bytes = max(64 * 1024**2, (source_bytes - capacity_path.stat().st_size) * 2)
     if estimated_output_bytes > config["budget"]["max_output_gib"] * 1024**3:
         raise ContractError("spot RNA holdout output estimate exceeds max_output_gib")
+    annotation = config.get("reference_cell_type_column")
+    if annotation is not None:
+        reference = ad.read_h5ad(reference_path, backed="r")
+        try:
+            if annotation not in reference.obs:
+                raise ContractError(f"reference annotation column {annotation!r} is absent")
+            if reference.obs[annotation].isna().any():
+                raise ContractError(f"reference annotation column {annotation!r} contains missing values")
+        finally:
+            reference.file.close()
     return {"operation": "spot_rna_holdout_prepare", "source_file_bytes": source_bytes,
             "estimated_working_bytes": estimated_working_bytes,
             "estimated_output_bytes": estimated_output_bytes, **resources}
@@ -78,6 +93,7 @@ def prepare_spot_rna_holdout(config):
     spatial = ad.read_h5ad(config["spatial"], backed="r")
     reference = ad.read_h5ad(config["reference"], backed="r")
     output = Path(config["output"])
+    annotation = config.get("reference_cell_type_column")
     try:
         spatial_ids = spatial.obs_names.astype(str).tolist()
         reference_ids = reference.obs_names.astype(str).tolist()
@@ -165,6 +181,8 @@ def prepare_spot_rna_holdout(config):
             if spatial_query and (matrix.sum(axis=1).A1 <= 0).any():
                 raise ContractError("at least one complete spatial query spot has zero counts on matching features")
             obs = pd.DataFrame(index=pd.Index(row_ids, name="spot_id" if spatial_query else "reference_id"))
+            if not spatial_query and annotation is not None:
+                obs[annotation] = source.obs[annotation].astype(str).to_numpy(copy=True)
             var = source.var.iloc[feature_positions].copy()
             obsm = {"spatial": coordinates.copy()} if spatial_query else {}
             result = ad.AnnData(X=matrix, obs=obs, var=var, obsm=obsm)
@@ -177,6 +195,10 @@ def prepare_spot_rna_holdout(config):
             try:
                 if written.obs_names.astype(str).tolist() != row_ids or written.var_names.astype(str).tolist() != feature_ids:
                     raise ContractError(f"saved axes changed for {role}")
+                if not spatial_query and annotation is not None:
+                    source_labels = source.obs[annotation].astype(str).tolist()
+                    if written.obs[annotation].astype(str).tolist() != source_labels:
+                        raise ContractError(f"saved cell-type annotation differs from source for {role}")
                 for start in range(0, len(row_ids), 256):
                     stop = min(start + 256, len(row_ids))
                     # ``selected_data`` already contains the full selected source
@@ -204,6 +226,7 @@ def prepare_spot_rna_holdout(config):
         selected.to_csv(capacity_path, index=False)
         manifest = {"status": "completed", "operation": "spot_rna_holdout_prepare",
             "code_version": code_identity(), **provenance, "spatial_ids": spatial_ids,
+            "reference_cell_type_column": annotation,
             "reference_ids": reference_ids, "spatial_spots": len(spatial_ids),
             "reference_cells": len(reference_ids), "capacity_source": source_names[0],
             "capacities": capacities_in_order, "total_capacity": int(sum(capacities_in_order)),
