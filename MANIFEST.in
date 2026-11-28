@@ -13,3 +13,5 @@ prune data
 prune jobs
 prune outputs
 prune runtime
+prune docs/_build
+prune docs/.jupyter_cache

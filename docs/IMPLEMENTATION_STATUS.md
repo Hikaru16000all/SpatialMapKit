@@ -16,6 +16,7 @@ The user's completion scope now extends beyond the internal 0.1.0 acceptance sco
 - `spot_rna_holdout_prepare` can now preserve one explicitly requested reference cell-type annotation, such as `subclass_label`, while keeping other reference annotations and all spatial annotations out of the split outputs. This lets CytoSPACE use type labels for rare-type resampling without copying unrelated metadata.
 - The holdout preparation path now preserves finite nonnegative normalized RNA values instead of imposing an integer-count rule on all methods. scVI's raw-count requirement remains method-specific. The focused holdout suite passes with a fractional-value round-trip case.
 - Fixed the real-slice notebook preflight so either centroid CSV or label image is sufficient; it no longer requires both segmentation formats.
+- The first `0.2.0.dev1` source build exposed an obsolete setuptools license-classifier error and generated Furo HTML leaking into the sdist. The metadata is corrected; the source manifest now prunes documentation build and Jupyter cache directories. Rebuild and archive audit are in progress.
 
 ### Current execution limits
 
