@@ -15,7 +15,9 @@ def main(config_path):
     except Exception as exc:
         output = Path(config["output"])
         output.mkdir(parents=True, exist_ok=True)
-        write_json(output / "failure.json", {"error_type": type(exc).__name__, "reason": str(exc)})
+        failure_path = output / "failure.json"
+        if not failure_path.exists():
+            write_json(failure_path, {"error_type": type(exc).__name__, "reason": str(exc)})
         raise
 
 
