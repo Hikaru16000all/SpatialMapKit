@@ -50,4 +50,4 @@
 
 期刊政策不能推出某个稿件的编辑决定。*Genome Biology* 明确要求其发表的方法和软件将源码存入公开仓库及可分配 DOI 的仓库。*Nature Methods* 的代码与算法政策要求提供复核所需材料。*Bioinformatics* 的 Application Notes 要求软件或数据免费向非商业用户提供，软件在发表后可获取两年。选择投稿类型后应按相应条款准备代码、数据与授权。[Genome Biology 编辑部](https://link.springer.com/article/10.1186/s13059-021-02299-x) · [Nature Methods 编辑政策](https://www.nature.com/nmeth/editorial-policies) · [Bioinformatics 作者指南](https://academic.oup.com/bioinformatics/pages/author-guidelines)
 
-决定下一轮投入的首要问题是，参考组成改变时，唯一分配对稀有类型和留出 RNA 到底损失多少。其次是，配对测量确实来自所选参考细胞时，为什么空间实测仍恢复得很弱。两项均已有可用对照，具体分组、指标与停止条件见[优先实验方案](VALIDATION_PRIORITIES.zh-CN.md)。
+上述 A1 的下界适用于 0.1.0 按原始参考 ID 严格去重的规则。下一版已选定 CytoSPACE 式按类型补采。原始参考可以复用，每个抽样实例只分配一次，类型内覆盖率和空间预测精度另作实测。项目同时加入核分割容量、RNA 容量估计及独立模态验证。[下一版项目完成计划](VALIDATION_PRIORITIES.zh-CN.md)

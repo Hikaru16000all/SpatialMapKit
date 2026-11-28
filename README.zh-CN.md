@@ -71,7 +71,7 @@ RNA 另有两个通过各自随机对照的结果。改编 scVI 在 Slide-tags �
 - [准备 AnnData 和真实数据配置](docs/USER_GUIDE.md#4-configure-your-own-data)
 - [平台导出版本和数据层范围](docs/PLATFORM_SUPPORT_MATRIX.md)
 - [方法资格与研究证据](docs/RESEARCH_RESULTS.md#methods-and-adaptations)
-- [同行评审逐条裁决](docs/METHODOLOGY_REVIEW.zh-CN.md) · [优先实验方案](docs/VALIDATION_PRIORITIES.zh-CN.md)
+- [0.1.0 同行评审逐条裁决](docs/METHODOLOGY_REVIEW.zh-CN.md) · [下一版项目完成计划（稀有类型补采、容量估计与 Furo 教程）](docs/VALIDATION_PRIORITIES.zh-CN.md)
 - [开发者接入自己的方法](docs/METHOD_DEVELOPER_GUIDE.md)
 - [Windows、MCP 和可选运行环境](docs/SETUP_AND_OPERATIONS.md)
 

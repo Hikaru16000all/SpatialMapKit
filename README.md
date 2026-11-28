@@ -85,7 +85,7 @@ Adapted scVI on a Slide-tags subset (0.18203) and adapted Celloc on DBiT-Plus sp
 - [Prepare an AnnData dataset and configure a real run](docs/USER_GUIDE.md#4-configure-your-own-data)
 - [Check supported export versions and input layers](docs/PLATFORM_SUPPORT_MATRIX.md)
 - [Review route qualifications and methods](docs/RESEARCH_RESULTS.md#methods-and-adaptations)
-- [Read the methodological review (中文)](docs/METHODOLOGY_REVIEW.zh-CN.md) and [prioritized study designs (中文)](docs/VALIDATION_PRIORITIES.zh-CN.md)
+- [Read the 0.1.0 methodological review (中文)](docs/METHODOLOGY_REVIEW.zh-CN.md) and [the next release plan for reference resampling, spot capacity and Furo tutorials (中文)](docs/VALIDATION_PRIORITIES.zh-CN.md)
 - [Integrate an external method](docs/METHOD_DEVELOPER_GUIDE.md)
 - [Set up Windows, MCP or optional runtimes](docs/SETUP_AND_OPERATIONS.md)
 

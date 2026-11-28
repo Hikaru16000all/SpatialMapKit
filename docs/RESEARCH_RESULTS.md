@@ -42,7 +42,7 @@ The spatial protein subquery covers 10,000 of 208,332 source units (4.80%). Its 
 
 Two controls help interpret near-chance ATAC scores. On the strict Slide-tags split, the **Pearson comparator** achieved mean AUROC 0.51362, above the full-pool and selected-reference null 95th percentiles of 0.50122 and 0.50148. The observed advantage was small. The scVI value in the table comes from a separate run. Across the three GSE205055 sections (P21 primary, P21 replicate 2 and P22), Pearson and cosine each assigned one reference cell per 20 µm spatial unit. Mean peak-wise RNA-guided ATAC correlations were close to zero, and detection AUROCs were close to 0.5. These sections test a cross-stage reference on potentially mixed units. [Slide-tags controls](SLIDETAGS_EVALUATION_DESIGN.md) · [GSE205055 section results](SPATIAL_RNA_ATAC_TRANSFER.md)
 
-The [point-by-point methodological review (中文)](METHODOLOGY_REVIEW.zh-CN.md) assesses the input, adaptation and reproducibility claims. The [prioritized experiments (中文)](VALIDATION_PRIORITIES.zh-CN.md) specify how to test reference imbalance and diagnose weak transfer.
+The methodological review assesses the input, adaptation and reproducibility claims of 0.1.0. The next release plan covers type-specific reference resampling, image- and RNA-based spot capacities, and independent tests of RNA, ATAC and protein recovery. [Review (中文)](METHODOLOGY_REVIEW.zh-CN.md) · [Project completion plan (中文)](VALIDATION_PRIORITIES.zh-CN.md)
 
 ## Engineering results
 
