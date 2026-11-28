@@ -27,6 +27,7 @@ _DENSE_TSV_FEATURE_BLOCK_SIZE = 64
 CYTOSPACE_VERSION = "1.1.0"
 CYTOSPACE_SOURCE_URL = ("https://github.com/digitalcytometry/cytospace/archive/"
                         f"{CYTOSPACE_COMMIT}.zip")
+CYTOSPACE_RELEASE_URL = "https://github.com/digitalcytometry/cytospace/archive/refs/tags/v1.1.0.zip"
 CAPACITY_SOURCES = {
     "user", "image_estimate", "independent_estimate",
     "cytospace_rna_training_panel_mcn5",
@@ -54,8 +55,9 @@ def verify_cytospace_installation():
     if not metadata:
         raise ValueError("CytoSPACE must be installed directly from the pinned official source ZIP")
     direct_url = json.loads(metadata).get("url", "")
-    if direct_url.rstrip("/").lower() != CYTOSPACE_SOURCE_URL.lower():
-        raise ValueError("CytoSPACE install URL does not match the pinned official source ZIP")
+    accepted_sources = {CYTOSPACE_SOURCE_URL.lower(), CYTOSPACE_RELEASE_URL.lower()}
+    if direct_url.rstrip("/").lower() not in accepted_sources:
+        raise ValueError("CytoSPACE install URL does not match the pinned commit or its official v1.1.0 release tag")
     return direct_url
 
 
