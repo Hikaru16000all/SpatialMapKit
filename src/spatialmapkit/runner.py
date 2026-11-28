@@ -52,6 +52,9 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
     last_disk_check = started
     available_at_preflight = int(inspection.get("resource_preflight", {}).get("available_memory_bytes", 0))
     aggregate_drop_fraction = inspection.get("aggregate_memory_drop_fraction")
+    aggregate_available_floor = (int(available_at_preflight * (1 - aggregate_drop_fraction))
+        if available_at_preflight and aggregate_drop_fraction is not None else None)
+    minimum_available = available_at_preflight or None
     snapshot_path = Path(config["output"]).with_name(Path(config["output"]).name + ".submitted.json")
     write_json(snapshot_path, config)
     log_path = Path(config["output"]).with_name(Path(config["output"]).name + ".worker.log")
@@ -89,11 +92,13 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
             peak = max(peak, rss)
             if rss > budget.memory_gib * 1024**3:
                 reason = "process-tree RSS exceeded declared memory budget"
-            elif (available_at_preflight and aggregate_drop_fraction is not None
-                  and available_at_preflight - psutil.virtual_memory().available
-                      > available_at_preflight * aggregate_drop_fraction):
-                reason = "aggregate MemAvailable drop exceeded the supervised job allowance"
-            elif time.monotonic() - started > budget.timeout_seconds:
+            else:
+                available_now = int(psutil.virtual_memory().available)
+                minimum_available = available_now if minimum_available is None else min(minimum_available, available_now)
+                if (available_at_preflight and aggregate_drop_fraction is not None
+                        and available_now < aggregate_available_floor):
+                    reason = "aggregate MemAvailable drop exceeded the supervised job allowance"
+            if reason is None and time.monotonic() - started > budget.timeout_seconds:
                 reason = "wall time exceeded declared timeout"
             if time.monotonic() - last_disk_check >= 1:
                 output = Path(config["output"])
@@ -118,6 +123,11 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
         reason = "free disk fell below declared reserve"
     monitor = {"worker_exit_code": process.returncode, "sampled_peak_tree_rss_bytes": peak,
                "sample_interval_seconds": 0.2, "wall_seconds": time.monotonic() - started,
+               "estimated_working_bytes": inspection.get("estimated_working_bytes"),
+               "available_memory_bytes_at_preflight": available_at_preflight or None,
+               "aggregate_memory_drop_fraction": aggregate_drop_fraction,
+               "aggregate_available_floor_bytes": aggregate_available_floor,
+               "minimum_sampled_available_memory_bytes": minimum_available,
                "termination_reason": reason, "worker_log": str(log_path), "output_bytes": output_bytes,
                "cpu_affinity": affinity, "cpu_affinity_status": affinity_status}
     if output.is_dir():
