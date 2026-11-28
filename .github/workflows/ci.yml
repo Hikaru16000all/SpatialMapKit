@@ -22,7 +22,7 @@ jobs:
           cache: pip
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e . pytest
-      - run: python -m pytest tests/test_workflow.py tests/test_score_io.py tests/test_sparse_mapping.py tests/test_cytospace_plugin.py -q
+      - run: python -m pytest tests/test_workflow.py tests/test_score_io.py tests/test_sparse_mapping.py tests/test_cytospace_plugin.py tests/test_segmentation_spot_capacity.py tests/test_prepare_spot_rna_holdout.py -q
 
   docs:
     runs-on: ubuntu-latest
