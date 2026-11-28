@@ -77,4 +77,4 @@ RNA 另有两个通过各自随机对照的结果。改编 scVI 在 Slide-tags �
 - [开发者接入自己的方法](docs/METHOD_DEVELOPER_GUIDE.md)
 - [Windows、MCP 和可选运行环境](docs/SETUP_AND_OPERATIONS.md)
 
-0.1.0 已完成内部发行验收。当前开发路线加入 CytoSPACE 有放回补采和图像估计空间点容量。SpatialMapKit 自有代码采用 MIT 许可证；外部方法、模型权重和数据仍遵循各自条款。[发行验收](docs/RELEASE_ACCEPTANCE_0.1.0.md) · [Celloc 源码与许可记录](docs/CELLOC_ADAPTATION.md#source-and-license)
+0.1.0 于 2026-11-23 完成内部发行验收。当前源码版本为 `0.2.0.dev1`，继续开发 CytoSPACE 有放回补采、图像容量估计及独立验证；它不是正式发行版。SpatialMapKit 自有代码采用 MIT 许可证；外部方法、模型权重和数据仍遵循各自条款。[0.1.0 发行验收](docs/RELEASE_ACCEPTANCE_0.1.0.md) · [Celloc 源码与许可记录](docs/CELLOC_ADAPTATION.md#source-and-license)

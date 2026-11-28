@@ -4,7 +4,7 @@ Updated 2026-11-23. The approved internal 0.1.0 scope requires two case-bounded 
 
 ## Urgent completion update — 2026-11-28
 
-The user's completion scope now extends beyond the internal 0.1.0 acceptance scope above. Do not use a 0.1.0 package or the older acceptance matrix to imply that the expanded project is complete.
+The user's completion scope now extends beyond the internal 0.1.0 acceptance scope above. Current source/package metadata is version `0.2.0.dev1`; this is a development candidate, not a formal release. Do not use a 0.1.0 artifact or the older acceptance matrix to imply that the expanded project is complete.
 
 ### Delivered and checked in this iteration
 

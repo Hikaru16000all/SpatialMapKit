@@ -91,4 +91,4 @@ Adapted scVI on a Slide-tags subset (0.18203) and adapted Celloc on DBiT-Plus sp
 - [Integrate an external method](docs/METHOD_DEVELOPER_GUIDE.md)
 - [Set up Windows, MCP or optional runtimes](docs/SETUP_AND_OPERATIONS.md)
 
-Version 0.1.0 completed internal release acceptance on 2026-11-23. The current development route adds CytoSPACE replacement sampling and image-derived spot capacities. SpatialMapKit's own code is licensed under MIT; external methods, model weights and datasets retain their own terms. [Release acceptance](docs/RELEASE_ACCEPTANCE_0.1.0.md) · [Celloc source and license record](docs/CELLOC_ADAPTATION.md#source-and-license)
+Version 0.1.0 completed internal release acceptance on 2026-11-23. The current source is version `0.2.0.dev1` and continues development of CytoSPACE replacement sampling, image-derived spot capacities and independent validation; it is not a formal release. SpatialMapKit's own code is licensed under MIT; external methods, model weights and datasets retain their own terms. [0.1.0 release acceptance](docs/RELEASE_ACCEPTANCE_0.1.0.md) · [Celloc source and license record](docs/CELLOC_ADAPTATION.md#source-and-license)
