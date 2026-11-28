@@ -96,6 +96,21 @@ spatialmapkit estimate-visium-capacity \
 
 `nuclei_labels.npz` is a SciPy sparse 2-D label image with zero for background and a positive integer for each segmented object. `tissue_positions.csv` may use the six-column Space Ranger header or its headerless legacy form. Use full-resolution image pixel coordinates from the same registered image represented by the label matrix. The output contains in-tissue spots only, including zero counts; align the spatial H5AD to that exact spot axis before mapping. The source is recorded as `image_estimate`. A nucleus count estimates cell capacity and can diverge from cell counts when nuclei are missing, segmented twice, or cells are multinucleated; check image registration and segmentation quality before interpreting downstream assignments. This command does not segment an image or establish segmentation accuracy. The separate [Visium DAPI example](../examples/segmentation/visium_dapi_mouse_brain_section_1.json) currently documents the project's historical StarDist route; use labels from the segmentation method you intend to evaluate.
 
+### Segment a Visium DAPI image with Cellpose-SAM
+
+The first full-resolution Cellpose-SAM example is the registered Brain Section 1 OME-TIFF. Install the optional segmentation extra into a dedicated environment, then inspect and submit its bounded job:
+
+```bash
+python -m pip install -e '.[cellpose-sam]'
+spatialmapkit inspect-operation examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json \
+  --operation cellpose_sam_segmentation
+spatialmapkit submit examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json \
+  --operation cellpose_sam_segmentation --job-directory jobs/visium-brain-section-1-cellpose-sam-v1
+spatialmapkit job-status jobs/visium-brain-section-1-cellpose-sam-v1
+```
+
+The config selects OME channel 0 by the metadata name `DAPI`, retains full-resolution pixels, and pins Cellpose 4.2.1 with `cpsam_v2` weights from model revision [`b415529`](https://huggingface.co/mouseland/cellpose-sam/commit/b415529). First use downloads the model into that job's `model_assets/`; the weights are not bundled in the project package or repository. The [Hugging Face model repository](https://huggingface.co/mouseland/cellpose-sam) labels the weights BSD-3-Clause, while the [upstream Cellpose project](https://github.com/MouseLand/cellpose) notes its models were trained on CC-BY-NC data; review both terms for the intended use and cite [Cellpose-SAM](https://doi.org/10.1101/2025.04.28.651001). `device: auto` selects CUDA when PyTorch reports it available and otherwise uses CPU; set `cpu` or `cuda` explicitly to control that choice. Inspect the measured peak RAM and duration in the job record before choosing budgets for another image. Segmented nuclei are an image-derived capacity proxy, not cell identity truth. After successful segmentation, use `result.json`'s `labels` file with `estimate-visium-capacity` above.
+
 ### Read the mapping and transferred data
 
 After either run, the output folders contain an assignment and one or more AnnData matrices:

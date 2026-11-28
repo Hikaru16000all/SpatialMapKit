@@ -4,6 +4,7 @@ from pathlib import Path
 from .errors import ContractError
 
 OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "snare_control",
+              "cellpose_sam_segmentation",
               "segmentation_spot_evaluation", "segmentation_instance_evaluation", "labelme_rasterization", "image_crop_registration", "xenium_image_stage", "xenium_image_audit", "visium_hd_region_prepare", "scaled_he_prepare", "gex_grid_prepare",
               "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare", "paired_assignment_transfer", "random_unique_control", "random_null_evaluation", "spatial_protein_pattern_evaluation",
               "paired_assay_holdout_prepare",
@@ -105,6 +106,9 @@ def operation_api(kind):
     if kind == "segmentation":
         from .segmentation import load_segmentation_config, inspect_segmentation
         return load_segmentation_config, inspect_segmentation, "spatialmapkit.segmentation_worker"
+    if kind == "cellpose_sam_segmentation":
+        from .cellpose_sam import load_cellpose_sam_config, inspect_cellpose_sam
+        return load_cellpose_sam_config, inspect_cellpose_sam, "spatialmapkit.cellpose_sam_worker"
     if kind == "segmentation_spot_evaluation":
         from .spot_evaluation import load_spot_evaluation_config, inspect_spot_evaluation
         return load_spot_evaluation_config, inspect_spot_evaluation, "spatialmapkit.segmentation_spot_worker"
@@ -226,6 +230,8 @@ def declared_paths(kind, config):
         paths.append(config["image"])
         if "prepared_model_bundle" in config:
             paths.extend(str(Path(config["prepared_model_bundle"]) / name) for name in ("source.json", "model.zip"))
+    elif kind == "cellpose_sam_segmentation":
+        paths.append(config["image"])
     elif kind == "segmentation_spot_evaluation":
         paths.extend([config["labels"], config["positions"], config["scalefactors"]])
     elif kind == "segmentation_instance_evaluation":

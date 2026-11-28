@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "image": "../../../data/visium_dapi_mouse_brain_section_1/source/V1_Adult_Mouse_Brain_Coronal_Section_1_image.tif",
+  "output": "../../../outputs/visium_dapi_mouse_brain_section_1_cellpose_sam_v1",
+  "dataset_id": "TENX_MOUSE_BRAIN_CORONAL_SECTION_1_DAPI",
+  "channel_index": 0,
+  "channel_name": "DAPI",
+  "coordinate_system": "Space_Ranger_1.1_full_resolution_pixels_aligned_to_OME_DAPI_image",
+  "pixel_size_um": 0.366748,
+  "device": "auto",
+  "batch_size": 8,
+  "flow_threshold": 0.4,
+  "cellprob_threshold": 0.0,
+  "min_size": 15,
+  "tile_overlap": 0.1,
+  "budget": {
+    "memory_gib": 32,
+    "disk_gib": 8,
+    "threads": 4,
+    "timeout_seconds": 14400,
+    "max_output_gib": 12
+  }
+}
