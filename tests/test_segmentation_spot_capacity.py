@@ -1,5 +1,7 @@
 import csv
+import importlib.util
 import json
+from pathlib import Path
 
 import numpy as np
 from scipy import sparse
@@ -37,6 +39,15 @@ def test_capacity_assigns_each_label_once_and_writes_mapping_contract(tmp_path):
     assert all(row["slice_id"] == "section-1" and row["split_id"] == "all" for row in rows)
     assert reader.fieldnames == ["dataset_id", "slice_id", "split_id", "spot_id", "cell_count",
                                  "capacity_source", "mean_cell_numbers", "pipeline_version"]
+    plugin_path = Path(__file__).parents[1] / "examples/method_plugin/run_cytospace_score_graph.py"
+    spec = importlib.util.spec_from_file_location("cytospace_plugin_capacity_contract", plugin_path)
+    plugin = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plugin)
+    capacities, provenance = plugin.read_capacities(
+        tmp_path / "capacities.csv", ["spot-a", "spot-b"], dataset_id="mouse-brain",
+        slice_id="section-1", split_id="all")
+    assert capacities.tolist() == [1, 1]
+    assert provenance["capacity_source"] == "image_estimate"
 
 
 def test_capacity_keeps_unassigned_objects_out_of_spot_counts(tmp_path):
