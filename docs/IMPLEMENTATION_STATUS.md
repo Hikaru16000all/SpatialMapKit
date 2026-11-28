@@ -29,6 +29,12 @@ The user's completion scope now extends beyond the internal 0.1.0 acceptance sco
 - The CytoSPACE adapter now validates sparse values without expanding the full matrix and writes its required dense TSV format in 64-feature blocks. This bounds Python-side densification; it does not reduce the memory required by CytoSPACE's native solver. The focused adapter suite passes 17 tests, including a check that no sparse conversion exceeds one block.
 - The current source-distribution manifest now includes YAML environment locks. A newly built wheel and sdist were installed in an isolated local environment; both exposed the method CLI, and the sdist contains the CytoSPACE lock, adaptation record and both Furo notebooks. CI now checks these packaged files and runs the installed wheel and sdist CLI. The focused catalog tests (9) and strict Furo build pass. This verifies package contents and entry points, not a successful Seurat/R installation or real mapping.
 
+### Current refresh — 2026-11-29
+
+- The staged Spatial-Mux GSE263333 candidate is now registered as `spatialmux_5m_eae_mouse_brain_atac_candidate`, explicitly unadmitted for recommendation. Its four source files were confirmed under the project data root; the archived audit records matching RNA/ATAC spatial axes and fragment-barcode coverage for all 10,000 positions. The focused catalog test and full `tests/test_mcp.py` passed (18/18). Peak-axis admission, an appropriate paired reference and a SpatialMapKit score are still absent.
+- The matched-reference screen found no current whole-brain EAE RNA+ATAC reference for the Spatial-Mux primary analysis: GSE250589 is spinal-cord oligodendroglia-enriched multiome, GSE199460 is whole-brain RNA-only, and GSE260978 is optic-nerve multiome. These are documented as non-substitutes in `docs/VALIDATION_PRIORITIES.zh-CN.md`; do not narrow the main evaluation to an oligodendroglia-only reference.
+- Latest read-only gs150 sample: `MemAvailable=423,830,996 kB`, making the 75% ceiling `317,873,247 kB`. The 12 largest process RSS entries summed to `537,608,292 kB`; the gate remains closed. The CytoSPACE environment still needs `Rscript` installation and a full-path check. No new mapping or evaluator job was started.
+
 ### Earlier execution limits — superseded by the later refresh below
 
 - The full reference holdout preprocessor cannot pass this Windows host's current RAM preflight: available RAM was 9.95 GiB, while the operation's source-based working estimate exceeds the allowed half-available-memory reserve. D: had 7.51 GiB free. No attempt was made to bypass either limit.
@@ -41,7 +47,7 @@ gs150 reported `MemAvailable=421,374,104 kB`, so the 75% aggregate ceiling was a
 
 ### Remaining completion order
 
-1. Complete and audit the running Section 1 CytoSPACE mapping; preserve the capacity sidecar, producer record, mapping record and source-value transfer audit.
+1. Install and verify the project-owned Seurat/R CytoSPACE runtime; after a fresh passing shared-host memory gate, run and audit the Section 1 mapping, source-value transfer and per-type replacement provenance.
 2. Score held-out spatial RNA on the frozen feature split, with a random/conditional null and feature-level coverage. Report the result as a one-slice case.
 3. Recheck the RNA generalization failure and the ATAC/protein failures on predeclared independent datasets and task-appropriate metrics. Keep negative results and exclude unsupported claims.
 4. Close normalized-input compatibility, method training/parameter review, sparse and memory behavior, clean-environment installation, CI, release packaging and source/data provenance against the expanded scope. Update this status as each gate is evidenced; a plan or passing unit test is not a scientific result.
