@@ -6,6 +6,8 @@
 
 **初次使用：** 从[Furo 用户指南](docs/site/index.md)开始，再运行[真实 Visium 小鼠脑容量与映射教程](docs/site/first_real_slice.ipynb)和[留出 RNA 评价教程](docs/site/heldout_rna_evaluation.ipynb)。按“安装 → 选择任务 → 估计容量 → 映射 → 评价”的顺序操作。版本标签构建会把 HTML 文档作为可下载产物放在 [GitHub Actions](https://github.com/Hikaru16000all/SpatialMapKit/actions)。
 
+当前开发版的实际交付状态、未完成证据和结项门槛见[SpatialMapKit 0.2.0 完成状态](docs/site/completion_status.md)。
+
 ## 这个工具解决什么问题
 
 你有一份在组织中测得的 RNA 表达矩阵，也有一份解离单细胞 RNA 参考矩阵。你想知道空间中的每个细胞可能对应哪些参考表达谱。如果参考细胞还测过配对 ATAC 或蛋白，SpatialMapKit 可以依据 RNA 映射关系，把相应测量关联到空间位置。

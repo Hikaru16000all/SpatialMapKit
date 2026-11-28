@@ -20,6 +20,7 @@ from examples.method_plugin.run_cytospace_score_graph import (
     h5ad_matrix_working_bytes,
     read_capacities,
     read_type_fractions,
+    inspect_official_r_runtime,
     run_official_fraction_estimator,
     write_upstream_inputs,
     write_graph,
@@ -152,6 +153,8 @@ class CytoSpacePluginContractTests(unittest.TestCase):
             def complete_estimator(command, **kwargs):
                 if command[1] == "--version":
                     return SimpleNamespace(stdout="", stderr="Rscript version 4.4.1")
+                if command[1] == "-e":
+                    return SimpleNamespace(stdout="3.2.3\n", stderr="")
                 (root / "spatialmapkit_Seurat_weights.txt").write_text(
                     "Index\tA\nFraction\t1.0\n", encoding="utf-8")
                 return SimpleNamespace(stdout="", stderr="")
@@ -168,6 +171,7 @@ class CytoSpacePluginContractTests(unittest.TestCase):
                 self.assertTrue(run.call_args.kwargs["check"])
                 self.assertEqual(run.call_args.kwargs["timeout"], 120)
                 self.assertIn("env", run.call_args.kwargs)
+                self.assertEqual(run.call_args_list[1].args[0][1], "-e")
                 self.assertEqual(output.name, "spatialmapkit_Seurat_weights.txt")
                 self.assertEqual(runtime_version, "Rscript version 4.4.1")
 
@@ -175,6 +179,14 @@ class CytoSpacePluginContractTests(unittest.TestCase):
                 run_official_fraction_estimator(
                     root, downsampling="disabled", timeout_seconds=120)
                 self.assertIn("--disable-fraction-downsampling", run.call_args.args[0])
+
+    def test_official_r_runtime_rejects_non_v3_seurat_before_export(self):
+        with patch("examples.method_plugin.run_cytospace_score_graph.subprocess.run",
+                   side_effect=[
+                       SimpleNamespace(stdout="Rscript 4.4.0", stderr=""),
+                       SimpleNamespace(stdout="6.0.0\\n", stderr="")]):
+            with self.assertRaisesRegex(ValueError, "requires Seurat 3.2.3"):
+                inspect_official_r_runtime("/env/bin/Rscript")
 
     def test_h5ad_memory_preflight_reads_dense_and_sparse_metadata(self):
         with tempfile.TemporaryDirectory() as directory:

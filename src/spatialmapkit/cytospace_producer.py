@@ -12,12 +12,13 @@ from .resources import Budget
 from .workflow import code_identity, write_json
 
 
-_FIELDS = {
+_REQUIRED_FIELDS = {
     "schema_version", "spatial", "reference", "capacity_file", "capacity_dataset_id",
     "capacity_slice_id", "capacity_split_id", "reference_cell_type", "cytospace_python",
     "plugin_script", "r_library_preload", "output_root", "output", "fraction_estimator_timeout_seconds",
     "mapping_timeout_seconds", "seed", "distance_metric", "budget",
 }
+_OPTIONAL_FIELDS = {"rscript", "r_library_user"}
 
 
 def load_cytospace_producer_config(path):
@@ -26,12 +27,27 @@ def load_cytospace_producer_config(path):
         config = json.loads(source.read_text(encoding="utf-8"))
     except Exception as exc:
         raise ContractError(f"invalid CytoSPACE producer config: {exc}") from exc
-    if (not isinstance(config, dict) or set(config) != _FIELDS or config.get("schema_version") != 1
+    if (not isinstance(config, dict) or not _REQUIRED_FIELDS <= set(config)
+            or set(config) - _REQUIRED_FIELDS - _OPTIONAL_FIELDS or config.get("schema_version") != 1
             or not isinstance(config["budget"], dict)):
         raise ContractError("CytoSPACE producer config fields do not match schema version 1")
+    config.setdefault("rscript", None)
+    config.setdefault("r_library_user", None)
+    if config["rscript"] is None:
+        config["rscript"] = shutil.which("Rscript")
+    if config["rscript"] is None:
+        raise ContractError("CytoSPACE producer requires Rscript from the Seurat 3.2.3 runtime")
     for key in ("spatial", "reference", "capacity_file", "cytospace_python", "plugin_script", "output_root", "output"):
         value = Path(config[key])
         config[key] = str((source.parent / value).resolve() if not value.is_absolute() else value.resolve())
+    for key in ("rscript", "r_library_user"):
+        if config[key] is not None:
+            value = Path(config[key])
+            config[key] = str((source.parent / value).resolve() if not value.is_absolute() else value.resolve())
+    if not Path(config["rscript"]).is_file():
+        raise ContractError("configured CytoSPACE Rscript does not exist")
+    if config["r_library_user"] is not None and not Path(config["r_library_user"]).is_dir():
+        raise ContractError("configured CytoSPACE R library does not exist")
     if config["r_library_preload"] is not None:
         value = Path(config["r_library_preload"])
         config["r_library_preload"] = str((source.parent / value).resolve() if not value.is_absolute() else value.resolve())
@@ -151,8 +167,19 @@ def run_cytospace_producer(config):
         "--fraction-estimator-timeout-seconds", str(config["fraction_estimator_timeout_seconds"]),
         "--mapping-timeout-seconds", str(config["mapping_timeout_seconds"]),
         "--seed", str(config["seed"]), "--distance-metric", config["distance_metric"]]
+    if config["rscript"] is not None:
+        args.extend(["--rscript", config["rscript"]])
     log = output / "producer.log"
     producer_env = os.environ.copy()
+    if config["rscript"] is not None:
+        rscript = Path(config["rscript"])
+        producer_env["PATH"] = os.pathsep.join(
+            (str(rscript.parent), producer_env.get("PATH", "")))
+        r_library_path = str(rscript.parent.parent / "lib")
+        producer_env["LD_LIBRARY_PATH"] = os.pathsep.join(
+            (r_library_path, producer_env.get("LD_LIBRARY_PATH", "")))
+    if config["r_library_user"] is not None:
+        producer_env["R_LIBS_USER"] = config["r_library_user"]
     if config["r_library_preload"] is not None:
         producer_env["CYTOSPACE_R_LIBRARY_PRELOAD"] = config["r_library_preload"]
     with log.open("x", encoding="utf-8") as stream:

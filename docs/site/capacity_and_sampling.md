@@ -17,8 +17,20 @@ Notebook 需要以下文件：
 | `SPATIALMAPKIT_BRAIN_REFERENCE` | 可选；优先使用仓库 `data/brain_cortex_hippocampus_73347/reference.h5ad`，否则使用数据目录 `reference/cellxgene_6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad`；运行时核对细胞、特征 ID 和 `subclass_label` |
 | `SPATIALMAPKIT_SEGMENTATION_MANIFEST` | Cellpose-SAM `result.json`；文件内 `labels` 指向 `labels.npz`。也可设 `SPATIALMAPKIT_BRAIN_MASK`，或用 `SPATIALMAPKIT_BRAIN_CENTROIDS` 指定含 `x`、`y` 列的 CSV/CSV.GZ |
 | `CYTOSPACE_PYTHON` | 单独安装 CytoSPACE 1.1.0 的 Python 可执行文件 |
+| `CYTOSPACE_RSCRIPT` | 项目锁定的 Rscript，搭配官方 Seurat 3.2.3 |
 
 在 Windows PowerShell 中，可从 10x 官方发布地址下载 filtered matrix、spatial 文件和完整 DAPI TIFF。再从 CELLxGENE 下载参考 H5AD。全分辨率 TIFF 约 3.53 GB，参考 H5AD 约 2.16 GB；另为解压和分割输出预留空间。若你已经有 `source/` 中的图像和 Space Ranger 文件，可跳过对应下载命令。
+
+CytoSPACE 的 Python 与 R 估计器使用同一官方 v1.1.0 环境。建议在 Linux/WSL2 从仓库根目录创建：
+
+```bash
+export CONDA_PKGS_DIRS="$PWD/runtime/conda-pkgs"
+conda env create --prefix runtime/cytospace-v1.1.0 --file environments/cytospace-v1.1.0.yml
+export CYTOSPACE_PYTHON="$PWD/runtime/cytospace-v1.1.0/bin/python"
+export CYTOSPACE_RSCRIPT="$PWD/runtime/cytospace-v1.1.0/bin/Rscript"
+```
+
+Notebook 在导出大型 CytoSPACE 输入前会检查 Rscript、Seurat `3.2.3` 及估计器所需的 R 包；版本或依赖不符会立即停止。
 
 ```powershell
 $env:SPATIALMAPKIT_BRAIN_DATA = (Resolve-Path 'data\visium_dapi_mouse_brain_section_1').Path

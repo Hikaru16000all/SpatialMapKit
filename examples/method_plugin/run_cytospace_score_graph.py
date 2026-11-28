@@ -185,23 +185,51 @@ def read_type_fractions(path, reference_types):
     return labels, fractions
 
 
-def run_official_fraction_estimator(input_dir, *, downsampling, timeout_seconds):
-    """Run the R estimator shipped inside the verified CytoSPACE distribution."""
-    estimator = Path(distribution("cytospace").locate_file(
-        "cytospace/get_cellfracs_seuratv3.R"))
-    if not estimator.is_file():
-        raise ValueError("pinned CytoSPACE package lacks its official Seurat v3 estimator")
-    rscript = shutil.which("Rscript")
-    if rscript is None:
-        raise ValueError("Rscript is unavailable in the pinned CytoSPACE environment")
+def _r_runtime_environment():
     env = os.environ.copy()
     preload = os.environ.get("CYTOSPACE_R_LIBRARY_PRELOAD")
     if preload:
         env["LD_PRELOAD"] = os.pathsep.join(
             value for value in (preload, env.get("LD_PRELOAD", "")) if value)
-    runtime = subprocess.run([rscript, "--version"], check=True, timeout=30,
-                             capture_output=True, text=True, env=env)
-    runtime_version = (runtime.stdout or runtime.stderr).strip()
+    return env
+
+
+def inspect_official_r_runtime(rscript, *, timeout_seconds=30):
+    """Check the pinned CytoSPACE R dependencies before writing dense inputs."""
+    rscript = str(rscript)
+    version = subprocess.run([rscript, "--version"], check=True, timeout=timeout_seconds,
+                             capture_output=True, text=True, env=_r_runtime_environment())
+    runtime_version = (version.stdout or version.stderr).strip()
+    expression = (
+        "packages <- c('argparse','data.table','Seurat','dplyr','Matrix'); "
+        "for (package in packages) suppressPackageStartupMessages(library(package, character.only=TRUE)); "
+        "cat(as.character(packageVersion('Seurat')), '\\n')")
+    checked = subprocess.run([rscript, "-e", expression], check=True,
+                             timeout=timeout_seconds, capture_output=True, text=True,
+                             env=_r_runtime_environment())
+    versions = (checked.stdout or "").strip().splitlines()
+    seurat_version = versions[-1].strip() if versions else ""
+    if seurat_version != "3.2.3":
+        raise ValueError(
+            "CytoSPACE v1.1.0's official fraction estimator requires Seurat 3.2.3; "
+            f"found {seurat_version or 'no version output'}")
+    return {"rscript": rscript, "r_version": runtime_version,
+            "seurat_version": seurat_version}
+
+
+def run_official_fraction_estimator(input_dir, *, downsampling, timeout_seconds,
+                                    rscript=None, runtime=None):
+    """Run the R estimator shipped inside the verified CytoSPACE distribution."""
+    estimator = Path(distribution("cytospace").locate_file(
+        "cytospace/get_cellfracs_seuratv3.R"))
+    if not estimator.is_file():
+        raise ValueError("pinned CytoSPACE package lacks its official Seurat v3 estimator")
+    rscript = str(rscript or os.environ.get("CYTOSPACE_RSCRIPT") or shutil.which("Rscript") or "")
+    if not rscript:
+        raise ValueError("Rscript is unavailable in the pinned CytoSPACE environment")
+    env = _r_runtime_environment()
+    runtime = runtime or inspect_official_r_runtime(rscript, timeout_seconds=30)
+    runtime_version = runtime["r_version"]
     output = input_dir / "spatialmapkit_Seurat_weights.txt"
     command = [rscript, str(estimator),
         "--scrna-path", str(input_dir / "reference_expression.tsv"),
@@ -460,6 +488,8 @@ def main():
                         choices=("balanced_10000", "disabled"),
                         help="precomputed estimator setting; the embedded estimator defaults to balanced_10000")
     parser.add_argument("--fraction-estimator-timeout-seconds", type=int, default=14400)
+    parser.add_argument("--rscript", type=Path,
+                        help="Rscript from the official CytoSPACE Seurat 3.2.3 runtime")
     parser.add_argument("--reference-cell-type", default="cell_types")
     parser.add_argument("--output-root", required=True, type=Path)
     parser.add_argument("--memory-gib", type=float, default=32)
@@ -488,6 +518,12 @@ def main():
     if not all(path.is_file() for path in required_inputs) or (
             args.cell_type_fractions is not None and not args.cell_type_fractions.is_file()):
         raise SystemExit("spatial, reference and capacity inputs, plus any precomputed fractions, must exist")
+    estimator_runtime = None
+    if args.estimate_cell_type_fractions:
+        rscript = args.rscript or os.environ.get("CYTOSPACE_RSCRIPT") or shutil.which("Rscript")
+        if not rscript or not Path(rscript).is_file():
+            raise SystemExit("CytoSPACE Seurat 3.2.3 Rscript is unavailable; configure --rscript before export")
+        estimator_runtime = inspect_official_r_runtime(rscript)
     if args.fraction_estimator_timeout_seconds < 1:
         parser.error("fraction estimator timeout must be positive")
     try:
@@ -579,7 +615,8 @@ def main():
             fraction_estimator_started = time.perf_counter()
             fraction_path, fraction_estimator_runtime = run_official_fraction_estimator(
                 input_dir, downsampling=fraction_downsampling,
-                timeout_seconds=args.fraction_estimator_timeout_seconds)
+                timeout_seconds=args.fraction_estimator_timeout_seconds,
+                rscript=estimator_runtime["rscript"], runtime=estimator_runtime)
             fraction_estimator_seconds = time.perf_counter() - fraction_estimator_started
             fraction_labels, fractions = read_type_fractions(fraction_path, reference_types)
         else:
@@ -678,6 +715,8 @@ def main():
         "fraction_estimator_mode": "official_pinned_runtime" if args.estimate_cell_type_fractions
                                    else "precomputed_official_output",
         "fraction_estimator_runtime": fraction_estimator_runtime,
+        "fraction_estimator_seurat_version": (estimator_runtime["seurat_version"]
+                                               if estimator_runtime else None),
         "fraction_estimator_seconds": fraction_estimator_seconds,
         "spatialmapkit_adapter_commit": os.environ.get("SPATIALMAPKIT_GIT_COMMIT", "unknown"),
         "spatialmapkit_adapter_worktree_dirty": os.environ.get("SPATIALMAPKIT_WORKTREE_DIRTY", "unknown"),

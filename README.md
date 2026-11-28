@@ -6,6 +6,8 @@
 
 **New here?** Start with the [Furo guide](docs/site/index.md), then run the [real Visium brain capacity and mapping tutorial](docs/site/first_real_slice.ipynb) and its [held-out RNA evaluation](docs/site/heldout_rna_evaluation.ipynb). Tagged release builds package the generated HTML documentation as a downloadable artifact in [GitHub Actions](https://github.com/Hikaru16000all/SpatialMapKit/actions).
 
+See the [0.2.0 development completion status](docs/site/completion_status.md) for delivered capabilities, open evidence and release gates.
+
 ## The analysis this project supports
 
 You have an RNA matrix measured in tissue and an RNA reference from dissociated single cells. You want to ask which reference cell best matches each measured spatial cell. If the reference cells also have paired ATAC or protein measurements, you can associate those measurements with the spatial locations selected by the RNA mapping.
