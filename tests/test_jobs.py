@@ -6,9 +6,20 @@ from spatialmapkit.examples import create_example
 from spatialmapkit.jobs import job_status, submit_job, cancel_job
 from spatialmapkit.mcp_server import MappingTools
 from spatialmapkit.errors import ResourceLimit
-from spatialmapkit.runner import run_bounded
+from spatialmapkit.runner import _configure_device_visibility, run_bounded
 from spatialmapkit.workflow import load_config
 import pytest
+
+
+@pytest.mark.parametrize("config,device", [
+    ({"method": "tangram", "method_parameters": {"accelerator": "cpu"}}, "cpu"),
+    ({"method": "scvi_latent", "method_parameters": {"accelerator": "gpu"}}, "gpu"),
+    ({"device": "auto"}, "auto"),
+])
+def test_supervisor_honors_configured_accelerator(config, device):
+    env = {"CUDA_VISIBLE_DEVICES": "2"}
+    assert _configure_device_visibility(env, config) == device
+    assert env["CUDA_VISIBLE_DEVICES"] == ("" if device == "cpu" else "2")
 
 
 def test_detached_job_completes_with_verified_supervisor(tmp_path, monkeypatch):
@@ -48,6 +59,8 @@ def test_tiny_disk_budget_rejects_worker_success_and_keeps_supervisor(tmp_path, 
         run_bounded(example / "mapping.json", config)
     supervisor = json.loads((example / "run_pearson.supervisor.json").read_text())
     assert supervisor["termination_reason"] == "output files exceeded declared disk budget"
+    assert supervisor["accelerator_requested"] == "cpu"
+    assert supervisor["cuda_visible_devices"] == "disabled"
     state = MappingTools(tmp_path).call("get_run_status", {"run_directory": "example/run_pearson"})
     assert state["state"] == "failed"
 

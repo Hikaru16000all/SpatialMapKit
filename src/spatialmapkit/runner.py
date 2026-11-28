@@ -14,6 +14,18 @@ from .resources import Budget
 from .workflow import inspect_run, write_json
 
 
+def _configure_device_visibility(env, config):
+    """Keep accelerators hidden for CPU runs, but honor explicit GPU/auto routes."""
+    method = config.get("method")
+    if method in {"tangram", "scvi_latent"}:
+        requested = config.get("method_parameters", {}).get("accelerator", "cpu")
+    else:
+        requested = config.get("device", "cpu")
+    if requested == "cpu":
+        env["CUDA_VISIBLE_DEVICES"] = ""
+    return requested
+
+
 def stop_tree(process):
     try:
         root = psutil.Process(process.pid)
@@ -47,7 +59,7 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["TF_NUM_INTRAOP_THREADS"] = str(budget.threads)
     env["TF_NUM_INTEROP_THREADS"] = "1"
-    env["CUDA_VISIBLE_DEVICES"] = ""
+    accelerator_requested = _configure_device_visibility(env, config)
     started, peak = time.monotonic(), 0
     last_disk_check = started
     available_at_preflight = int(inspection.get("resource_preflight", {}).get("available_memory_bytes", 0))
@@ -129,6 +141,9 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
                "aggregate_available_floor_bytes": aggregate_available_floor,
                "minimum_sampled_available_memory_bytes": minimum_available,
                "termination_reason": reason, "worker_log": str(log_path), "output_bytes": output_bytes,
+               "accelerator_requested": accelerator_requested,
+               "cuda_visible_devices": ("disabled" if env.get("CUDA_VISIBLE_DEVICES") == ""
+                                        else env.get("CUDA_VISIBLE_DEVICES", "runtime default")),
                "cpu_affinity": affinity, "cpu_affinity_status": affinity_status}
     if output.is_dir():
         write_json(output / "resource_usage.json", monitor)
