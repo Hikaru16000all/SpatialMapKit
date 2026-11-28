@@ -81,3 +81,20 @@ def test_frozen_spatial_subquery_rejects_unpaired_selected_coordinates(tmp_path)
                    "timeout_seconds": 60, "max_output_gib": 1}}
     with pytest.raises(ContractError, match="coordinates are not exactly aligned"):
         inspect_spatial_subquery(config)
+
+
+def test_frozen_spot_subquery_preserves_spot_capacity_task(tmp_path):
+    rna_path, protein_path = _write_sources(tmp_path)
+    manifest_path = tmp_path / "spots.json"
+    manifest_path.write_text(json.dumps({"schema_version": 1,
+        "status": "frozen_coordinate_only_split", "task": "spot_capacity",
+        "query_sample_size": 2, "query_ids": ["d", "b"]}))
+    config = {"rna_source": str(rna_path), "protein_source": str(protein_path),
+        "query_manifest": str(manifest_path), "protein_feature_ids": ["p1"],
+        "output": str(tmp_path / "spot_out"),
+        "budget": {"memory_gib": 2, "disk_gib": 0.01, "threads": 1,
+                   "timeout_seconds": 60, "max_output_gib": 1}}
+    inspection = inspect_spatial_subquery(config)
+    assert inspection["task"] == "spot_capacity"
+    assert inspection["query_unit"] == "spot"
+    assert inspection["query_units"] == 2

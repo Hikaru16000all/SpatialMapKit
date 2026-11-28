@@ -42,11 +42,12 @@ def _read_manifest(path):
     if not isinstance(manifest, dict):
         raise ContractError("query manifest must be a JSON object")
     ids = manifest.get("query_ids")
+    task = manifest.get("task")
     if (manifest.get("schema_version") != 1 or manifest.get("status") != "frozen_coordinate_only_split"
-            or manifest.get("task") != "cell_unique" or not isinstance(ids, list) or not ids
+            or task not in {"cell_unique", "spot_capacity"} or not isinstance(ids, list) or not ids
             or any(not isinstance(value, str) or not value for value in ids)
             or len(ids) != len(set(ids)) or manifest.get("query_sample_size") != len(ids)):
-        raise ContractError("query manifest must be a frozen coordinate-only cell_unique split with unique query_ids")
+        raise ContractError("query manifest must be a frozen coordinate-only cell_unique or spot_capacity split with unique query_ids")
     return manifest
 
 
@@ -93,7 +94,10 @@ def inspect_spatial_subquery(config):
             raise ContractError("frozen query RNA/protein coordinates are not exactly aligned")
         selected_feature_positions = [protein_features.index(value) for value in config["protein_feature_ids"]]
         return {"operation": "paired_spatial_subquery_prepare", "status": "passed",
-            "query_cells": len(query_ids), "source_rna_cells": len(rna_ids),
+            "task": manifest["task"],
+            "query_unit": "cell" if manifest["task"] == "cell_unique" else "spot",
+            "query_units": len(query_ids), "query_cells": len(query_ids),
+            "source_rna_cells": len(rna_ids),
             "source_protein_cells": len(protein_ids), "rna_features": rna.n_vars,
             "evaluator_protein_features": len(selected_feature_positions),
             "paired_query_coordinate_axis_exact": True, "truth_read": False,
@@ -192,7 +196,10 @@ def prepare_spatial_subquery(config):
         checked_rna.file.close()
         checked_protein.file.close()
     result = {"status": "completed", "operation": "paired_spatial_subquery_prepare",
-        "query_cells": len(query_ids), "rna_features": int(query.n_vars),
+        "task": manifest["task"],
+        "query_unit": "cell" if manifest["task"] == "cell_unique" else "spot",
+        "query_units": len(query_ids), "query_cells": len(query_ids),
+        "rna_features": int(query.n_vars),
         "evaluator_protein_features": int(evaluator.n_vars),
         "query_rna": str(rna_output), "evaluator_protein": str(protein_output),
         "query_ids_order_exact": True, "all_saved_values_and_coordinates_exact": True,
