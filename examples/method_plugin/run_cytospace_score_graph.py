@@ -678,6 +678,8 @@ def main():
                                    else "precomputed_official_output",
         "fraction_estimator_runtime": fraction_estimator_runtime,
         "fraction_estimator_seconds": fraction_estimator_seconds,
+        "spatialmapkit_adapter_commit": os.environ.get("SPATIALMAPKIT_GIT_COMMIT", "unknown"),
+        "spatialmapkit_adapter_worktree_dirty": os.environ.get("SPATIALMAPKIT_WORKTREE_DIRTY", "unknown"),
         "shared_features": features,
         "cell_type_fractions": {label: float(value) for label, value in zip(fraction_labels, fractions)},
         "cell_type_sampling_allocation": type_sampling_audit,
