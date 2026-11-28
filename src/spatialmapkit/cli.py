@@ -173,16 +173,23 @@ def main(argv=None):
     spot_labels.add_argument("--memory-mib", type=int, default=512)
     spot_labels.add_argument("--output", type=Path, required=True)
     estimate_capacity = commands.add_parser("estimate-visium-capacity", aliases=["estimate-capacity"],
-        help="assign segmented object centroids to in-tissue spots and write mapping-ready capacities")
+        help="estimate mapping-ready spot capacities from segmentation or spatial RNA")
     capacity_input = estimate_capacity.add_mutually_exclusive_group(required=True)
     capacity_input.add_argument("--labels", type=Path, help="sparse label image (.npz)")
     capacity_input.add_argument("--centroids", type=Path, help="segmented-object CSV or CSV.GZ with x and y columns")
-    estimate_capacity.add_argument("--positions", type=Path, required=True)
-    estimate_capacity.add_argument("--scalefactors", type=Path, required=True)
+    capacity_input.add_argument("--rna", type=Path, help="spatial RNA H5AD with raw integer counts (CytoSPACE estimate)")
+    estimate_capacity.add_argument("--positions", type=Path,
+        help="Space Ranger tissue positions CSV (required for image-based estimates)")
+    estimate_capacity.add_argument("--scalefactors", type=Path,
+        help="Space Ranger scale factors JSON (required for image-based estimates)")
     estimate_capacity.add_argument("--dataset-id", required=True)
     estimate_capacity.add_argument("--slice-id", required=True)
     estimate_capacity.add_argument("--split-id", required=True)
     estimate_capacity.add_argument("--memory-mib", type=int, default=512)
+    estimate_capacity.add_argument("--mean-cell-numbers", type=float, default=5.0,
+        help="CytoSPACE RNA estimate anchor; Visium default is 5 cells per spot")
+    estimate_capacity.add_argument("--layer", help="AnnData layer for RNA counts; default: X")
+    estimate_capacity.add_argument("--block-rows", type=int, default=128)
     estimate_capacity.add_argument("--segmentation-manifest", type=Path,
         help="optional segmentation run manifest or result.json to embed in the capacity sidecar")
     estimate_capacity.add_argument("--output", type=Path, required=True)
@@ -314,11 +321,24 @@ def main(argv=None):
             result = evaluate_visium_spot_labels(args.labels, args.positions, args.scalefactors, args.output,
                 block_spots=args.block_spots, memory_mib=args.memory_mib)
         elif args.command in {"estimate-visium-capacity", "estimate-capacity"}:
-            from .segmentation_spots import estimate_visium_spot_capacity
-            result = estimate_visium_spot_capacity(args.labels, args.positions, args.scalefactors, args.output,
-                dataset_id=args.dataset_id, slice_id=args.slice_id, split_id=args.split_id,
-                memory_mib=args.memory_mib, centroids_path=args.centroids,
-                segmentation_manifest_path=args.segmentation_manifest)
+            if args.rna is not None:
+                if args.positions is not None or args.scalefactors is not None or args.segmentation_manifest is not None:
+                    parser.error("--positions, --scalefactors and --segmentation-manifest apply only to image estimates")
+                from .rna_capacity import estimate_cytospace_rna_capacity
+                result = estimate_cytospace_rna_capacity(
+                    args.rna, args.output, dataset_id=args.dataset_id, slice_id=args.slice_id,
+                    split_id=args.split_id, mean_cell_numbers=args.mean_cell_numbers,
+                    layer=args.layer, memory_mib=args.memory_mib, block_rows=args.block_rows)
+            else:
+                if args.positions is None or args.scalefactors is None:
+                    parser.error("image-based capacity estimation requires --positions and --scalefactors")
+                if args.layer is not None or args.mean_cell_numbers != 5.0:
+                    parser.error("--layer and --mean-cell-numbers apply only to RNA estimates")
+                from .segmentation_spots import estimate_visium_spot_capacity
+                result = estimate_visium_spot_capacity(args.labels, args.positions, args.scalefactors, args.output,
+                    dataset_id=args.dataset_id, slice_id=args.slice_id, split_id=args.split_id,
+                    memory_mib=args.memory_mib, centroids_path=args.centroids,
+                    segmentation_manifest_path=args.segmentation_manifest)
         elif args.command == "fetch-model":
             from .segmentation import fetch_model_bundle
             result = fetch_model_bundle(args.model, args.output)

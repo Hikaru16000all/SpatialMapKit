@@ -1,4 +1,4 @@
-# 图像容量与稀有类型抽样
+# 容量估计与稀有类型抽样
 
 ## 从 Visium 图像估计空间点容量
 
@@ -68,6 +68,19 @@ spatialmapkit estimate-capacity \
 ```
 
 标签图输入仍可用 `--labels nuclei_labels.npz`。可选的 `--segmentation-manifest` 会把分割运行记录写入 `capacities.csv.manifest.json`；CSV 保持 CytoSPACE 兼容，sidecar 记录坐标规则、源文件和未使用评价真值。Visium 小鼠脑第一切片的端到端示例见[真实切片教程](first_real_slice.ipynb)。
+
+### 从空间 RNA 估计容量
+
+CytoSPACE 也可根据每个 spot 的 RNA 总量估计细胞数。它先按 spot 归一化到 CPM，计算 `log2(1 + CPM)` 并对基因求和，再以最小点和平均点拟合容量。最小点锚定为 1（若最小 RNA 总量为零则为 0），平均点锚定到 `mean_cell_numbers`；Visium 默认值为 5。
+
+```bash
+spatialmapkit estimate-capacity \
+  --rna spatial_raw_counts.h5ad \
+  --dataset-id DATASET --slice-id SECTION --split-id all \
+  --mean-cell-numbers 5 --layer counts --output capacities_rna.csv
+```
+
+输入层必须是有限、非负整数计数。实现按行分块计算并保留 CSR/CSC 稀疏矩阵，不把整张稀疏矩阵转成稠密数组。容量表与图像估计使用相同列，可按 `spot_id` 逐点比较。该结果是 RNA 推算值；使用它作为映射容量时，不能再作为独立容量真值评价。
 
 容量表须覆盖待映射的完整空间 ID 轴，包括零容量点。先核对图像与空间坐标是否注册到同一坐标系，再对容量表做抽样可视检查。项目记录了七张切片上的自动分割容量比较，但自动分割结果不是人工金标准；具体样本、指标和适用范围见[容量比较记录](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/METHOD_SELECTION.md#prior-capacity-module-benchmark-evidence)。
 

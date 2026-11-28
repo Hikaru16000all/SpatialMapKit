@@ -30,6 +30,7 @@ CYTOSPACE_SOURCE_URL = ("https://github.com/digitalcytometry/cytospace/archive/"
 CYTOSPACE_RELEASE_URL = "https://github.com/digitalcytometry/cytospace/archive/refs/tags/v1.1.0.zip"
 CAPACITY_SOURCES = {
     "user", "image_estimate", "independent_estimate",
+    "cytospace_rna_estimate",
     "cytospace_rna_training_panel_mcn5",
     "same_section_registered_mxif_cell_count",
     "same_section_CODEX_registered_cell_count",

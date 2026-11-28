@@ -165,7 +165,9 @@ class CytoSpacePluginContractTests(unittest.TestCase):
                 output, runtime_version = run_official_fraction_estimator(
                     root, downsampling="balanced_10000", timeout_seconds=120)
                 self.assertNotIn("--disable-fraction-downsampling", run.call_args.args[0])
-                self.assertEqual(run.call_args.kwargs, {"check": True, "timeout": 120})
+                self.assertTrue(run.call_args.kwargs["check"])
+                self.assertEqual(run.call_args.kwargs["timeout"], 120)
+                self.assertIn("env", run.call_args.kwargs)
                 self.assertEqual(output.name, "spatialmapkit_Seurat_weights.txt")
                 self.assertEqual(runtime_version, "Rscript version 4.4.1")
 
@@ -311,15 +313,16 @@ class CytoSpacePluginContractTests(unittest.TestCase):
             path = Path(directory) / "capacity.csv"
             header = ("dataset_id,slice_id,split_id,spot_id,cell_count,capacity_source,"
                       "mean_cell_numbers,pipeline_version\n")
-            rows = "D1,S1,train,b,0,user,NA,source-v1\nD1,S1,train,a,2,user,NA,source-v1\n"
+            rows = ("D1,S1,train,b,0,cytospace_rna_estimate,5,source-v1\n"
+                    "D1,S1,train,a,2,cytospace_rna_estimate,5,source-v1\n")
             path.write_text(header + rows, encoding="utf-8")
             capacities, provenance = read_capacities(
                 path, ["a", "b"], dataset_id="D1", slice_id="S1", split_id="train")
             self.assertEqual(capacities.tolist(), [2, 0])
-            self.assertEqual(provenance["capacity_source"], "user")
+            self.assertEqual(provenance["capacity_source"], "cytospace_rna_estimate")
             with self.assertRaisesRegex(ValueError, "exactly cover"):
                 read_capacities(path, ["a", "c"], dataset_id="D1", slice_id="S1", split_id="train")
-            path.write_text(header + rows.replace(",user,", ",benchmark_truth,"), encoding="utf-8")
+            path.write_text(header + rows.replace(",cytospace_rna_estimate,", ",benchmark_truth,"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "provenance"):
                 read_capacities(path, ["a", "b"], dataset_id="D1", slice_id="S1", split_id="train")
 

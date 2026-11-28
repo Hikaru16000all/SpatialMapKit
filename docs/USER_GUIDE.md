@@ -96,6 +96,18 @@ spatialmapkit estimate-visium-capacity \
 
 `nuclei_labels.npz` is a SciPy sparse 2-D label image with zero for background and a positive integer for each segmented object. `tissue_positions.csv` may use the six-column Space Ranger header or its headerless legacy form. Use full-resolution image pixel coordinates from the same registered image represented by the label matrix. The output contains in-tissue spots only, including zero counts; align the spatial H5AD to that exact spot axis before mapping. The source is recorded as `image_estimate`. A nucleus count estimates cell capacity and can diverge from cell counts when nuclei are missing, segmented twice, or cells are multinucleated; check image registration and segmentation quality before interpreting downstream assignments. This command does not segment an image or establish segmentation accuracy. The separate [Visium DAPI example](../examples/segmentation/visium_dapi_mouse_brain_section_1.json) currently documents the project's historical StarDist route; use labels from the segmentation method you intend to evaluate.
 
+CytoSPACE also estimates spot capacities from spatial RNA. It normalizes each spot to counts per million, applies `log2(1 + CPM)`, sums across genes, and linearly anchors the minimum RNA-content spot and mean RNA-content spot to 1 (or 0 when the minimum is zero) and the declared mean cell count. For Visium, the CytoSPACE default mean is 5; provide a different value only when your platform or independent calibration supports it:
+
+```bash
+spatialmapkit estimate-capacity \
+  --rna spatial_raw_counts.h5ad \
+  --dataset-id DATASET --slice-id SECTION --split-id all \
+  --mean-cell-numbers 5 --memory-mib 512 --block-rows 128 \
+  --output capacities_cytospace_rna.csv
+```
+
+The RNA input must contain finite, nonnegative integer counts in `X`; select a count layer with `--layer`. The estimate processes rows in bounded blocks and preserves sparse matrices. Its output uses the same `spot_id` and capacity CSV schema as the image estimate, so compare the two by spot ID. The `cytospace_rna_estimate` source and the assumed mean are recorded in the sidecar. This is an RNA-derived estimate, not independent cell-count truth; if it is used as the mapping input, it cannot also validate that mapping's capacity accuracy.
+
 ### Segment a Visium DAPI image with Cellpose-SAM
 
 The first full-resolution Cellpose-SAM example is the registered Brain Section 1 OME-TIFF. Install the optional segmentation extra into a dedicated environment, then inspect and submit its bounded job:

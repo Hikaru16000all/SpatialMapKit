@@ -242,6 +242,8 @@ spatialmapkit submit CONFIG --operation platform_import --job-directory NEW_JOB_
 
 `estimate-visium-capacity` assigns each positive label centroid to at most one in-tissue spot and writes the mapping-ready capacity CSV, including zero-count spots. The label image and Space Ranger full-resolution coordinates must share a registered pixel space. This estimates nuclei per spot; it does not run segmentation or verify that each nucleus corresponds to one cell. See the [user guide](USER_GUIDE.md#estimate-spot-capacity-from-segmented-nuclei) for input details and interpretation.
 
+The same `estimate-capacity` command accepts `--rna SPATIAL.h5ad` to reproduce CytoSPACE's RNA-content capacity fit from raw integer counts. `--mean-cell-numbers` defaults to the Visium setting of 5; the assumption and method source are written to the sidecar. RNA and image estimates share the capacity CSV schema and can be compared by spot ID. The RNA estimate is not independent truth. See the [user guide](USER_GUIDE.md#estimate-spot-capacity-from-segmented-nuclei) for the formula and interpretation.
+
 `cellpose_sam_segmentation` is an optional, separately installed operation using Cellpose 4.2.1 and pinned `cpsam_v2` weights. Its registered example is `examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json`; its model download and output remain inside the new job directory. See the [Cellpose-SAM user workflow](USER_GUIDE.md#segment-a-visium-dapi-image-with-cellpose-sam) for installation and licensing notes.
 
 The existing DAPI Visium example uses an explicit OME channel name/index and
