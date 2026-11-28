@@ -10,23 +10,38 @@ Notebook 需要以下文件：
 
 | 环境变量 | 文件要求 |
 |---|---|
-| `SPATIALMAPKIT_BRAIN_DATA` | Section 1 数据目录；下含 `prepared/st_raw.h5ad`、`spatial_extracted/spatial/tissue_positions_list.csv` 和 `spatial_extracted/spatial/scalefactors_json.json` |
-| `SPATIALMAPKIT_BRAIN_REFERENCE` | 皮层/海马参考 H5AD，73,347 个细胞，`obs` 含 `subclass_label`，`obs_names` 和 `var_names` 使用稳定 ID |
+| `SPATIALMAPKIT_BRAIN_DATA` | 仓库目录 `data/visium_dapi_mouse_brain_section_1`；其 `source/` 含 `tissue_positions_list.csv`、`scalefactors_json.json` 和配准图像 |
+| `SPATIALMAPKIT_BRAIN_MATRIX` | 可选；10x filtered matrix 目录，默认是 `source/filtered_feature_bc_matrix/`。Notebook 按组织内 spot 条码生成 `prepared/st_raw.h5ad` |
+| `SPATIALMAPKIT_BRAIN_REFERENCE` | 可选；默认使用 `reference/cellxgene_6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad`；运行时核对细胞、特征 ID 和 `subclass_label` |
 | `SPATIALMAPKIT_SEGMENTATION_MANIFEST` | Cellpose-SAM `result.json`；文件内 `labels` 指向 `labels.npz`。也可设 `SPATIALMAPKIT_BRAIN_MASK`，或用 `SPATIALMAPKIT_BRAIN_CENTROIDS` 指定含 `x`、`y` 列的 CSV/CSV.GZ |
 | `CYTOSPACE_PYTHON` | 单独安装 CytoSPACE 1.1.0 的 Python 可执行文件 |
+
+在 Windows PowerShell 中，可从 10x 官方发布地址下载 filtered matrix、spatial 文件和完整 DAPI TIFF。再从 CELLxGENE 下载参考 H5AD。全分辨率 TIFF 约 3.53 GB，参考 H5AD 约 2.16 GB；另为解压和分割输出预留空间。若你已经有 `source/` 中的图像和 Space Ranger 文件，可跳过对应下载命令。
+
+```powershell
+$env:SPATIALMAPKIT_BRAIN_DATA = (Resolve-Path 'data\visium_dapi_mouse_brain_section_1').Path
+$source = Join-Path $env:SPATIALMAPKIT_BRAIN_DATA 'source'
+$reference = Join-Path $env:SPATIALMAPKIT_BRAIN_DATA 'reference'
+New-Item -ItemType Directory -Force $source, $reference | Out-Null
+Invoke-WebRequest 'https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/V1_Adult_Mouse_Brain_Coronal_Section_1/V1_Adult_Mouse_Brain_Coronal_Section_1_filtered_feature_bc_matrix.tar.gz' -OutFile (Join-Path $source 'filtered_feature_bc_matrix.tar.gz')
+tar -xzf (Join-Path $source 'filtered_feature_bc_matrix.tar.gz') -C $source
+Invoke-WebRequest 'https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/V1_Adult_Mouse_Brain_Coronal_Section_1/V1_Adult_Mouse_Brain_Coronal_Section_1_spatial.tar.gz' -OutFile (Join-Path $source 'spatial.tar.gz')
+tar -xzf (Join-Path $source 'spatial.tar.gz') -C $source
+Invoke-WebRequest 'https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/V1_Adult_Mouse_Brain_Coronal_Section_1/V1_Adult_Mouse_Brain_Coronal_Section_1_image.tif' -OutFile (Join-Path $source 'V1_Adult_Mouse_Brain_Coronal_Section_1_image.tif')
+Invoke-WebRequest 'https://datasets.cellxgene.cziscience.com/6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad' -OutFile (Join-Path $reference 'cellxgene_6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad')
+```
 
 PowerShell 示例：
 
 ```powershell
-$env:SPATIALMAPKIT_BRAIN_DATA = 'D:\data\brain_section_1'
-$env:SPATIALMAPKIT_BRAIN_REFERENCE = 'D:\data\cortex_hippocampus_reference.h5ad'
-$env:SPATIALMAPKIT_SEGMENTATION_MANIFEST = 'D:\data\cellpose\result.json'
+$env:SPATIALMAPKIT_BRAIN_DATA = (Resolve-Path 'data\visium_dapi_mouse_brain_section_1').Path
+$env:SPATIALMAPKIT_SEGMENTATION_MANIFEST = (Resolve-Path 'outputs\visium_dapi_mouse_brain_section_1_cellpose_sam_v1\result.json').Path
 $env:CYTOSPACE_PYTHON = 'D:\envs\cytospace\python.exe'
 uv pip install --python runtime\core-win-py313\Scripts\python.exe "jupyterlab>=4,<5" "matplotlib>=3.8,<4"
 runtime\core-win-py313\Scripts\jupyter-lab.exe docs\site\first_real_slice.ipynb
 ```
 
-Notebook 使用的 JupyterLab 和 Matplotlib 属于可选依赖；上面的命令将它们安装到 SpatialMapKit 核心环境。Notebook 每次会创建新的输出目录，并打印 `capacities.csv` 路径。运行 RNA 留出教程前，把该路径设为 `SPATIALMAPKIT_BRAIN_CAPACITY_CSV`。空间数据、参考 H5AD 和 CytoSPACE 环境不包含在仓库中。
+Notebook 使用的 JupyterLab 和 Matplotlib 属于可选依赖；上面的命令将它们安装到 SpatialMapKit 核心环境。若没有 Cellpose-SAM 结果，请按[用户指南](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/USER_GUIDE.md#estimate-spot-capacity-from-segmented-nuclei)检查并提交 `examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json` 作业，再把该作业的 `result.json` 路径设为 `SPATIALMAPKIT_SEGMENTATION_MANIFEST`。Notebook 每次会创建新的输出目录，并打印 `capacities.csv` 路径。运行 RNA 留出教程前，把该路径设为 `SPATIALMAPKIT_BRAIN_CAPACITY_CSV`。
 
 若设置了 `SPATIALMAPKIT_BRAIN_CENTROIDS`，容量计算使用该 CSV；若设置了 `SPATIALMAPKIT_BRAIN_MASK`，则使用该标签图。两者不能同时设置。未设置覆盖项时，Notebook 优先读取分割清单中的标签图，其次读取默认质心 CSV。
 
