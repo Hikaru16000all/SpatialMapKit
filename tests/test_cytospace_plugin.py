@@ -33,12 +33,25 @@ class CytoSpacePluginContractTests(unittest.TestCase):
         counts = check_unique_duplicate_sampling(
             5, ["A", "B", "C"], np.asarray([0.34, 0.33, 0.33]),
             {"A": 3, "B": 1, "C": 1})
-        self.assertEqual(counts, {"A": 3, "B": 1, "C": 1})
+        self.assertEqual(counts, {
+            "A": {"requested_instances": 3, "available_reference_ids": 3,
+                  "replacement_instances": 0},
+            "B": {"requested_instances": 1, "available_reference_ids": 1,
+                  "replacement_instances": 0},
+            "C": {"requested_instances": 1, "available_reference_ids": 1,
+                  "replacement_instances": 0},
+        })
 
-    def test_unique_sampling_preflight_stops_native_duplicate_repeats(self):
-        with self.assertRaisesRegex(ValueError, "would repeat reference IDs"):
+    def test_unique_sampling_preflight_allows_duplicate_sampling(self):
+        allocations = check_unique_duplicate_sampling(
+            10, ["A", "B"], np.asarray([0.8, 0.2]), {"A": 6, "B": 4})
+        self.assertEqual(allocations["A"]["replacement_instances"], 2)
+        self.assertEqual(allocations["B"]["replacement_instances"], 0)
+
+    def test_unique_sampling_preflight_rejects_absent_reference_type(self):
+        with self.assertRaisesRegex(ValueError, "no reference cells"):
             check_unique_duplicate_sampling(
-                10, ["A", "B"], np.asarray([0.8, 0.2]), {"A": 6, "B": 4})
+                10, ["A", "B"], np.asarray([0.8, 0.2]), {"A": 10, "B": 0})
 
     def test_write_upstream_inputs_creates_destination_before_writing(self):
         with tempfile.TemporaryDirectory() as directory:

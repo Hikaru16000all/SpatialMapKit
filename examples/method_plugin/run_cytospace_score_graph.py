@@ -207,7 +207,7 @@ def run_official_fraction_estimator(input_dir, *, downsampling, timeout_seconds)
 
 
 def check_unique_duplicate_sampling(total_cells, labels, fractions, available_by_type):
-    """Fail before CytoSPACE runs if its native duplicates sampler must repeat IDs."""
+    """Match CytoSPACE duplicate sampling while rejecting entirely absent types."""
     if total_cells < 0 or len(labels) != len(fractions):
         raise ValueError("total cell count and cell-type fractions are inconsistent")
     # Match upstream cytospace.get_cell_type_fraction exactly: truncate each
@@ -218,20 +218,25 @@ def check_unique_duplicate_sampling(total_cells, labels, fractions, available_by
         requested[0] += int(total_cells) - int(requested.sum())
     if (requested < 0).any() or int(requested.sum()) != int(total_cells):
         raise ValueError("CytoSPACE native cell-type apportionment is invalid")
-    shortages = {
-        label: (int(count), int(available_by_type.get(label, 0)))
-        for label, count in zip(labels, requested)
-        if int(count) > int(available_by_type.get(label, 0))
-    }
+    allocations = {}
+    shortages = {}
+    for label, count in zip(labels, requested):
+        count = int(count)
+        available = int(available_by_type.get(label, 0))
+        if count and not available:
+            shortages[label] = (count, available)
+        else:
+            allocations[label] = {
+                "requested_instances": count,
+                "available_reference_ids": available,
+                "replacement_instances": max(0, count - available),
+            }
     if shortages:
         detail = ", ".join(
             f"{label}: requests {count}, has {available}"
             for label, (count, available) in shortages.items())
-        raise ValueError(
-            "CytoSPACE sampling_method='duplicates' would repeat reference IDs "
-            f"and violate cell_unique: {detail}"
-        )
-    return {label: int(count) for label, count in zip(labels, requested)}
+        raise ValueError(f"requested cell types have no reference cells: {detail}")
+    return allocations
 
 
 def write_mapping_config(path, *, spatial_path, reference_path, graph_directory,
@@ -332,8 +337,8 @@ def write_graph(graph_dir, *, rows, scores, spatial_ids, reference_ids,
         if not upstream_id.startswith("CELL_"):
             raise ValueError("upstream sampled reference ID lacks the expected CELL_ prefix")
         source_ids.append(upstream_id[5:])
-    if len(set(source_ids)) != len(source_ids) or any(name not in candidate_lookup for name in source_ids):
-        raise ValueError("upstream sampled IDs are repeated or absent from the complete reference axis")
+    if any(name not in candidate_lookup for name in source_ids):
+        raise ValueError("upstream sampled source IDs are absent from the complete reference axis")
     candidate_columns = np.asarray([candidate_lookup[name] for name in source_ids], dtype=np.int64)
     expected_location_repeat = np.repeat(np.arange(len(capacities)), capacities)
     if not np.array_equal(location_repeat, expected_location_repeat):
@@ -353,6 +358,17 @@ def write_graph(graph_dir, *, rows, scores, spatial_ids, reference_ids,
     if len(repeated_columns) != len(rows):
         raise ValueError("score edge count does not align with sampled references")
     graph_dir.mkdir()
+    sampled_counts = {}
+    sampled_instances = []
+    for index, source_id in enumerate(source_ids):
+        occurrence = sampled_counts.get(source_id, 0) + 1
+        sampled_counts[source_id] = occurrence
+        sampled_instances.append({
+            "instance_id": f"sampled-{index:08d}",
+            "reference_id": source_id,
+            "instance_index": index,
+            "source_occurrence": occurrence,
+        })
     np.savez_compressed(graph_dir / "edges.npz", row_indices=rows,
                         column_indices=repeated_columns, scores=scores)
     np.savez_compressed(graph_dir / "cytospace_native_costs.npz",
@@ -364,6 +380,9 @@ def write_graph(graph_dir, *, rows, scores, spatial_ids, reference_ids,
         "source_version": CYTOSPACE_COMMIT, "score_semantics": method_parameters["score_semantics"],
         "orientation": "spatial_by_reference", "spatial_ids": spatial_ids,
         "reference_ids": reference_ids, "feature_ids": features,
+        "sampled_reference_instances": sampled_instances,
+        "unique_sampled_reference_ids": len(sampled_counts),
+        "sampled_reference_replacement_count": len(source_ids) - len(sampled_counts),
         "adaptation": ("Capture the exact unchunked CytoSPACE native capacity-expanded cost matrix; "
             "collapse only exactly identical rows for each spot; negate native costs because "
             "SpatialMapKit maximizes scores, preserving the native cost-minimization ordering; "
@@ -555,9 +574,8 @@ def main():
         raise SystemExit("CytoSPACE did not execute exactly one captured unchunked assignment")
     native_costs, location_repeat = captured["cost_calls"][0]
     sampled_ids = captured["sampled_ids"]
-    if (native_costs.shape[1] != len(sampled_ids) or len(sampled_ids) != total_slots
-            or len(set(sampled_ids)) != total_slots):
-        raise SystemExit("CytoSPACE sampled reference IDs are repeated or do not fill the exact capacity")
+    if native_costs.shape[1] != len(sampled_ids) or len(sampled_ids) != total_slots:
+        raise SystemExit("CytoSPACE sampled instances do not fill the exact capacity")
     rows, columns, scores = collapse_capacity_rows(native_costs, location_repeat, capacities)
     source_sampled_ids = [value[5:] if value.startswith("CELL_") else "" for value in sampled_ids]
     if any(not value for value in source_sampled_ids) or set(source_sampled_ids) - set(reference_ids):
@@ -571,8 +589,8 @@ def main():
         raise SystemExit("CytoSPACE output lacks original reference and spot IDs")
     assigned_refs = checked_axis(upstream_locations["OriginalCID"].astype(str).tolist(),
                                  "CytoSPACE assigned references")
-    if len(assigned_refs) != total_slots or set(assigned_refs) != set(source_sampled_ids):
-        raise SystemExit("CytoSPACE hard assignment does not use the exact sampled unique reference pool")
+    if len(assigned_refs) != total_slots or assigned_refs != source_sampled_ids:
+        raise SystemExit("CytoSPACE assignment does not preserve sampled source order")
     assigned_spots = upstream_locations["SpotID"].astype(str).value_counts().to_dict()
     expected_spots = {spot_id: int(capacities[index]) for index, spot_id in enumerate(spatial_ids)
                       if capacities[index] > 0}
