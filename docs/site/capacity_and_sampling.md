@@ -11,10 +11,10 @@ Notebook 需要以下文件：
 | 环境变量 | 文件要求 |
 |---|---|
 | `SPATIALMAPKIT_BRAIN_DATA` | 仓库目录 `data/visium_dapi_mouse_brain_section_1`；其 `source/` 含 `tissue_positions_list.csv`、`scalefactors_json.json` 和配准图像 |
-| `SPATIALMAPKIT_BRAIN_POSITIONS` | 可选；Space Ranger `tissue_positions_list.csv` 路径，适配已有数据的目录结构 |
-| `SPATIALMAPKIT_BRAIN_SCALEFACTORS` | 可选；与坐标和配准图像对应的 `scalefactors_json.json` 路径 |
+| `SPATIALMAPKIT_BRAIN_POSITIONS` | 可选；Space Ranger `tissue_positions_list.csv` 路径。Notebook 自动查找 `source/`、`source/spatial/` 和 `spatial_extracted/spatial/` |
+| `SPATIALMAPKIT_BRAIN_SCALEFACTORS` | 可选；与坐标和配准图像对应的 `scalefactors_json.json` 路径；自动查找与坐标相同的目录 |
 | `SPATIALMAPKIT_BRAIN_MATRIX` | 可选；10x filtered matrix 目录，默认是 `source/filtered_feature_bc_matrix/`。Notebook 按组织内 spot 条码生成 `prepared/st_raw.h5ad` |
-| `SPATIALMAPKIT_BRAIN_REFERENCE` | 可选；默认使用 `reference/cellxgene_6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad`；运行时核对细胞、特征 ID 和 `subclass_label` |
+| `SPATIALMAPKIT_BRAIN_REFERENCE` | 可选；优先使用仓库 `data/brain_cortex_hippocampus_73347/reference.h5ad`，否则使用数据目录 `reference/cellxgene_6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad`；运行时核对细胞、特征 ID 和 `subclass_label` |
 | `SPATIALMAPKIT_SEGMENTATION_MANIFEST` | Cellpose-SAM `result.json`；文件内 `labels` 指向 `labels.npz`。也可设 `SPATIALMAPKIT_BRAIN_MASK`，或用 `SPATIALMAPKIT_BRAIN_CENTROIDS` 指定含 `x`、`y` 列的 CSV/CSV.GZ |
 | `CYTOSPACE_PYTHON` | 单独安装 CytoSPACE 1.1.0 的 Python 可执行文件 |
 
@@ -44,6 +44,8 @@ runtime\core-win-py313\Scripts\jupyter-lab.exe docs\site\first_real_slice.ipynb
 ```
 
 Notebook 使用的 JupyterLab 和 Matplotlib 属于可选依赖；上面的命令将它们安装到 SpatialMapKit 核心环境。若没有 Cellpose-SAM 结果，请按[用户指南](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/USER_GUIDE.md#estimate-spot-capacity-from-segmented-nuclei)检查并提交 `examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json` 作业，再把该作业的 `result.json` 路径设为 `SPATIALMAPKIT_SEGMENTATION_MANIFEST`。Notebook 每次会创建新的输出目录，并打印 `capacities.csv` 路径。运行 RNA 留出教程前，把该路径设为 `SPATIALMAPKIT_BRAIN_CAPACITY_CSV`。
+
+对于仓库中已登记的 Brain Section 1 数据布局，Notebook 会自动找到 `spatial_extracted/spatial/` 下的坐标文件、仓库中的脑参考 H5AD，以及 `segmentation_gpu/cellpose_sam/` 下的历史质心表和分割清单。自有文件放在其他位置时，再使用上述环境变量覆盖路径。历史清单仍按历史记录处理，不代表本轮重新分割或通过了独立分割准确性评价。
 
 若设置了 `SPATIALMAPKIT_BRAIN_CENTROIDS`，容量计算使用该 CSV；若设置了 `SPATIALMAPKIT_BRAIN_MASK`，则使用该标签图。两者不能同时设置。未设置覆盖项时，Notebook 优先读取分割清单中的标签图，其次读取默认质心 CSV。
 
