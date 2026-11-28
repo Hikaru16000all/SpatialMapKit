@@ -49,7 +49,7 @@ Notebook 使用的 JupyterLab 和 Matplotlib 属于可选依赖；上面的命�
 
 若设置了 `SPATIALMAPKIT_BRAIN_CENTROIDS`，容量计算使用该 CSV；若设置了 `SPATIALMAPKIT_BRAIN_MASK`，则使用该标签图。两者不能同时设置。未设置覆盖项时，Notebook 优先读取分割清单中的标签图，其次读取默认质心 CSV。
 
-当前 73,347 细胞参考的 profile manifest 同时声明了 `complete_unselected` 和 `truth_n_used_for_pool_selection=true`。在这条来源记录得到解释前，Notebook 展示的是可追溯工作流，不构成独立生物学验证。
+当前 73,347 细胞参考的来源清单保留了一个 schema 外字段 `truth_n_used_for_pool_selection=true`，与正式字段不一致。只读核对表明，原始 CELLxGENE 文件与教程使用的 H5AD 都有 73,347 个细胞，且全部 `obs_names` 按相同顺序一致；正式字段和参考构建代码均记录 `complete_unselected` 与 `truth_n_used_for_selection=false`。因此教程使用的是完整参考池，没有按空间真值删减细胞。来源清单中的矛盾字段仍会随来源记录保留；全量 ID 一致只说明参考池未被删减，不证明空间映射准确，映射能力由后续留出空间 RNA 评价检验。
 
 ### 估计容量
 
