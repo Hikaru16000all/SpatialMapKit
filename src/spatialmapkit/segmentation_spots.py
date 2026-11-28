@@ -1,6 +1,7 @@
 """Exploratory Visium spot aggregation of precomputed image labels."""
 from pathlib import Path
 import csv
+import gzip
 import json
 import math
 
@@ -12,21 +13,41 @@ from .errors import ContractError, ResourceLimit
 
 
 def estimate_visium_spot_capacity(labels_path, positions_path, scalefactors_path, output_path,
-                                  *, dataset_id, slice_id, split_id, memory_mib=512):
-    """Assign each segmented object to at most one in-tissue spot by its centroid."""
-    labels_file, positions_file = Path(labels_path), Path(positions_path)
-    scale_file, output_file = Path(scalefactors_path), Path(output_path)
+                                  *, dataset_id, slice_id, split_id, memory_mib=512,
+                                  centroids_path=None, segmentation_manifest_path=None):
+    """Estimate per-spot counts from a label image or segmented-object centroids."""
+    labels_file = Path(labels_path) if labels_path is not None else None
+    centroids_file = Path(centroids_path) if centroids_path is not None else None
+    positions_file, scale_file, output_file = Path(positions_path), Path(scalefactors_path), Path(output_path)
+    segmentation_manifest = (Path(segmentation_manifest_path)
+                              if segmentation_manifest_path is not None else None)
+    manifest_file = output_file.with_suffix(output_file.suffix + ".manifest.json")
     if output_file.exists() or not output_file.parent.is_dir():
         raise ContractError("capacity output must be a new file in an existing directory")
-    if not all(path.is_file() for path in (labels_file, positions_file, scale_file)):
-        raise ContractError("labels, positions and scalefactors files must exist")
+    if manifest_file.exists():
+        raise ContractError("capacity manifest already exists; choose a new output path")
+    if (labels_file is None) == (centroids_file is None):
+        raise ContractError("provide exactly one of labels or centroids")
+    required_files = [positions_file, scale_file, labels_file or centroids_file]
+    if segmentation_manifest is not None:
+        required_files.append(segmentation_manifest)
+    if not all(path.is_file() for path in required_files):
+        raise ContractError("segmentation input, positions and scalefactors files must exist")
+    if segmentation_manifest is not None:
+        source_metadata = json.loads(segmentation_manifest.read_text(encoding="utf-8"))
+        if not isinstance(source_metadata, dict):
+            raise ContractError("segmentation manifest must contain a JSON object")
+    else:
+        source_metadata = None
     if not isinstance(memory_mib, int) or isinstance(memory_mib, bool) or memory_mib < 64:
         raise ContractError("memory budget must be at least 64 MiB")
-    labels = sparse.load_npz(labels_file).tocsr()
-    labels.sum_duplicates()
-    labels.eliminate_zeros()
-    if labels.ndim != 2 or not np.issubdtype(labels.dtype, np.integer) or (labels.data < 0).any():
-        raise ContractError("segmentation labels must be a nonnegative integer image")
+    labels = None
+    if labels_file is not None:
+        labels = sparse.load_npz(labels_file).tocsr()
+        labels.sum_duplicates()
+        labels.eliminate_zeros()
+        if labels.ndim != 2 or not np.issubdtype(labels.dtype, np.integer) or (labels.data < 0).any():
+            raise ContractError("segmentation labels must be a nonnegative integer image")
     factors = json.loads(scale_file.read_text(encoding="utf-8"))
     diameter = factors.get("spot_diameter_fullres")
     if not isinstance(diameter, (int, float)) or not math.isfinite(diameter) or diameter <= 0:
@@ -36,41 +57,72 @@ def estimate_visium_spot_capacity(labels_path, positions_path, scalefactors_path
         stream.seek(0)
         fields = ["barcode", "in_tissue", "array_row", "array_col",
                   "pxl_row_in_fullres", "pxl_col_in_fullres"]
-        if first.lstrip().startswith("barcode,"):
-            rows = list(csv.DictReader(stream))
-        else:
-            rows = [dict(zip(fields, item)) for item in csv.reader(stream)]
+        rows = list(csv.DictReader(stream)) if first.lstrip().startswith("barcode,") else [
+            dict(zip(fields, item)) for item in csv.reader(stream)]
     spots = [row for row in rows if int(row["in_tissue"]) == 1]
     if not spots:
         raise ContractError("no in-tissue spots are available")
-    centers = np.asarray([[float(row["pxl_col_in_fullres"]),
-                           float(row["pxl_row_in_fullres"])] for row in spots])
+    centers = np.asarray([[float(row["pxl_col_in_fullres"]), float(row["pxl_row_in_fullres"])]
+                          for row in spots])
     if not np.isfinite(centers).all():
         raise ContractError("spot coordinates must be finite")
     tree = cKDTree(centers)
-    # Estimate the per-object accumulator from the label count; the CSR scan
-    # below avoids materializing an additional nnz-sized coordinate matrix.
-    object_ids = np.unique(labels.data)
-    object_ids = object_ids[object_ids > 0]
-    estimate = int(labels.data.nbytes + labels.indices.nbytes + labels.indptr.nbytes
-                   + len(object_ids) * 64 + len(spots) * 128 + 64 * 1024**2)
+    if centroids_file is not None:
+        opener = gzip.open if centroids_file.suffix == ".gz" else open
+        with opener(centroids_file, "rt", newline="", encoding="utf-8-sig") as stream:
+            reader = csv.DictReader(stream)
+            if not {"x", "y"}.issubset(reader.fieldnames or []):
+                raise ContractError("centroid table must contain x and y columns")
+            points, object_ids = [], set()
+            has_id = "nucleus_id" in reader.fieldnames
+            for line_number, row in enumerate(reader, start=2):
+                try:
+                    x, y = float(row["x"]), float(row["y"])
+                    object_id = row["nucleus_id"] if has_id else str(line_number)
+                except (TypeError, ValueError) as exc:
+                    raise ContractError(f"invalid centroid row {line_number}") from exc
+                if not np.isfinite([x, y]).all() or not object_id or object_id in object_ids:
+                    raise ContractError(f"invalid or duplicate nucleus_id at centroid row {line_number}")
+                object_ids.add(object_id)
+                points.append((x, y))
+        centroids = np.asarray(points, dtype=np.float64).reshape((-1, 2))
+        object_count = len(points)
+        estimate = int(centroids.nbytes + object_count * 48 + len(spots) * 128 + 64 * 1024**2)
+    else:
+        object_ids = np.unique(labels.data)
+        object_ids = object_ids[object_ids > 0]
+        object_count = len(object_ids)
+        block_nnz = min(labels.nnz, min(32, labels.shape[0]) * labels.shape[1])
+        estimate = int(labels.data.nbytes + labels.indices.nbytes + labels.indptr.nbytes
+                       + object_count * 32 + block_nnz * 24
+                       + len(spots) * 128 + 64 * 1024**2)
     if estimate > memory_mib * 1024**2:
         raise ResourceLimit("capacity estimation exceeds the declared memory budget")
     counts = np.zeros(len(spots), dtype=np.int64)
-    assigned = 0
-    radius = float(diameter) / 2.0
-    if len(object_ids):
-        coordinates = {}
-        for y in range(labels.shape[0]):
-            start, end = labels.indptr[y], labels.indptr[y + 1]
-            for x, value in zip(labels.indices[start:end], labels.data[start:end]):
-                if value > 0:
-                    point = coordinates.setdefault(int(value), [0.0, 0.0, 0])
-                    point[0] += float(x)
-                    point[1] += float(y)
-                    point[2] += 1
-        centroids = np.asarray([[point[0] / point[2], point[1] / point[2]]
-                                for point in coordinates.values()])
+    radius, assigned = float(diameter) / 2.0, 0
+    if centroids_file is not None:
+        distances, indices = tree.query(centroids, distance_upper_bound=radius)
+        accepted = np.isfinite(distances) & (indices < len(spots))
+        np.add.at(counts, indices[accepted], 1)
+        assigned = int(accepted.sum())
+    elif len(object_ids):
+        sum_x = np.zeros(object_count, dtype=np.float64)
+        sum_y = np.zeros(object_count, dtype=np.float64)
+        pixel_counts = np.zeros(object_count, dtype=np.int64)
+        for row_start in range(0, labels.shape[0], 32):
+            row_end = min(labels.shape[0], row_start + 32)
+            data_start, data_end = labels.indptr[row_start], labels.indptr[row_end]
+            block_labels = labels.data[data_start:data_end]
+            if not len(block_labels):
+                continue
+            block_rows = np.repeat(np.arange(row_start, row_end, dtype=np.int64),
+                                   np.diff(labels.indptr[row_start:row_end + 1]))
+            object_indices = np.searchsorted(object_ids, block_labels)
+            sum_x += np.bincount(object_indices, weights=labels.indices[data_start:data_end],
+                                 minlength=object_count)
+            sum_y += np.bincount(object_indices, weights=block_rows, minlength=object_count)
+            pixel_counts += np.bincount(object_indices, minlength=object_count)
+        centroids = np.column_stack((sum_x / pixel_counts, sum_y / pixel_counts))
         distances, indices = tree.query(centroids, distance_upper_bound=radius)
         accepted = np.isfinite(distances) & (indices < len(spots))
         np.add.at(counts, indices[accepted], 1)
@@ -82,10 +134,36 @@ def estimate_visium_spot_capacity(labels_path, positions_path, scalefactors_path
         for row, count in zip(spots, counts):
             writer.writerow([dataset_id, slice_id, split_id, row.get("barcode", ""), int(count),
                              "image_estimate", "not_applicable", "spatialmapkit-0.1.0"])
-    return {"status": "completed", "spots": len(spots), "segmented_objects": len(object_ids),
-            "assigned_objects": assigned, "unassigned_objects": len(object_ids) - assigned,
+    manifest = {
+        "schema_version": 1, "status": "completed",
+        "operation": "estimate_visium_spot_capacity",
+        "dataset_id": dataset_id, "slice_id": slice_id, "split_id": split_id,
+        "capacity_source": "image_estimate",
+        "segmentation_input_kind": "centroid_table" if centroids_file is not None else "sparse_label_image",
+        "segmentation_input": str((centroids_file or labels_file).resolve()),
+        "positions_input": str(positions_file.resolve()),
+        "scalefactors_input": str(scale_file.resolve()),
+        "segmentation_manifest_input": (str(segmentation_manifest.resolve())
+                                         if segmentation_manifest is not None else None),
+        "segmentation_metadata": source_metadata,
+        "coordinate_system": "Space Ranger full-resolution pixel x/y",
+        "assignment_rule": "nearest in-tissue spot within half spot_diameter_fullres; each object counted at most once",
+        "spot_diameter_fullres": float(diameter), "spots": len(spots),
+        "segmented_objects": object_count, "assigned_objects": assigned,
+        "unassigned_objects": object_count - assigned,
+        "zero_capacity_spots": int((counts == 0).sum()),
+        "total_capacity": int(counts.sum()), "truth_used": False,
+        "memory_budget_mib": memory_mib, "estimated_working_bytes": estimate,
+        "capacity_table": str(output_file.resolve()),
+        "claim": "image-derived capacity estimate; not independent cell-count truth or cell identity",
+    }
+    manifest_file.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+                             encoding="utf-8")
+    return {"status": "completed", "spots": len(spots), "segmented_objects": object_count,
+            "assigned_objects": assigned, "unassigned_objects": object_count - assigned,
             "total_capacity": int(counts.sum()), "capacity_source": "image_estimate",
-            "estimated_working_bytes": estimate, "output": str(output_file)}
+            "estimated_working_bytes": estimate, "output": str(output_file),
+            "manifest": str(manifest_file)}
 
 
 def evaluate_visium_spot_labels(labels_path, positions_path, scalefactors_path, output_path,
