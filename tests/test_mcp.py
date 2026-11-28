@@ -219,6 +219,21 @@ def test_dataset_catalog_exposes_unadmitted_spatial_citeseq_candidate():
     assert "HUMAN_273 but contains 282 rows" in dataset["limitations"]
 
 
+def test_dataset_catalog_exposes_unadmitted_spatialmux_atac_candidate():
+    catalog = list_datasets()
+    dataset = next(item for item in catalog["datasets"]
+                   if item["id"] == "spatialmux_5m_eae_mouse_brain_atac_candidate")
+    assert dataset["availability"] == "existing_gs150"
+    assert dataset["qualification"] == "unadmitted_candidate_not_for_recommendation"
+    assert dataset["identity_truth"] is False
+    assert "10000_of_10000" in dataset["evidence"]
+    assert "no SpatialMapKit mapping or ATAC recovery score" in dataset["limitations"]
+    assert "paired single-cell RNA+ATAC reference remain open" in dataset["limitations"]
+    assert dataset["inputs"]["atac_fragments"].endswith(
+        "GSM8494157_5M_20um_ATAC.fragments.tsv.gz")
+    assert dataset["inputs"]["rna_archive"].endswith("GSM8494158_5M_20um_RNA.tar.gz")
+
+
 def test_dataset_catalog_exposes_bounded_xenium_protein_candidate():
     catalog = list_datasets()
     dataset = next(item for item in catalog["datasets"]
