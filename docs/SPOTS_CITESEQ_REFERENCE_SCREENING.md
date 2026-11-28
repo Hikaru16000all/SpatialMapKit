@@ -12,7 +12,17 @@ GSE150599 把脾和淋巴结细胞混合上机。208-panel 矩阵中的 HTO 分�
 
 scvi-tools 官方 loader 会把 111 和 208 两个 panel 合并，产生重复的条码字符串。映射只用 208 panel，并将 ID 写为 `GSE150599:SLN208:<barcode>`。
 
-GSE198353 的两份空间 H5 均包含 32,285 个 Gene Expression 特征和 21 个 Antibody Capture 特征（读取时须保留全部 feature type），分别有 2,653 和 2,768 个空间点。两个文件中的每个条码都能在对应 `tissue_positions_list.csv` 中找到，且均标记为组织内位置。空间 ADT 面板包含 EpCAM，不包含 CD45；与 GSE150599 对照时应使用 `ADT_A0449`，不能用 `ADT_A0096` 替代。空间查询 H5 与位置表已暂存于 `E:\_spatialmapkit_review\GSE198353\`，但尚未完成映射或空间蛋白评价。
+GSE198353 的两份空间 H5 均包含 32,285 个 Gene Expression 特征和 21 个 Antibody Capture 特征（读取时须保留全部 feature type），分别有 2,653 和 2,768 个空间点。两个文件中的每个条码都能在对应 `tissue_positions_list.csv` 中找到，且均标记为组织内位置。空间 ADT 面板包含 EpCAM，不包含 CD45；与 GSE150599 对照时应使用 `ADT_A0449`，不能用 `ADT_A0096` 替代。
+
+## 映射输入与 holdout 已准备
+
+两张空间重复均经过项目 `paired_reference_prepare` 与 `paired_spatial_subquery_prepare` 操作。RNA 输入只保留原始 Gene Expression 矩阵；21 项测得 ADT 以 `ADT_A####` 稳定试剂 ID 单独保存为 evaluator 文件。空间 RNA 与 reference 以 Ensembl ID 精确配对，13,295 个基因 ID 重合。每份空间 H5 的 RNA/ADT 条码轴和值都通过源值审计，像素坐标按 barcode 与原始组织位置表逐项匹配。查询单位明确为 `spot_capacity`，不是单细胞。
+
+设置集固定为 Replicate 1（2,653 spots），一次性 holdout 固定为 Replicate 2（2,768 spots）；划分仅用整份生物学重复和坐标/条码轴，不读取表达或蛋白值选 spot。参考仅用 GSE150599 208-panel：按 `tissue == Spleen` 和 scvi-tools 1.2.1 默认异常亚群规则筛选为 7,876 个细胞，RNA 13,553 个基因、蛋白 21 个靶标。筛选后 RNA、蛋白值、类型标签及带命名空间的来源 ID 均与作者发布 H5AD 逐项一致。
+
+两份 query 都已使用 CytoSPACE 1.1.0 RNA-content 规则估计容量，假设 `mean_cell_numbers=5`：Rep1 合计 11,880 个槽位，Rep2 合计 12,469 个槽位；所有组织内 spots 均有正容量。该值是 RNA 推算容量，不是独立计数真值。它超过 7,876 个参考来源细胞，所以若完整填槽，来源实例至少有 4,004（Rep1）和 4,593（Rep2）次重复，分别占总实例数至少 33.7% 与 36.8%。这些只是总量下限；每类具体复用次数需待 CytoSPACE 分数估计类型比例并完成映射后记录。
+
+映射文件、冻结清单、容量表和审计报告暂存于 `E:\_spatialmapkit_review\GSE198353\`，未提交数据或输出。容量并非实测真值；目前尚无 SPOTS 映射或蛋白空间表现分数。下一门槛是项目自有 Seurat 3.2.3/R CytoSPACE 运行时和共享主机资源额度。
 
 ## SPOTS 21-plex 与 GSE150599 panel 交叉表
 
@@ -44,10 +54,10 @@ The TotalSeq-A ID is the feature-level reagent key, not just a gene-symbol match
 
 ## 冻结后的实验准入步骤
 
-1. Prepare mapping-only RNA and evaluator-only spatial ADT artifacts from each source H5. Preserve feature types, stable IDs, barcode order, tissue positions, and a frozen replicate split; keep all evaluator values out of mapping inputs.
-2. Apply the declared scvi-tools 1.2.1 outlier-cluster filter to the reference, retain the tissue and cell-type annotations needed for CytoSPACE sampling, and namespace IDs as `GSE150599:SLN208:<barcode>`.
-3. Freeze replicate 1 for workflow setup and replicate 2 for a single holdout evaluation before inspecting mapping scores. Report the spatial-point denominator and per-target coverage; do not treat spatial points as biological replicates.
-4. Predeclare median per-target spatial Spearman as the primary endpoint. Report every target, coverage, a spatially structured conditional permutation interval, and same-coordinate measured/predicted/residual maps. A result on this panel supports only this tissue, assay and split.
+1. **已完成输入准备：** mapping-only RNA、evaluator-only ADT、reference、源值审计和坐标连接均已写出。文件位置见上文；空间蛋白尚未进入映射输入。
+2. **已冻结划分：** Replicate 1 用于工作流设置，Replicate 2 作一次性 holdout。评估时报告空间点分母和逐靶标覆盖，不把空间点作为生物学重复。
+3. **待执行映射：** 安装并核验项目自有 CytoSPACE Seurat 3.2.3/R 环境；通过最新共享主机内存门槛后，只提交已经检查过的映射配置。按类型报告需求、可用来源数、不同来源数和复用次数。
+4. **预设主终点：** exact-clone 匹配靶标的逐靶标空间 Spearman 中位数。报告每个靶标、覆盖率、空间结构条件置换区间和同坐标实测/预测/残差图。该结果只支持这项组织、assay 与划分。
 
 ## 来源
 
