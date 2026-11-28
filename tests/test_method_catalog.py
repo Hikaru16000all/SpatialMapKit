@@ -36,12 +36,12 @@ def test_a02677b5_is_exposed_as_exploratory_paired_protein_evidence():
     evaluation = next(item for item in tangram["auxiliary_evaluation_evidence"] if item["dataset_id"] == "stomics_a02677b5_protein_subquery_v1")
     assert evaluation["evaluable_bins"] == 82 and evaluation["features"] == 37
     assert evaluation["value"] < evaluation["same_domain_comparators"]["random_unique_seed_20261114"]
-    assert "not identity accuracy" in evaluation["claim"]
+    assert "no identity accuracy" in evaluation["claim"]
     datasets = {item["id"]: item for item in list_datasets()["datasets"]}
     dataset = datasets["stomics_a02677b5_protein_subquery_v1"]
     assert dataset["identity_truth"] is False
     assert dataset["spatial_protein_truth"] == "evaluator-only measured spatial panel"
-    assert "dirty worktree" in dataset["limitations"]
+    assert "mapping provenance is dirty" in dataset["limitations"]
 
 
 def test_swot_is_visible_as_an_unqualified_external_candidate():
@@ -124,6 +124,9 @@ def test_cytospace_prototype_is_discoverable_without_implied_qualification():
     assert cytospace["environment_lock"] is None
     assert cytospace["resource_evidence"] is None
     assert cytospace["evidence_level"] == "local_adapter_contract_tests_only"
+    assert "first supervised integration is in progress" in cytospace["runtime_status"]
+    assert "reuses observed source cells only when requested instances exceed the available cells" in " ".join(cytospace["limitations"])
+    assert "rejects duplicate selected references" not in " ".join(cytospace["limitations"])
     assert "nonprofit organization" in cytospace["license"]
     assert "commercial entities" in cytospace["license"]
     assert "no upstream integration" in catalog["qualification_legend"][cytospace["status"]]
