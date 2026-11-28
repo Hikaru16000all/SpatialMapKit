@@ -116,7 +116,8 @@ def test_centroid_table_rejects_repeated_object_ids(tmp_path):
             centroids_path=tmp_path / "centroids.csv", memory_mib=128)
 
 
-def test_capacity_cli_writes_mapping_ready_csv(tmp_path, capsys):
+@pytest.mark.parametrize("command", ["estimate-visium-capacity", "estimate-capacity"])
+def test_capacity_cli_writes_mapping_ready_csv(tmp_path, capsys, command):
     labels = sparse.csr_matrix(np.array([[0, 0, 0], [0, 7, 0], [0, 0, 0]], dtype=np.int32))
     sparse.save_npz(tmp_path / "labels.npz", labels)
     (tmp_path / "positions.csv").write_text(
@@ -125,7 +126,7 @@ def test_capacity_cli_writes_mapping_ready_csv(tmp_path, capsys):
     (tmp_path / "scalefactors.json").write_text(
         json.dumps({"spot_diameter_fullres": 3}), encoding="utf-8")
     assert main([
-        "estimate-visium-capacity", "--labels", str(tmp_path / "labels.npz"),
+        command, "--labels", str(tmp_path / "labels.npz"),
         "--positions", str(tmp_path / "positions.csv"),
         "--scalefactors", str(tmp_path / "scalefactors.json"),
         "--dataset-id", "d", "--slice-id", "s", "--split-id", "all",

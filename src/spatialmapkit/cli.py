@@ -172,7 +172,7 @@ def main(argv=None):
     spot_labels.add_argument("--block-spots", type=int, default=128)
     spot_labels.add_argument("--memory-mib", type=int, default=512)
     spot_labels.add_argument("--output", type=Path, required=True)
-    estimate_capacity = commands.add_parser("estimate-visium-capacity",
+    estimate_capacity = commands.add_parser("estimate-visium-capacity", aliases=["estimate-capacity"],
         help="assign segmented object centroids to in-tissue spots and write mapping-ready capacities")
     capacity_input = estimate_capacity.add_mutually_exclusive_group(required=True)
     capacity_input.add_argument("--labels", type=Path, help="sparse label image (.npz)")
@@ -313,7 +313,7 @@ def main(argv=None):
             from .segmentation_spots import evaluate_visium_spot_labels
             result = evaluate_visium_spot_labels(args.labels, args.positions, args.scalefactors, args.output,
                 block_spots=args.block_spots, memory_mib=args.memory_mib)
-        elif args.command == "estimate-visium-capacity":
+        elif args.command in {"estimate-visium-capacity", "estimate-capacity"}:
             from .segmentation_spots import estimate_visium_spot_capacity
             result = estimate_visium_spot_capacity(args.labels, args.positions, args.scalefactors, args.output,
                 dataset_id=args.dataset_id, slice_id=args.slice_id, split_id=args.split_id,

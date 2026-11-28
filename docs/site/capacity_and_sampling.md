@@ -7,7 +7,7 @@
 项目可以从稀疏标签图或 Cellpose-SAM 输出的核中心点 CSV/CSV.GZ 生成容量表。后一种方式不需要把整张标签图读入内存。每个核中心只计入最近的一个组织内 spot，且距离不得超过 spot 半径；未落入任何 spot 的核单独计数。
 
 ```bash
-spatialmapkit estimate-visium-capacity \
+spatialmapkit estimate-capacity \
   --centroids cellpose_sam_centroids.csv.gz \
   --positions tissue_positions.csv \
   --scalefactors scalefactors_json.json \
