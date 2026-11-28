@@ -33,7 +33,7 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
     if worker_module not in {"spatialmapkit.worker", "spatialmapkit.platform_worker", "spatialmapkit.reconstruction_worker", "spatialmapkit.morphology_worker", "spatialmapkit.gex_grid_worker", "spatialmapkit.segmentation_worker", "spatialmapkit.segmentation_spot_worker", "spatialmapkit.segmentation_evaluation_worker", "spatialmapkit.labelme_worker", "spatialmapkit.image_crop_registration_worker", "spatialmapkit.xenium_image_stage_worker", "spatialmapkit.xenium_image_audit_worker", "spatialmapkit.visium_hd_region_worker", "spatialmapkit.slidetags_split_worker", "spatialmapkit.grid_tsv_stage_worker", "spatialmapkit.grid_tsv_audit_worker", "spatialmapkit.paired_reference_worker", "spatialmapkit.paired_assay_holdout_worker", "spatialmapkit.paired_audit_worker", "spatialmapkit.paired_cohort_worker", "spatialmapkit.paired_cohort_audit_worker", "spatialmapkit.paired_spatial_subquery_worker", "spatialmapkit.paired_assignment_transfer_worker", "spatialmapkit.spatial_feature_holdout_worker", "spatialmapkit.spot_rna_holdout_worker", "spatialmapkit.random_unique_control_worker", "spatialmapkit.random_null_evaluation_worker", "spatialmapkit.spatial_protein_pattern_evaluation_worker", "spatialmapkit.modality_comparison_worker", "spatialmapkit.snare_control_worker", "spatialmapkit.benchmark_run_worker", "spatialmapkit.benchmark_evaluation_worker", "spatialmapkit.feature_link_worker", "spatialmapkit.multiome_reference_worker", "spatialmapkit.spatial_atac_truth_worker", "spatialmapkit.dbitplus_worker", "spatialmapkit.cytospace_score_graph_worker"}:
         raise ValueError("unregistered bounded operation worker")
     if inspection is None:
-        inspect_run(config)
+        inspection = inspect_run(config)
     budget = Budget(**config.get("budget", {}))
     env = os.environ.copy()
     # Workers launched from a source checkout must import the same package
@@ -50,6 +50,8 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
     env["CUDA_VISIBLE_DEVICES"] = ""
     started, peak = time.monotonic(), 0
     last_disk_check = started
+    available_at_preflight = int(inspection.get("resource_preflight", {}).get("available_memory_bytes", 0))
+    aggregate_drop_fraction = inspection.get("aggregate_memory_drop_fraction")
     snapshot_path = Path(config["output"]).with_name(Path(config["output"]).name + ".submitted.json")
     write_json(snapshot_path, config)
     log_path = Path(config["output"]).with_name(Path(config["output"]).name + ".worker.log")
@@ -87,6 +89,10 @@ def run_bounded(config_path, config, *, worker_module="spatialmapkit.worker", in
             peak = max(peak, rss)
             if rss > budget.memory_gib * 1024**3:
                 reason = "process-tree RSS exceeded declared memory budget"
+            elif (available_at_preflight and aggregate_drop_fraction is not None
+                  and available_at_preflight - psutil.virtual_memory().available
+                      > available_at_preflight * aggregate_drop_fraction):
+                reason = "aggregate MemAvailable drop exceeded the supervised job allowance"
             elif time.monotonic() - started > budget.timeout_seconds:
                 reason = "wall time exceeded declared timeout"
             if time.monotonic() - last_disk_check >= 1:

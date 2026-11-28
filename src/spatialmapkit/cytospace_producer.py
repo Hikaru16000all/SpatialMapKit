@@ -5,9 +5,10 @@ import shutil
 
 import anndata as ad
 import h5py
+import psutil
 
 from .errors import ContractError, ResourceLimit
-from .resources import Budget, preflight
+from .resources import Budget
 from .workflow import code_identity, write_json
 
 
@@ -103,13 +104,24 @@ def inspect_cytospace_producer(config):
         raise ResourceLimit("conservative CytoSPACE producer memory estimate exceeds the supervised budget")
     if disk_estimate > budget.max_output_gib * 1024**3:
         raise ResourceLimit("conservative CytoSPACE producer output estimate exceeds the output budget")
-    resources = preflight(memory_estimate, budget, output.parent)
+    available = int(psutil.virtual_memory().available)
+    free_disk = int(shutil.disk_usage(output.parent).free)
+    aggregate_fraction = 0.70
+    if memory_estimate > available * 0.75 or budget.memory_gib * 1024**3 > available * aggregate_fraction:
+        raise ResourceLimit("CytoSPACE static estimate or process-tree cap exceeds the live available-memory reserve")
+    if free_disk < budget.disk_gib * 1024**3:
+        raise ResourceLimit("free disk is below the declared CytoSPACE reserve")
+    resources = {"budget": budget.__dict__, "estimated_working_bytes": memory_estimate,
+        "estimate_not_measured": True, "available_memory_bytes": available,
+        "free_disk_bytes": free_disk, "aggregate_memory_ceiling_bytes": int(available * 0.75),
+        "supervisor_memory_floor_bytes": int(available * (1 - aggregate_fraction))}
     return {"operation": "cytospace_score_graph", "spatial_units": n_spatial,
         "reference_cells": n_reference, "shared_features": len(features),
         "capacity_slots": slots, "capacity_provenance": capacity_meta,
         "estimated_working_bytes": memory_estimate, "estimated_output_bytes": disk_estimate,
         "resource_estimate_kind": "conservative_static_bound_not_measured_RSS",
-        "resource_preflight": resources, "code_identity": code_identity()}
+        "resource_preflight": resources, "aggregate_memory_drop_fraction": aggregate_fraction,
+        "code_identity": code_identity()}
 
 
 def run_cytospace_producer(config):
