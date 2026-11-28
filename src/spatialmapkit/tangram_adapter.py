@@ -9,9 +9,10 @@ from .errors import ContractError
 
 
 def checked_parameters(parameters):
-    params = {"num_epochs": 1000, "seed": 0, "learning_rate": 0.1, "flat_tie_policy": "reject"}
+    params = {"num_epochs": 1000, "seed": 0, "learning_rate": 0.1,
+              "flat_tie_policy": "reject", "accelerator": "cpu"}
     if set(parameters) - set(params):
-        raise ContractError("Tangram adapter only accepts num_epochs, seed, learning_rate and flat_tie_policy")
+        raise ContractError("Tangram adapter only accepts num_epochs, seed, learning_rate, flat_tie_policy and accelerator")
     params.update(parameters)
     if (not isinstance(params["num_epochs"], int) or isinstance(params["num_epochs"], bool)
             or not 1 <= params["num_epochs"] <= 100000):
@@ -23,6 +24,8 @@ def checked_parameters(parameters):
         raise ContractError("learning_rate must be finite and positive")
     if not isinstance(params["flat_tie_policy"], str) or params["flat_tie_policy"] not in {"reject", "retain"}:
         raise ContractError("flat_tie_policy must be reject or retain")
+    if not isinstance(params["accelerator"], str) or params["accelerator"] not in {"auto", "cpu", "gpu"}:
+        raise ContractError("accelerator must be auto, cpu or gpu")
     return params
 
 
@@ -47,6 +50,11 @@ def native_scores(spatial, reference, genes, parameters):
     import torch
 
     params = checked_parameters(parameters)
+    has_cuda = torch.cuda.is_available()
+    if params["accelerator"] == "gpu" and not has_cuda:
+        raise ContractError("accelerator=gpu requires a CUDA-enabled PyTorch runtime and visible GPU")
+    use_gpu = params["accelerator"] == "gpu" or (params["accelerator"] == "auto" and has_cuda)
+    device = "cuda" if use_gpu else "cpu"
     # Construct fresh inputs with no target labels, reference annotations or hidden metadata.
     ref = ad.AnnData(reference[:, genes].X.copy(), obs=pd.DataFrame(index=reference.obs_names.copy()),
                      var=pd.DataFrame(index=genes))
@@ -69,9 +77,17 @@ def native_scores(spatial, reference, genes, parameters):
     # both its NumPy initialization seed and its Torch training seed.
     np.random.seed(params["seed"])
     torch.manual_seed(params["seed"])
-    native = tg.map_cells_to_space(ref, target, mode="cells", device="cpu",
+    if use_gpu:
+        torch.cuda.reset_peak_memory_stats()
+    native = tg.map_cells_to_space(ref, target, mode="cells", device=device,
         num_epochs=params["num_epochs"], random_state=params["seed"],
         learning_rate=params["learning_rate"], density_prior="rna_count_based", verbose=False)
+    gpu_name = None
+    gpu_peak_bytes = 0
+    if use_gpu:
+        torch.cuda.synchronize()
+        gpu_name = torch.cuda.get_device_name(0)
+        gpu_peak_bytes = int(torch.cuda.max_memory_allocated())
     if native.obs_names.tolist() != reference.obs_names.tolist() or native.var_names.tolist() != spatial.obs_names.tolist():
         raise ContractError("native Tangram score IDs differ from frozen input axes")
     values = np.asarray(native.X).T.copy()
@@ -81,6 +97,8 @@ def native_scores(spatial, reference, genes, parameters):
     support = _decoder_probability_support(values, native_support, params["flat_tie_policy"])
     return values, support, {"method": "tangram", "method_status": "experimental_adapter",
         "native_version": "1.0.4", "torch_version": str(torch.__version__),
+        "accelerator_requested": params["accelerator"], "accelerator_used": device,
+        "gpu_name": gpu_name, "gpu_peak_memory_bytes": gpu_peak_bytes,
         "score_semantics": "native_reference_to_spatial_probability_transposed",
         "native_orientation": "reference_by_spatial", "native_objective_preserved": True,
         "parameters": params, "training_features": list(ref.uns["training_genes"]),

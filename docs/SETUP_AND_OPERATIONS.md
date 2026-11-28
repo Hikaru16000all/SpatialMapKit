@@ -90,7 +90,7 @@ python -m pip install --no-deps --no-build-isolation -e .
 python -m pip check
 ```
 
-The tested Linux lock targets x86_64 manylinux_2_28. Use `scripts/run_runtime.sh tangram-py312-v1 ...` on gs150 to keep model caches and temporary writes inside the project root. Tangram remains experimental: see its adaptation note and the recorded synthetic identity counterexample below.
+The tested Linux lock targets x86_64 manylinux_2_28. Tangram accepts `method_parameters.accelerator` as `cpu`, `auto` or `gpu` and defaults to `cpu` to preserve existing runs. `auto` uses CUDA when the installed PyTorch runtime exposes a GPU, and `gpu` fails clearly otherwise. The checked-in lock is CPU-only, so GPU runs require a separate CUDA-enabled PyTorch runtime. GPU execution has not been qualified on the current Windows or gs150 hosts. Use `scripts/run_runtime.sh tangram-py312-v1 ...` to keep model caches and temporary writes inside the project root. Tangram remains experimental: see its adaptation note and the recorded synthetic identity counterexample below.
 
 For the Codex MCP service, use the combined hash-locked Tangram/MCP runtime so optional Tangram configs can be inspected and submitted through stdio. Build the current wheel first, then create the environment from `environments/tangram-mcp-linux-py312.lock`:
 
@@ -116,7 +116,7 @@ python -m pip install --no-deps --no-build-isolation -e .
 python -m pip check
 ```
 
-The isolated Linux CPU installation and two-test synthetic training/transfer workflow passed on gs150. Use `scripts/run_runtime.sh scvi-py312-v1 ...` to keep caches and temporary writes inside the project root. This does not establish biological performance or production-scale resource needs; see [scVI adaptation and qualification](SCVI_LATENT_ADAPTATION.md).
+The isolated Linux CPU installation and two-test synthetic training/transfer workflow passed on gs150. scVI accepts `method_parameters.accelerator` as `cpu`, `auto` or `gpu` and defaults to `cpu` to preserve existing runs. Explicit GPU selection requires a CUDA-enabled PyTorch runtime and visible GPU. The checked-in lock is CPU-only, and GPU execution has not been qualified on the current Windows or gs150 hosts. Use `scripts/run_runtime.sh scvi-py312-v1 ...` to keep caches and temporary writes inside the project root. This does not establish biological performance or production-scale resource needs; see [scVI adaptation and qualification](SCVI_LATENT_ADAPTATION.md).
 
 For a separate scVI-capable Codex MCP server, build the current wheel and install the combined hash lock in its own environment:
 

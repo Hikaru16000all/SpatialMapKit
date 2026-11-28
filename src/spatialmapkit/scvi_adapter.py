@@ -12,15 +12,18 @@ from .errors import ContractError
 
 
 def checked_parameters(parameters):
-    params = {"max_epochs": 200, "seed": 0, "batch_size": 128, "n_latent": 10}
+    params = {"max_epochs": 200, "seed": 0, "batch_size": 128,
+              "n_latent": 10, "accelerator": "cpu"}
     if set(parameters) - set(params):
-        raise ContractError("scvi_latent accepts max_epochs, seed, batch_size and n_latent")
+        raise ContractError("scvi_latent accepts max_epochs, seed, batch_size, n_latent and accelerator")
     params.update(parameters)
     for key, lower, upper in (("max_epochs", 1, 100000), ("seed", 0, 2**32 - 1),
                                ("batch_size", 4, 65536), ("n_latent", 2, 256)):
         value = params[key]
         if not isinstance(value, int) or isinstance(value, bool) or not lower <= value <= upper:
             raise ContractError(f"{key} must be an integer in [{lower}, {upper}]")
+    if not isinstance(params["accelerator"], str) or params["accelerator"] not in {"auto", "cpu", "gpu"}:
+        raise ContractError("accelerator must be auto, cpu or gpu")
     return params
 
 
@@ -43,6 +46,11 @@ def native_scores(spatial, reference, genes, parameters, *, artifact_dir):
     import scvi
     import torch
 
+    has_cuda = torch.cuda.is_available()
+    if params["accelerator"] == "gpu" and not has_cuda:
+        raise ContractError("accelerator=gpu requires a CUDA-enabled PyTorch runtime and visible GPU")
+    use_gpu = params["accelerator"] == "gpu" or (params["accelerator"] == "auto" and has_cuda)
+    accelerator = "gpu" if use_gpu else "cpu"
     root = Path(artifact_dir)
     root.mkdir()
     scvi.settings.seed = params["seed"]
@@ -55,10 +63,18 @@ def native_scores(spatial, reference, genes, parameters, *, artifact_dir):
     scvi.model.SCVI.setup_anndata(combined, batch_key="domain")
     model = scvi.model.SCVI(combined, n_latent=params["n_latent"], n_hidden=128,
                            n_layers=1, gene_likelihood="zinb")
-    model.train(max_epochs=params["max_epochs"], accelerator="cpu", devices=1,
+    if use_gpu:
+        torch.cuda.reset_peak_memory_stats()
+    model.train(max_epochs=params["max_epochs"], accelerator=accelerator, devices=1,
         train_size=1.0, validation_size=0.0, batch_size=params["batch_size"],
         early_stopping=False, enable_checkpointing=False, logger=False,
         enable_progress_bar=False, default_root_dir=str(root))
+    gpu_name = None
+    gpu_peak_bytes = 0
+    if use_gpu:
+        torch.cuda.synchronize()
+        gpu_name = torch.cuda.get_device_name(0)
+        gpu_peak_bytes = int(torch.cuda.max_memory_allocated())
     latent = np.asarray(model.get_latent_representation(give_mean=True,
                                                        batch_size=params["batch_size"]))
     if latent.shape != (nr + ns, params["n_latent"]) or not np.isfinite(latent).all():
@@ -74,6 +90,8 @@ def native_scores(spatial, reference, genes, parameters, *, artifact_dir):
     support = np.broadcast_to((np.ptp(scores, axis=1) > 0)[:, None], scores.shape).copy()
     return scores, support, {"method": "scvi_latent", "method_status": "experimental_adapter",
         "native_version": "1.2.1", "torch_version": str(torch.__version__), "parameters": params,
+        "accelerator_used": accelerator, "gpu_name": gpu_name,
+        "gpu_peak_memory_bytes": gpu_peak_bytes,
         "score_semantics": "project_negative_squared_euclidean_of_native_posterior_mean",
         "training_features": list(genes), "training_domains": ["reference", "spatial"],
         "preprocessing": "shared nonnegative integer RNA values; domain batch covariate; no HVG selection or downsampling",
