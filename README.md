@@ -1,74 +1,62 @@
 # SpatialMapKit
 
-**Map spatial cells and spots to distinct observed reference cells, then transfer their paired RNA, ATAC and protein measurements.**
+**Map measured reference-cell profiles onto spatial data, then trace every inferred assignment and transferred measurement to its source cell.**
 
-English | [简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md)
 
-[Research results](docs/RESEARCH_RESULTS.md) · [User guide](docs/USER_GUIDE.md) · [Method integration](docs/METHOD_DEVELOPER_GUIDE.md) · [Release acceptance](docs/RELEASE_ACCEPTANCE_0.1.0.md)
+## The analysis this project supports
 
-SpatialMapKit connects platform import, method scores, exact assignment and independent evaluation in one Python toolkit. It keeps the selected reference-cell IDs and original measured values together, so each transferred row can be traced to its source.
+You have an RNA matrix measured in tissue and an RNA reference from dissociated single cells. You want to ask which reference cell best matches each measured spatial cell. If the reference cells also have paired ATAC or protein measurements, you can associate those measurements with the spatial locations selected by the RNA mapping.
 
-Version **0.1.0** was accepted for internal use on **2026-11-23**. The accepted software is tagged `v0.1.0`; the default branch also contains the repository presentation prepared on 2026-11-28.
+SpatialMapKit connects these steps: prepare an eligible spatial input, score spatial-to-reference matches, assign distinct observed reference cells, transfer their original paired assay rows by cell ID, and evaluate predictions against separately held-out spatial measurements.
 
-## What it does
+The spatial-to-reference relationship is computationally inferred. A transferred ATAC or protein row contains measurements taken from the selected reference cell and inherits its inferred spatial association. It is not a measurement taken directly from the tissue.
 
-| Capability | Behavior |
-|---|---|
-| Cell mapping | `cell_unique` assigns one distinct reference cell to each spatial cell. Unused references are allowed. |
-| Spot mapping | `spot_capacity` fills declared integer capacities with globally distinct reference cells. Capacity provenance is recorded. |
-| Measured-value transfer | RNA, ATAC and protein rows are joined by stable reference IDs, including when assay row orders differ. |
-| Method integration | Native score graphs connect external methods to the exact assignment solver and common evaluation interfaces. |
-| Platform and image workflows | Named exports from six platform families, Bin2cell reconstruction and image segmentation have documented input and layer scopes. |
-| Execution and evaluation | CLI, Python, MCP and Skill interfaces share operations, resource controls, durable jobs and separate evaluators. |
+## Inputs and outputs
 
 ```mermaid
 flowchart LR
-    A[Spatial export] --> B[Import or reconstruction]
-    B --> C[Spatial matching features]
-    R[Reference RNA] --> S[Method scores]
-    C --> S
-    S --> M[Exact unique or capacity assignment]
-    M --> T[Transfer selected measured rows by ID]
-    P[Paired reference RNA / ATAC / protein] --> T
-    T --> E[Independent evaluation]
-    H[Held-out spatial measurements] --> E
+    A[Spatial RNA<br/>cells or spots] --> M[SpatialMapKit]
+    B[Reference RNA<br/>stable cell IDs] --> M
+    C[Optional paired reference<br/>ATAC / protein] --> M
+    M --> D[Assignment table<br/>spatial ID → reference ID]
+    M --> E[Selected measured rows<br/>with spatial ID and coordinates]
+    F[Separately measured<br/>held-out spatial values] --> G[Independent evaluation]
+    D --> G
+    E --> G
 ```
 
-The toolkit supplies the assignment and provenance workflow. Tangram, scVI and Celloc remain attributed methods with [documented adaptations](docs/RESEARCH_RESULTS.md#methods-and-adaptations).
+| You provide | SpatialMapKit produces |
+|---|---|
+| Spatial RNA with one row per measured spatial unit and stable feature IDs | One assignment per required spatial cell, or one assignment per declared spot-capacity slot |
+| Reference RNA with one row per observed reference cell and stable cell IDs | `mapping.json` linking each `spatial_id` to a selected `reference_id` and recording the method score |
+| Optional ATAC or protein matrices measured on the same reference cells | H5AD matrices containing the selected original assay rows, annotated with their spatial and reference IDs |
+| Optional, separate spatial truth | An evaluation report with metrics and coverage for that declared truth |
 
-## Research results
+The method score ranks supported candidates; it is not a calibrated probability that an assignment is correct. Transfer preserves original values and their feature IDs.
 
-Three frozen cases passed their prespecified held-out RNA criteria. The score is the mean per-feature Pearson correlation on the feature axis defined for the method and both random-assignment controls.
+## Choose the spatial unit
 
-| Adapted route | Frozen case | Assignment scale | Evaluated RNA features | Mean Pearson | 95% query/spot bootstrap interval |
-|---|---|---|---:|---:|---|
-| Tangram + unique decoder | M068 animal-12 MERFISH | 5,787 cells / 14,284 references | 30 / 31 | 0.11717 | [0.07573, 0.13019] |
-| scVI latent scores + unique decoder | SCP2176/eSpatial Slide-tags subset | 664 cells / 1,328 references | 3,638 / 7,320 | 0.18203 | [0.16898, 0.19853] |
-| Celloc + capacity decoder | DBiT-Plus | 1,991 spots; 9,814 assignments / 73,260 references | 1,867 / 1,942 | 0.013228 | [0.009341, 0.017867] |
+**Use cell mapping** for a cell-resolved assay such as MERFISH or Xenium, or for cells reconstructed from a qualified Visium HD workflow. Each spatial cell receives one distinct reference cell. For example, the included six-cell tutorial makes six assignments from a pool of twelve references.
 
-Each result exceeded both frozen null 95th percentiles, with empirical upper-tail **p = 0.01** for each control. Celloc's absolute correlation is small. These are case-specific RNA recovery results; their different datasets and feature domains do not form a method ranking or establish cell identity. [Read the thresholds, controls, adaptations and source records.](docs/RESEARCH_RESULTS.md)
+**Use spot mapping** when one spatial observation may contain several cells. Each spot needs a nonnegative integer capacity from a documented source, such as a registered cell count. A spot with capacity zero receives no assignment. The included spot tutorial uses capacities 2, 0 and 1, so three distinct reference cells fill the three slots.
 
-The same evaluation workflow also recorded near-chance spatial ATAC recovery and no detectable spatial protein-pattern association in the tested cases. Those findings and the Tangram decoder's effect are included in the [full results](docs/RESEARCH_RESULTS.md#additional-measured-outcomes).
+Both tasks require enough eligible reference cells and RNA features shared by spatial and reference data. Optional paired assays must identify the same reference cells as the RNA reference. Row order may differ because transfer joins by cell ID. See the [data preparation and input requirements](docs/USER_GUIDE.md#4-configure-your-own-data).
 
-## Engineering evidence
+## Try a complete example
 
-- The final package audited **9,814 assigned reference rows × 10,237 RNA features** against original DBiT-Plus reference values, with exact ID and value agreement.
-- Historical Pearson and cosine scale runs completed **10,000 queries × 100,000 references**, using approximately **25.2 GB** sampled peak process-tree RSS. These were synthetic engineering cases.
-- Source audits cover named exports from **Visium, Visium HD, Stereo-seq, Xenium, CosMx and MERFISH/MERSCOPE**. See the [version and layer matrix](docs/PLATFORM_SUPPORT_MATRIX.md).
-- Clean **Windows Python 3.13 wheel** and **WSL2 Python 3.12 source-distribution** installations passed dependency checks. The release also passed CLI/Python workflows, three official MCP interoperability tests, a direct installed-package MCP workflow and the packaged external-method example.
-
-The [release report](docs/RELEASE_ACCEPTANCE_0.1.0.md) distinguishes final-package checks from historical method and scale evidence.
-
-## Run from source
-
-Download the repository as a ZIP and open its extracted root. The commands below use the pinned Linux/WSL2 Python 3.12 core environment:
+Install the pinned Linux/WSL2 Python 3.12 core environment:
 
 ```bash
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install --require-hashes --only-binary=:all: -r environments/core-linux-py312.lock
 python -m pip install --no-deps --no-build-isolation -e .
+```
 
+Run and evaluate the six-cell example:
+
+```bash
 spatialmapkit example demo_cell
 spatialmapkit run demo_cell/mapping.json
 spatialmapkit evaluate demo_cell/run_pearson/mapping.json \
@@ -76,49 +64,25 @@ spatialmapkit evaluate demo_cell/run_pearson/mapping.json \
   --output demo_cell/identity-evaluation.json
 ```
 
-This generates six synthetic spatial cells, twelve references and paired RNA/ATAC/protein matrices. Evaluation reads the separate synthetic identity truth after mapping. Use a new output directory for every run.
+The example creates six spatial cells, twelve reference cells and paired RNA/ATAC/protein matrices. Evaluation reads the generated identity truth only after mapping, to teach the distinction between assignment and evaluation.
 
-Try the spot-capacity example in the same environment:
+To run a spot-capacity example, use `spatialmapkit example-spot demo_spot` followed by `spatialmapkit run demo_spot/mapping.json`. The generated result contains three assignments, uses three distinct references, and leaves the capacity-zero spot empty. The [step-by-step tutorial](docs/USER_GUIDE.md#3-try-the-bundled-examples) shows how to inspect these outputs.
 
-```bash
-spatialmapkit example-spot demo_spot
-spatialmapkit run demo_spot/mapping.json
-```
+These fixtures are synthetic and demonstrate software behavior. To adapt the workflow to a study, start at [prepare your own data](docs/USER_GUIDE.md#4-configure-your-own-data). For vendor-export ingestion, use the [platform support matrix](docs/PLATFORM_SUPPORT_MATRIX.md).
 
-The three spots have capacities `2, 0, 1`; the result assigns three distinct reference cells. Its ATAC rows are deliberately reordered to demonstrate ID-based transfer.
+## What has been demonstrated
 
-For Windows, optional method environments, real-data configurations and long jobs, follow [setup and operations](docs/SETUP_AND_OPERATIONS.md) and the [user guide](docs/USER_GUIDE.md). The core demo uses transparent Pearson/cosine comparators; the research routes have separate pinned runtimes.
+In three named frozen cases, Tangram, adapted scVI and adapted Celloc each exceeded their prespecified random-assignment controls for held-out RNA recovery. The experiments cover M068 MERFISH cells, a Slide-tags subset and DBiT-Plus spots. Their datasets and feature domains differ, so their scores do not form a cross-study ranking. Separately measured spatial ATAC was near chance in the tested Slide-tags case, and the tested protein analysis found no detectable spatial-pattern association.
 
-## Python and MCP
+The software ties a mapping to distinct observed reference IDs, transfers paired values by ID, and keeps evaluation truth out of the assignment input. Its [research-results report](docs/RESEARCH_RESULTS.md) describes the experiments, thresholds, source evidence and limits.
 
-The Python API exposes the same registered operations:
+## Find your next step
 
-```python
-from spatialmapkit import list_methods, inspect_operation, run_operation
+- [Run and understand the tutorials](docs/USER_GUIDE.md)
+- [Prepare an AnnData dataset and configure a real run](docs/USER_GUIDE.md#4-configure-your-own-data)
+- [Check supported export versions and input layers](docs/PLATFORM_SUPPORT_MATRIX.md)
+- [Review route qualifications and methods](docs/RESEARCH_RESULTS.md#methods-and-adaptations)
+- [Integrate an external method](docs/METHOD_DEVELOPER_GUIDE.md)
+- [Set up Windows, MCP or optional runtimes](docs/SETUP_AND_OPERATIONS.md)
 
-methods = list_methods()
-inspection = inspect_operation("my_config.json")
-result = run_operation("my_config.json")
-```
-
-For an MCP client, launch `spatialmapkit serve-mcp --root DATA_ROOT` in the appropriate environment. The service exposes method discovery, inspection, mapping, detached submission and job status within that data root. See [host setup](docs/CODEX_HOST_SETUP.md) and the distributable [SpatialMapKit Skill](skills/spatialmapkit/SKILL.md).
-
-## Repository layout
-
-```text
-SpatialMapKit/
-├── src/spatialmapkit/     Core, adapters, importers, evaluators, CLI and MCP
-├── examples/             Small examples and frozen real-case configurations
-├── environments/         Platform- and method-specific dependency locks
-├── tests/                Assignment, transfer, workflow and interface checks
-├── docs/                 Results, source evidence, guides and adaptation records
-└── skills/spatialmapkit/  Agent workflow instructions
-```
-
-Large datasets, environments and generated run outputs are stored outside version control. Real-case configurations retain the original project paths; the [user guide](docs/USER_GUIDE.md#4-configure-your-own-data) explains how to use local inputs and new output paths.
-
-## Scope and next research
-
-The accepted 0.1.0 scope contains two case-qualified cell routes and one case-qualified spot route. A second complementary spot route is deferred. Broader biological validation and stronger spatial ATAC/protein recovery require further research. Current platform, provenance and runtime limits are collected in [known limitations](docs/KNOWN_LIMITATIONS.md).
-
-The release artifacts are identified in the [release manifest](docs/RELEASE_MANIFEST_0.1.0.json). Public PyPI distribution has not been performed. This repository currently has no project-wide open-source license; third-party method terms remain separate.
+Version 0.1.0 completed internal release acceptance on 2026-11-23. A second complementary spot route is a later research objective. The project has no repository-wide open-source license; the release and third-party method terms are described in the [acceptance report](docs/RELEASE_ACCEPTANCE_0.1.0.md).

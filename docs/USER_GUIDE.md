@@ -1,6 +1,6 @@
 # SpatialMapKit user guide
 
-This guide covers the supported internal workflow for mapping users. It does not establish that a method is biologically accurate. Check [`REQUIREMENTS.md`](REQUIREMENTS.md) and [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) for current release qualification and limitations; only methods marked as eligible for the chosen task may be treated as recommendations.
+This guide takes a new user from the small synthetic examples to a configuration for their own AnnData inputs. It then explains the mapping files and separate evaluation. Start with the [project overview](../README.md), where the biological use case and expected inputs and outputs are introduced. Synthetic examples teach the mechanics; they are not biological evidence. For current research outcomes and case-specific method qualification, read the [research results](RESEARCH_RESULTS.md).
 
 ## 1. Install and inspect
 
@@ -46,7 +46,7 @@ Both tasks fail when reference supply or supported candidate edges are insuffici
 
 ## 3. Try the bundled examples
 
-These examples generate only small synthetic data. They show mechanics and are not biological evidence. Each command requires a new destination directory.
+The examples below create small synthetic H5AD matrices, run the mapper and inspect their output. They teach the data shapes, stable IDs, row alignment and separation between mapping and evaluation. They do not show biological accuracy. Choose a destination that does not already exist.
 
 ### Cell-level mapping and separate identity evaluation
 
@@ -59,7 +59,9 @@ spatialmapkit evaluate NEW_CELL_EXAMPLE/run_pearson/mapping.json \
   --output NEW_CELL_EXAMPLE/identity-evaluation.json
 ```
 
-This demonstration contains six synthetic spatial cells, twelve references and paired RNA/ATAC/protein measurements. Its planted identity truth is valid only for the generated fixture.
+The generator writes `spatial.h5ad` with shape 6 × 20, `reference_rna.h5ad` with shape 12 × 20, and paired `reference_atac.h5ad` and `reference_protein.h5ad` matrices. AnnData stores cells or spatial units in rows and measured features in columns. The unique cell IDs are in `obs_names`; gene IDs are in `var_names`; the six query coordinates are in `obsm["spatial"]`. ATAC and protein use the same twelve reference IDs as RNA but deliberately have their own feature IDs and row orders.
+
+Run the commands in order. `example` generates the inputs and a truth file for the synthetic fixture. `inspect` checks the mapping configuration and resource budget. `run` scores and assigns references and transfers paired rows without reading identity truth. `evaluate` reads the generated truth only after mapping. Every example output path must be new.
 
 ### Spot-capacity mapping and exact capacity check
 
@@ -69,9 +71,68 @@ spatialmapkit inspect NEW_SPOT_EXAMPLE/mapping.json
 spatialmapkit run NEW_SPOT_EXAMPLE/mapping.json
 ```
 
-The fixture has three spots with capacities 2, 0 and 1. The paired ATAC reference is deliberately stored in a different cell order from RNA. Inspect `NEW_SPOT_EXAMPLE/run_cosine/mapping.json`: it should contain exactly three assignments, no assignment to the zero-capacity spot, and no repeated reference ID. `transferred_atac.h5ad` contains the exact original measured rows selected by those stable IDs. The generated capacity values are a contract fixture, not an observed biological estimate; the example intentionally has no identity-truth file.
+The fixture writes three spatial units, eight reference cells, twelve shared RNA genes and a paired seven-peak ATAC matrix. Its capacities are 2, 0 and 1. The zero-capacity spot is absent from assignment rows because no reference cell belongs there. The other two spots receive two and one cells, for three distinct reference IDs total. ATAC rows are deliberately shuffled relative to RNA, so a correct transfer demonstrates why stable cell IDs matter.
+
+### Read the mapping and transferred data
+
+After either run, the output folders contain an assignment and one or more AnnData matrices:
+
+```text
+NEW_CELL_EXAMPLE/
+├── mapping.json
+├── run_pearson/
+│   ├── mapping.json
+│   ├── result.json
+│   ├── selected_reference_rna.h5ad
+│   ├── transferred_atac.h5ad
+│   └── transferred_protein.h5ad
+└── identity-evaluation.json
+```
+
+The top-level `mapping.json` is the input configuration. The run's `mapping.json` is the output assignment table. Each assignment contains `spatial_id`, `reference_id` and `score`. A spatial cell has one row. A spot with capacity above one has one row per assigned reference cell. Scores rank candidate matches under the selected method; they are not probabilities or truth labels. `result.json` reports whether the run completed, how many assignments it made and that mapping did not read identity truth.
+
+The transferred H5AD matrices also contain one row per assignment. `obs["spatial_id"]` tells you where the selected cell was placed; `obs["reference_id"]` identifies the source measurement. When the query includes coordinates in `obsm["spatial"]`, the transferred matrix carries the coordinates for each spatial ID. Features remain in `var_names`. `selected_reference_rna.h5ad` contains the selected RNA rows, and `transferred_atac.h5ad` and `transferred_protein.h5ad` contain paired assay measurements selected by reference ID. The source values are copied from the reference matrices. They are not measurements made at those tissue coordinates.
+
+Read and check an output with the core Python dependencies:
+
+```python
+import json
+import anndata as ad
+import pandas as pd
+
+run = "NEW_SPOT_EXAMPLE/run_cosine"
+mapping = json.load(open(f"{run}/mapping.json", encoding="utf-8"))
+assignments = pd.DataFrame(mapping["assignments"])
+print(assignments[["spatial_id", "reference_id", "score"]])
+
+atac = ad.read_h5ad(f"{run}/transferred_atac.h5ad")
+print(atac.obs[["spatial_id", "reference_id"]])
+print(atac.shape)  # (3 assignments, 7 measured peaks)
+```
+
+For the capacity fixture, verify `len(assignments) == 3`, that there are three unique `reference_id` values, and that `spot:1` is absent. The accepted example run recorded these rows:
+
+| `spatial_id` | `reference_id` | Cosine score |
+|---|---|---:|
+| `spot:0` | `ref:1` | 0.95115 |
+| `spot:0` | `ref:4` | 0.94996 |
+| `spot:2` | `ref:6` | 1.00000 |
+
+These scores are the comparator outputs on the synthetic fixture, not correctness probabilities. The transferred ATAC matrix has three rows and seven peaks, and its values match the selected reference rows exactly by cell and feature ID. For the cell fixture, mapping returns six unique spatial IDs and six unique reference IDs; each paired matrix contains six rows.
+
+The synthetic `identity_truth.json` gives the expected source cell for each generated spatial cell. Passing this truth to `evaluate` demonstrates an identity metric only because the fixture was constructed with known identities. Real experiments may not have cell identity truth. They can still map, then evaluate label agreement or held-out spatial RNA/ATAC/protein measurements when a suitable independent dataset is available. The evaluation target answers which claim a metric supports; it does not change the assignments.
 
 ## 4. Configure your own data
+
+### Prepare the AnnData inputs
+
+The core mapper consumes AnnData `.h5ad` files. In each expression matrix, rows are cells/spatial units, columns are genes, `obs_names` are unique stable cell or spatial IDs, and `var_names` are stable feature IDs. The query needs measured spatial RNA in `X`; the reference needs measured RNA for every candidate cell. The built-in Pearson and cosine comparators match features by exact shared IDs and require at least two shared genes. They do not normalize input counts or invent gene aliases.
+
+If you will transfer ATAC or protein, prepare one H5AD per assay. Each file must cover every candidate reference cell using the same IDs as the reference RNA matrix. The file can store the cells in a different row order. Put spatial coordinates in `spatial.obsm["spatial"]` when the source provides them; mapping carries query coordinates onto the selected reference rows.
+
+For a basic cell task, copy [`cell_unique_template.json`](../examples/user_data/cell_unique_template.json) beside your inputs. Change `spatial`, `reference`, `paired_modalities`, and `output` to paths accessible from that configuration. Remove optional assays you do not have. Set a realistic memory, disk, thread and timeout budget for the machine. Keep the output directory new. For a basic spot task, copy [`spot_capacity_template.json`](../examples/user_data/spot_capacity_template.json) and the adjacent [capacity CSV template](../examples/user_data/capacities_template.csv). Supply one reviewed nonnegative integer per spot and identify the dataset, slice and split. The selected capacity column is `cell_count`; `capacity_source` records where the count came from. The project does not treat RNA totals as observed cell counts or allow benchmark truth as production input.
+
+Example configurations require local data. The committed M068 and DBiT-Plus configurations retain project data-root paths, so replace their source and output paths before use. They do not download the data. For a vendor-native platform export, import and audit it first using the matching example under [`examples/platforms/`](../examples/platforms/) and the exact version/layer scope in the [platform matrix](PLATFORM_SUPPORT_MATRIX.md). Importing a file alone does not establish that it is scientifically eligible for a mapping task.
 
 ### Real cell-level example: M068 animal-12
 
