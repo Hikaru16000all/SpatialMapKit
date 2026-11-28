@@ -111,6 +111,20 @@ spatialmapkit job-status jobs/visium-brain-section-1-cellpose-sam-v1
 
 The config selects OME channel 0 by the metadata name `DAPI`, retains full-resolution pixels, and pins Cellpose 4.2.1 with `cpsam_v2` weights from model revision [`b415529`](https://huggingface.co/mouseland/cellpose-sam/commit/b415529). First use downloads the model into that job's `model_assets/`; the weights are not bundled in the project package or repository. The [Hugging Face model repository](https://huggingface.co/mouseland/cellpose-sam) labels the weights BSD-3-Clause, while the [upstream Cellpose project](https://github.com/MouseLand/cellpose) notes its models were trained on CC-BY-NC data; review both terms for the intended use and cite [Cellpose-SAM](https://doi.org/10.1101/2025.04.28.651001). `device: auto` selects CUDA when PyTorch reports it available and otherwise uses CPU; set `cpu` or `cuda` explicitly to control that choice. Inspect the measured peak RAM and duration in the job record before choosing budgets for another image. Segmented nuclei are an image-derived capacity proxy, not cell identity truth. After successful segmentation, use `result.json`'s `labels` file with `estimate-visium-capacity` above.
 
+### Run a resource-bounded CytoSPACE spot mapping
+
+The registered `cytospace_score_graph` operation runs the pinned CytoSPACE score-graph producer and SpatialMapKit decoder under one detached process-tree memory, disk and wall-time supervisor. It runs the producer before the decoder, retains both logs, and records the source score graph and final mapping. The spatial H5AD must have stable feature IDs on the same axis as the reference; prepare it with `feature_link_prepare` when needed. The example config assumes the repository's existing CytoSPACE 1.1.0 environment; change `cytospace_python` to that environment's Python executable and edit the three input paths when using another dataset.
+
+```bash
+spatialmapkit inspect-operation examples/method_plugin/cytospace_mapping.example.json \
+  --operation cytospace_score_graph
+spatialmapkit submit examples/method_plugin/cytospace_mapping.example.json \
+  --operation cytospace_score_graph --job-directory jobs/brain-section-1-cytospace
+spatialmapkit job-status jobs/brain-section-1-cytospace
+```
+
+The example reserves 200 GiB memory and 64 GiB disk, permits four CPU threads, and stops after 24 hours. The static estimate is checked against the live available-memory reserve before submission; the supervisor then samples the entire Python/R process tree and terminates it if it exceeds the declared RSS budget. Increase a budget only after checking the host's current `MemAvailable` and other active jobs. The 73,347-cell Section 1 example currently estimates about 183 GiB memory and 54 GiB temporary storage; those estimates are not measured peaks. Completed output is under `outputs/brain_section_1_cytospace/producer/`; inspect its `producer_result.json`, `mapping.json`, `resource_usage.json` and source-linked RNA output before interpreting assignments.
+
 ### Read the mapping and transferred data
 
 After either run, the output folders contain an assignment and one or more AnnData matrices:

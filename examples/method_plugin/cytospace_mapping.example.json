@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "spatial": "../../data/visium_dapi_mouse_brain_section_1/spatial_feature_link/spatial.h5ad",
+  "reference": "../../data/visium_dapi_mouse_brain_section_1/reference.h5ad",
+  "capacity_file": "../../data/visium_dapi_mouse_brain_section_1/capacities.csv",
+  "capacity_dataset_id": "tenx_mouse_brain_section_1",
+  "capacity_slice_id": "coronal_section_1",
+  "capacity_split_id": "all_in_tissue",
+  "reference_cell_type": "subclass_label",
+  "cytospace_python": "../../runtime/cytospace-miniforge/bin/python3.9",
+  "plugin_script": "run_cytospace_score_graph.py",
+  "output_root": "../../outputs/brain_section_1_cytospace/producer",
+  "output": "../../outputs/brain_section_1_cytospace",
+  "fraction_estimator_timeout_seconds": 14400,
+  "mapping_timeout_seconds": 7200,
+  "seed": 1,
+  "distance_metric": "Pearson_correlation",
+  "budget": {
+    "memory_gib": 200,
+    "disk_gib": 64,
+    "threads": 4,
+    "timeout_seconds": 86400,
+    "max_output_gib": 64
+  }
+}

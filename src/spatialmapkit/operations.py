@@ -9,10 +9,13 @@ OPERATIONS = ("mapping", "platform_import", "reconstruction", "segmentation", "s
               "benchmark_run", "benchmark_evaluation", "modality_comparison", "feature_link_prepare", "slidetags_split_prepare", "grid_tsv_stage", "grid_tsv_audit", "paired_reference_prepare", "paired_reference_audit", "paired_cohort_prepare", "paired_cohort_audit", "paired_spatial_subquery_prepare", "paired_assignment_transfer", "random_unique_control", "random_null_evaluation", "spatial_protein_pattern_evaluation",
               "paired_assay_holdout_prepare",
               "multiome_reference_prepare", "spatial_atac_truth_prepare", "dbitplus_prepare",
-              "spot_rna_holdout_prepare", "spatial_feature_holdout_prepare")
+              "spot_rna_holdout_prepare", "spatial_feature_holdout_prepare", "cytospace_score_graph")
 
 
 def operation_api(kind):
+    if kind == "cytospace_score_graph":
+        from .cytospace_producer import load_cytospace_producer_config, inspect_cytospace_producer
+        return load_cytospace_producer_config, inspect_cytospace_producer, "spatialmapkit.cytospace_score_graph_worker"
     if kind == "grid_tsv_audit":
         from .grid_tsv_audit import load_grid_audit_config, inspect_grid_audit
         return load_grid_audit_config, inspect_grid_audit, "spatialmapkit.grid_tsv_audit_worker"
@@ -193,6 +196,9 @@ def declared_paths(kind, config):
         return declared_benchmark_paths(kind, config)
     if kind == "feature_link_prepare":
         return [config[key] for key in ("source", "reference", "output")]
+    if kind == "cytospace_score_graph":
+        return [config[key] for key in ("spatial", "reference", "capacity_file", "cytospace_python",
+            "plugin_script", "output_root", "output")]
     if kind == "multiome_reference_prepare":
         return [config[key] for key in ("source", "output")]
     if kind == "spatial_atac_truth_prepare":
