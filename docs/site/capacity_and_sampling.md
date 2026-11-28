@@ -21,7 +21,7 @@ Notebook 需要以下文件：
 
 在 Windows PowerShell 中，可从 10x 官方发布地址下载 filtered matrix、spatial 文件和完整 DAPI TIFF。再从 CELLxGENE 下载参考 H5AD。全分辨率 TIFF 约 3.53 GB，参考 H5AD 约 2.16 GB；另为解压和分割输出预留空间。若你已经有 `source/` 中的图像和 Space Ranger 文件，可跳过对应下载命令。
 
-CytoSPACE 的 Python 与 R 估计器使用同一官方 v1.1.0 环境。建议在 Linux/WSL2 从仓库根目录创建：
+CytoSPACE 的 Python 与 R 估计器使用同一个隔离环境。该环境基于官方 v1.1.0 锁，但将已无法从 PyPI 获取的 OR-Tools `9.2.9972` 替换为已验证可导入 `ortools.graph.pywrapgraph` 的 `9.3.10497`。映射使用 `lap_CSPR`，因此结果须标为依赖适配版；导入检查不等于求解器结果等价或方法资格。具体依据见 [CytoSPACE 运行环境说明](cytospace_runtime.md)。建议在 Linux/WSL2 从仓库根目录创建：
 
 ```bash
 export CONDA_PKGS_DIRS="$PWD/runtime/conda-pkgs"

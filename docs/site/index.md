@@ -19,6 +19,7 @@ SpatialMapKit 把空间 RNA、单细胞参考和配对测量接成一条可追�
 install
 run_first_analysis
 capacity_and_sampling
+cytospace_runtime
 first_real_slice
 heldout_rna_evaluation
 interpret_results

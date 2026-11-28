@@ -1,5 +1,8 @@
 # Based on the official CytoSPACE v1.1.0 environment.yml, with the official
 # release archive installed in the same environment for a reproducible R/Python runtime.
+# OR-Tools 9.2.9972 is no longer available from PyPI; 9.3.10497 is the tested
+# compatible version that still provides ortools.graph.pywrapgraph. See the
+# runtime adaptation record before interpreting lap_CSPR results.
 # Upstream: https://github.com/digitalcytometry/cytospace/tree/v1.1.0
 channels:
   - conda-forge
@@ -21,6 +24,6 @@ dependencies:
   - r-argparse=2.1.6
   - bioconductor-glmgampoi
   - pip:
-      - ortools==9.2.9972
+      - ortools==9.3.10497
       - scanpy==1.9.6
       - https://github.com/digitalcytometry/cytospace/archive/6dfc9bd37d8c52697d86d4affd144a427619c81a.zip
