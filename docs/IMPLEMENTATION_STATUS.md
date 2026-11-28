@@ -14,6 +14,7 @@ The user's completion scope now extends beyond the internal 0.1.0 acceptance sco
 - The notebook points to the complete 73,347-cell reference H5AD, not the historical downselected pool. Its adjacent profile manifest is internally inconsistent: it declares `selection_policy=complete_unselected` and also `truth_n_used_for_pool_selection=true`. Do not cite the derived pool as truth-independent until its selection provenance is reconciled.
 - Added two Furo notebooks: a real-slice capacity/mapping/measurement-tracing tutorial and a held-out RNA recovery workflow. The capacity calculation, ID alignment and local mask/spot-circle view ran on the real input. The complete CytoSPACE mapping and held-out evaluation have not run.
 - `spot_rna_holdout_prepare` can now preserve one explicitly requested reference cell-type annotation, such as `subclass_label`, while keeping other reference annotations and all spatial annotations out of the split outputs. This lets CytoSPACE use type labels for rare-type resampling without copying unrelated metadata.
+- The holdout preparation path now preserves finite nonnegative normalized RNA values instead of imposing an integer-count rule on all methods. scVI's raw-count requirement remains method-specific. The focused holdout suite passes with a fractional-value round-trip case.
 
 ### Current execution limits
 

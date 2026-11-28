@@ -175,9 +175,8 @@ def prepare_spot_rna_holdout(config):
             if selected_data.shape != (len(row_ids), len(feature_ids)):
                 raise ContractError(f"selected matrix dimensions disagree for {role}")
             matrix = sparse.csr_matrix(selected_data.X)
-            if (not np.isfinite(matrix.data).all() or (matrix.data < 0).any()
-                    or not np.equal(matrix.data, np.floor(matrix.data)).all()):
-                raise ContractError(f"{role} values must be finite nonnegative integers")
+            if not np.isfinite(matrix.data).all() or (matrix.data < 0).any():
+                raise ContractError(f"{role} values must be finite and nonnegative")
             if spatial_query and (matrix.sum(axis=1).A1 <= 0).any():
                 raise ContractError("at least one complete spatial query spot has zero counts on matching features")
             obs = pd.DataFrame(index=pd.Index(row_ids, name="spot_id" if spatial_query else "reference_id"))

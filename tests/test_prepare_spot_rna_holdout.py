@@ -91,6 +91,28 @@ def test_spot_rna_holdout_rejects_reference_dependent_capacity_source(tmp_path):
     assert not (tmp_path / "prepared").exists()
 
 
+def test_spot_rna_holdout_preserves_nonnegative_normalized_values(tmp_path):
+    config_path, spatial, reference = _fixture(tmp_path)
+    spatial.X = sparse.csr_matrix(spatial.X.toarray().astype(float) / 17.0)
+    reference.X = sparse.csr_matrix(reference.X.toarray().astype(float) / 19.0)
+    spatial.write_h5ad(tmp_path / "spatial.h5ad")
+    reference.write_h5ad(tmp_path / "reference.h5ad")
+
+    manifest = prepare(load_config(config_path))
+    query = ad.read_h5ad(manifest["files"]["spatial"], backed="r")
+    reference_train = ad.read_h5ad(manifest["files"]["reference"], backed="r")
+    try:
+        assert query.X.to_memory().data.dtype.kind == "f"
+        assert reference_train.X.to_memory().data.dtype.kind == "f"
+        np.testing.assert_array_equal(query.X.to_memory().toarray(),
+                                      spatial[:, manifest["matching_features"]].X.toarray())
+        np.testing.assert_array_equal(reference_train.X.to_memory().toarray(),
+                                      reference[:, manifest["matching_features"]].X.toarray())
+    finally:
+        query.file.close()
+        reference_train.file.close()
+
+
 def test_spot_rna_holdout_preserves_only_declared_reference_cell_type(tmp_path):
     config_path, _, reference = _fixture(tmp_path, reference_cell_type_column="secret_cell_type")
     manifest = prepare(load_config(config_path))
