@@ -23,6 +23,10 @@ The user's completion scope now extends beyond the internal 0.1.0 acceptance sco
 - The remote CytoSPACE environment exists. The latest gs150 sample showed 429,227,284 kB `MemAvailable` and several concurrent R sessions above 49 GiB RSS each. No new mapping job was launched because a safe aggregate budget for a new full-slice task was not established. Existing jobs were not touched.
 - The Cellpose-SAM run and capacity table are not a CytoSPACE mapping/evaluation. Full-slice assignment, source-measurement transfer audit, held-out RNA score and controls remain open.
 
+### Refreshed shared-host gate — 2026-11-28 15:04 UTC
+
+gs150 reported `MemAvailable=421,374,104 kB`, so the 75% aggregate ceiling was about 301 GiB. The 12 largest resident processes alone summed to about 538 GiB RSS. No full-slice mapping or holdout-preparation job was launched; existing jobs were left untouched. This sample supersedes the earlier 429,227,284 kB reading. Recheck `MemAvailable` and active process RSS before each future batch.
+
 ### Remaining completion order
 
 1. Run the full Section 1 holdout preparation and CytoSPACE mapping on a resource-approved host; preserve the capacity sidecar, producer record, mapping record and transfer audit.
