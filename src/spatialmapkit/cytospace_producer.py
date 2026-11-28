@@ -15,7 +15,7 @@ from .workflow import code_identity, write_json
 _FIELDS = {
     "schema_version", "spatial", "reference", "capacity_file", "capacity_dataset_id",
     "capacity_slice_id", "capacity_split_id", "reference_cell_type", "cytospace_python",
-    "plugin_script", "output_root", "output", "fraction_estimator_timeout_seconds",
+    "plugin_script", "r_library_preload", "output_root", "output", "fraction_estimator_timeout_seconds",
     "mapping_timeout_seconds", "seed", "distance_metric", "budget",
 }
 
@@ -32,6 +32,9 @@ def load_cytospace_producer_config(path):
     for key in ("spatial", "reference", "capacity_file", "cytospace_python", "plugin_script", "output_root", "output"):
         value = Path(config[key])
         config[key] = str((source.parent / value).resolve() if not value.is_absolute() else value.resolve())
+    if config["r_library_preload"] is not None:
+        value = Path(config["r_library_preload"])
+        config["r_library_preload"] = str((source.parent / value).resolve() if not value.is_absolute() else value.resolve())
     try:
         config["budget"] = Budget(**config["budget"]).__dict__
     except (TypeError, ValueError) as exc:
@@ -62,7 +65,9 @@ def _h5ad_working_bytes(path):
 
 
 def inspect_cytospace_producer(config):
-    inputs = ("spatial", "reference", "capacity_file", "cytospace_python", "plugin_script")
+    inputs = ["spatial", "reference", "capacity_file", "cytospace_python", "plugin_script"]
+    if config["r_library_preload"] is not None:
+        inputs.append("r_library_preload")
     missing = [key for key in inputs if not Path(config[key]).is_file()]
     if missing:
         raise ContractError(f"CytoSPACE producer inputs are missing: {missing}")
@@ -147,9 +152,12 @@ def run_cytospace_producer(config):
         "--mapping-timeout-seconds", str(config["mapping_timeout_seconds"]),
         "--seed", str(config["seed"]), "--distance-metric", config["distance_metric"]]
     log = output / "producer.log"
+    producer_env = os.environ.copy()
+    if config["r_library_preload"] is not None:
+        producer_env["CYTOSPACE_R_LIBRARY_PRELOAD"] = config["r_library_preload"]
     with log.open("x", encoding="utf-8") as stream:
         completed = subprocess.run(args, stdout=stream, stderr=subprocess.STDOUT,
-            env=os.environ.copy(), check=False)
+            env=producer_env, check=False)
     if completed.returncode:
         write_json(output / "failure.json", {"returncode": completed.returncode,
             "reason": "pinned CytoSPACE producer exited unsuccessfully", "log": str(log)})

@@ -113,7 +113,7 @@ The config selects OME channel 0 by the metadata name `DAPI`, retains full-resol
 
 ### Run a resource-bounded CytoSPACE spot mapping
 
-The registered `cytospace_score_graph` operation runs the pinned CytoSPACE score-graph producer and SpatialMapKit decoder under one detached process-tree memory, disk and wall-time supervisor. It runs the producer before the decoder, retains both logs, and records the source score graph and final mapping. The spatial H5AD must have stable feature IDs on the same axis as the reference; prepare it with `feature_link_prepare` when needed. The example config assumes the repository's existing CytoSPACE 1.1.0 environment; change `cytospace_python` to that environment's Python executable and edit the three input paths when using another dataset.
+The registered `cytospace_score_graph` operation runs the pinned CytoSPACE score-graph producer and SpatialMapKit decoder under one detached process-tree memory, disk and wall-time supervisor. It runs the producer before the decoder, retains both logs, and records the source score graph and final mapping. The spatial H5AD must have stable feature IDs on the same axis as the reference; prepare it with `feature_link_prepare` when needed. The example config assumes the repository's existing CytoSPACE 1.1.0 environment; change `cytospace_python` to that environment's Python executable and edit the three input paths when using another dataset. If that environment needs a C++ runtime preload for R, set `r_library_preload`; the adapter applies it to its Rscript calls only.
 
 ```bash
 spatialmapkit inspect-operation examples/method_plugin/cytospace_mapping.example.json \

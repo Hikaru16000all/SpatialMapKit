@@ -8,6 +8,7 @@ import argparse
 import gc
 from importlib.metadata import distribution, version
 import json
+import os
 import platform
 from pathlib import Path
 import shutil
@@ -190,8 +191,13 @@ def run_official_fraction_estimator(input_dir, *, downsampling, timeout_seconds)
     rscript = shutil.which("Rscript")
     if rscript is None:
         raise ValueError("Rscript is unavailable in the pinned CytoSPACE environment")
+    env = os.environ.copy()
+    preload = os.environ.get("CYTOSPACE_R_LIBRARY_PRELOAD")
+    if preload:
+        env["LD_PRELOAD"] = os.pathsep.join(
+            value for value in (preload, env.get("LD_PRELOAD", "")) if value)
     runtime = subprocess.run([rscript, "--version"], check=True, timeout=30,
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, env=env)
     runtime_version = (runtime.stdout or runtime.stderr).strip()
     output = input_dir / "spatialmapkit_Seurat_weights.txt"
     command = [rscript, str(estimator),
@@ -201,7 +207,7 @@ def run_official_fraction_estimator(input_dir, *, downsampling, timeout_seconds)
         "--outdir", str(input_dir), "--prefix", "spatialmapkit_"]
     if downsampling == "disabled":
         command.append("--disable-fraction-downsampling")
-    subprocess.run(command, check=True, timeout=timeout_seconds)
+    subprocess.run(command, check=True, timeout=timeout_seconds, env=env)
     if not output.is_file():
         raise ValueError("official CytoSPACE estimator completed without Seurat_weights.txt")
     return output, runtime_version

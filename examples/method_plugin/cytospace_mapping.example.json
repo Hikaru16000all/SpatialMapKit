@@ -9,6 +9,7 @@
   "reference_cell_type": "subclass_label",
   "cytospace_python": "../../runtime/cytospace-miniforge/bin/python3.9",
   "plugin_script": "run_cytospace_score_graph.py",
+  "r_library_preload": null,
   "output_root": "../../outputs/brain_section_1_cytospace/producer",
   "output": "../../outputs/brain_section_1_cytospace",
   "fraction_estimator_timeout_seconds": 14400,

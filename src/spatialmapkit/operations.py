@@ -198,7 +198,7 @@ def declared_paths(kind, config):
         return [config[key] for key in ("source", "reference", "output")]
     if kind == "cytospace_score_graph":
         return [config[key] for key in ("spatial", "reference", "capacity_file", "cytospace_python",
-            "plugin_script", "output_root", "output")]
+            "plugin_script", "output_root", "output", "r_library_preload") if config[key] is not None]
     if kind == "multiome_reference_prepare":
         return [config[key] for key in ("source", "output")]
     if kind == "spatial_atac_truth_prepare":
