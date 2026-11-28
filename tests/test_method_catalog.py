@@ -121,10 +121,11 @@ def test_cytospace_prototype_is_discoverable_without_implied_qualification():
     assert cytospace["can_execute_from_core_config"] is False
     assert cytospace["recommended"] is False
     assert cytospace["source_commit"] == "6dfc9bd37d8c52697d86d4affd144a427619c81a"
-    assert cytospace["environment_lock"] is None
+    assert cytospace["environment_lock"] == "environments/cytospace-v1.1.0.yml"
     assert cytospace["resource_evidence"] is None
-    assert cytospace["evidence_level"] == "local_adapter_contract_tests_only"
-    assert "first supervised integration is in progress" in cytospace["runtime_status"]
+    assert cytospace["evidence_level"] == "adapter_contract_tests_and_python_import_compatibility_only"
+    assert "Seurat runtime installation and full upstream integration remain unverified" in cytospace["runtime_status"]
+    assert "combined Seurat R runtime has not been installed" in " ".join(cytospace["limitations"])
     assert "reuses observed source cells only when requested instances exceed the available cells" in " ".join(cytospace["limitations"])
     assert "rejects duplicate selected references" not in " ".join(cytospace["limitations"])
     assert "nonprofit organization" in cytospace["license"]

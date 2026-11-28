@@ -7,6 +7,46 @@ on:
   workflow_dispatch:
 
 jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --upgrade pip build
+      - run: python -m build
+      - name: Verify release artifacts and packaged CytoSPACE tutorial assets
+        run: |
+          python - <<'PY'
+          import pathlib
+          import tarfile
+
+          wheel = next(pathlib.Path("dist").glob("*.whl"))
+          sdist = next(pathlib.Path("dist").glob("*.tar.gz"))
+          with tarfile.open(sdist) as archive:
+              members = archive.getnames()
+          required = (
+              "environments/cytospace-v1.1.0.yml",
+              "docs/CYTOSPACE_RUNTIME_ADAPTATION.md",
+              "docs/site/cytospace_runtime.md",
+              "docs/site/first_real_slice.ipynb",
+          )
+          missing = [item for item in required if not any(name.endswith(item) for name in members)]
+          if missing:
+              raise SystemExit(f"sdist is missing required tutorial assets: {missing}")
+          print(f"wheel={wheel.name}; sdist={sdist.name}; required sdist assets present")
+          PY
+      - name: Test installed wheel CLI
+        run: |
+          python -m pip install dist/*.whl
+          python -m spatialmapkit methods
+      - name: Test installed source distribution CLI
+        run: |
+          python -m pip install --force-reinstall --no-deps dist/*.tar.gz
+          python -m spatialmapkit methods
+
   core:
     strategy:
       fail-fast: false
