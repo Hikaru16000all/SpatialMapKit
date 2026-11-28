@@ -1,6 +1,6 @@
 # SpatialMapKit known limitations
 
-Status: internal 0.1.0 release limits, updated 2026-11-23. The approved scope revision defers a second complementary spot route beyond 0.1.0; scientific results and method qualifications are unchanged. This report records the bounded evidence and limitations delivered with the internal release.
+Status: internal 0.1.0 release accepted on 2026-11-23; status wording reconciled on 2026-11-28. The approved scope revision defers a second complementary spot route beyond 0.1.0; scientific results and method qualifications are unchanged. The [release acceptance report](RELEASE_ACCEPTANCE_0.1.0.md) records the completed package checks.
 
 ## Scientific interpretation
 
@@ -25,9 +25,9 @@ Status: internal 0.1.0 release limits, updated 2026-11-23. The approved scope re
 ## Interface and release limits
 
 - Package-level CLI, Python and MCP checks cover pinned engineering environments and bounded workflows. The active Codex desktop session previously served stale dynamic method and platform catalogs. Fresh-session catalog refresh and Skill discovery remain unverified. See [Codex host setup](CODEX_HOST_SETUP.md) and the [SpatialMapKit Skill](../skills/spatialmapkit/SKILL.md).
-- Synthetic examples establish interface behavior, not biological eligibility. The user guide now documents a real M068 cell-level flow and a source-capacity DBiT-Plus spot case, but a clean end-to-end workflow on a fully admitted real dataset remains outstanding. The external Tangram developer example proves score-graph integration and evaluator separation, not biological method validity.
+- Synthetic examples establish interface behavior. A clean WSL2 M068 cell workflow is recorded in the user guide; final 0.1.0 package checks reused existing M068 and DBiT-Plus mappings for evaluation and the Celloc original-value audit. Those final checks did not rerun biological mapping producers. The packaged external score-graph example verifies developer integration and evaluator separation; biological method qualification comes from the separate frozen studies.
 - The internal 0.1.0 release does not include a second complementary spot route. Public distribution remains outside scope.
 
 ## Acceptance boundary
 
-Users should consult the task-specific guides and source evidence before interpreting a result. A technical pass supports only the operation and input domain it verified. Release acceptance remains open until every 0.1.0 requirement in [requirements](REQUIREMENTS.md) has current supporting evidence.
+Internal 0.1.0 acceptance is complete under the revised [requirements](REQUIREMENTS.md). The task-specific qualifications and remaining scientific limits above continue to apply. See the [release report](RELEASE_ACCEPTANCE_0.1.0.md) for the accepted scope and the [research results](RESEARCH_RESULTS.md) for the measured outcomes.

@@ -20,4 +20,4 @@ Every status in this table concerns input preservation for its named example. It
 - Exact source preservation does not establish biological quality, physical calibration, image registration or segmentation accuracy.
 - The package must keep a platform/version/layer combination experimental or unsupported until the corresponding evidence is recorded here and in `PLATFORM_INGESTION.md`.
 
-Detailed evidence, source paths, audit scope and limitations are in [PLATFORM_INGESTION.md](PLATFORM_INGESTION.md). Overall release acceptance remains incomplete in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+Detailed evidence, source paths, audit scope and limitations are in [PLATFORM_INGESTION.md](PLATFORM_INGESTION.md). Internal 0.1.0 release acceptance was completed on 2026-11-23; see [RELEASE_ACCEPTANCE_0.1.0.md](RELEASE_ACCEPTANCE_0.1.0.md). That decision does not broaden the platform/version/layer qualifications above.

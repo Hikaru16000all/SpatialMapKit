@@ -29,6 +29,8 @@ eSpatial 作者教程说明其 RDS 对象从 SCP2176 下载，并把 `exp.mat` �
 
 ## 对项目状态和用户界面的影响
 
-`METHOD_SELECTION.md` 中较早的“实验路线/不具资格”表述表示缺少最终路线裁决，现由本文的场景限定资格取代。方法全局状态仍标记为适配方法，`recommended_best` 仍为 false；方法目录只把 `cell_unique` 的资格标为 `qualified_case_specific`，spot 资格不变。项目仍未完成，因为 `spot_capacity` 尚无两条互补合格路线，蛋白实测门槛及其他发行门槛也仍须逐项关闭。
+`METHOD_SELECTION.md` 中较早的“实验路线/不具资格”表述表示缺少最终路线裁决，现由本文的场景限定资格取代。方法全局状态仍标记为适配方法，`recommended_best` 仍为 false；本次裁决只把 `cell_unique` 的资格标为 `qualified_case_specific`。
+
+2026-11-28 更新项目状态：内部 0.1.0 已于 2026-11-23 按用户批准的调整范围完成验收，包含上述两条 cell 路线及 DBiT-Plus 上改编 Celloc 的一条 spot 路线，第二条互补 spot 路线延期。蛋白案例保留未检出显著关联的实测结果。详见[发行验收报告](RELEASE_ACCEPTANCE_0.1.0.md)；此状态更新不改变本文的科学资格、分数或阈值。
 
 证据位置：`M068_ANIMAL12_TANGRAM_FEATURE_HOLDOUT_RESULTS_20261117.md`、`M068_TANGRAM_FEATURE_HOLDOUT_DESIGN_20261117.md`、`SCVI_LATENT_ADAPTATION.md`、`SLIDETAGS_EVALUATION_DESIGN.md` 和 `/data/linzishu/spatialmapkit/outputs/` 中对应的冻结运行、转移审计及空分布报告。
