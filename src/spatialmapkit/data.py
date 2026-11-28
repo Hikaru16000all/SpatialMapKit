@@ -1,5 +1,6 @@
 """ID-safe observed-data loading and paired measured-modality transfer."""
 from pathlib import Path
+import json
 
 import anndata as ad
 import h5py
@@ -131,7 +132,12 @@ def transfer_paired(result, modality, *, modality_name, paired_reference_ids=Non
     selected.uns["spatialmapkit_transfer"] = {"modality": modality_name,
         "value_semantics": "selected_original_measurements", "generated_values": False,
         "task": result.task, "expected_spatial_ids": spatial_units}
-    selected.uns["spatialmapkit_assignment"] = dict(result.provenance)
+    assignment_provenance = dict(result.provenance)
+    if isinstance(assignment_provenance.get("native_score_manifest"), dict):
+        # H5AD cannot serialize the manifest's list of structured instance records.
+        assignment_provenance["native_score_manifest"] = json.dumps(
+            assignment_provenance["native_score_manifest"], ensure_ascii=False, allow_nan=False)
+    selected.uns["spatialmapkit_assignment"] = assignment_provenance
     if "feature_holdout" in result.provenance:
         selected.uns["spatialmapkit_transfer"]["feature_holdout"] = result.provenance["feature_holdout"]
     feature_split = modality.uns.get("spatialmapkit_feature_split")

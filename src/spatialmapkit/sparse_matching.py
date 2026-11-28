@@ -1,5 +1,6 @@
 """Exact matching over supplied sparse edges; no top-k pruning is performed."""
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import min_weight_full_bipartite_matching
 
@@ -136,10 +137,22 @@ def assign_sparse_spots(row_indices, column_indices, scores, spatial_ids, refere
 
     graph = csr_matrix((expanded_scores, expanded_columns, indptr),
                        shape=(total, len(references)), copy=False)
-    try:
-        selected_rows, selected_columns = min_weight_full_bipartite_matching(graph, maximize=True)
-    except ValueError as exc:
-        raise InfeasibleMapping("sparse candidate graph has no complete unique matching") from exc
+    if total <= 256 and len(references) <= 256:
+        # SciPy's sparse solver can stall on small repeated-row capacity graphs.
+        # This bounded exact dense path preserves support and avoids that failure.
+        objective = np.full((total, len(references)), -np.inf, dtype=np.float64)
+        for slot in range(total):
+            start, stop = int(indptr[slot]), int(indptr[slot + 1])
+            objective[slot, expanded_columns[start:stop]] = expanded_scores[start:stop]
+        try:
+            selected_rows, selected_columns = linear_sum_assignment(objective, maximize=True)
+        except ValueError as exc:
+            raise InfeasibleMapping("sparse candidate graph has no complete unique matching") from exc
+    else:
+        try:
+            selected_rows, selected_columns = min_weight_full_bipartite_matching(graph, maximize=True)
+        except ValueError as exc:
+            raise InfeasibleMapping("sparse candidate graph has no complete unique matching") from exc
     if len(selected_rows) != total:
         raise InfeasibleMapping("sparse candidate graph lacks full coverage")
     selected_order = np.argsort(selected_rows)

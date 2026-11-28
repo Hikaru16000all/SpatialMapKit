@@ -179,18 +179,41 @@ class CytoSpacePluginContractTests(unittest.TestCase):
 
             with np.load(root / "edges.npz", allow_pickle=False) as graph:
                 self.assertEqual(graph["row_indices"].tolist(), [0, 0, 2, 2])
-                self.assertEqual(graph["column_indices"].tolist(), [2, 0, 2, 0])
+                self.assertEqual(graph["column_indices"].tolist(), [0, 1, 0, 1])
                 np.testing.assert_array_equal(graph["scores"], [-0.2, 0.4, -1.0, -0.1])
             edge_rows, edge_columns, edge_scores, manifest = read_score_graph(
                 root, ["s1", "s0", "s2"], ["r1", "r2", "r3", "r4"],
                 expected_feature_ids=["g1", "g2"])
             self.assertEqual(edge_rows.tolist(), [0, 0, 2, 2])
-            self.assertEqual(edge_columns.tolist(), [2, 0, 2, 0])
+            self.assertEqual(edge_columns.tolist(), [0, 1, 0, 1])
             np.testing.assert_array_equal(edge_scores, [-0.2, 0.4, -1.0, -0.1])
             self.assertEqual(manifest["capacities"], {"s1": 2, "s0": 0, "s2": 1})
             with np.load(root / "cytospace_native_costs.npz", allow_pickle=False) as native:
                 np.testing.assert_array_equal(native["native_costs"], costs)
                 self.assertEqual(native["sampled_reference_ids"].tolist(), ["r3", "r1"])
+
+    def test_graph_writer_keeps_replacement_draws_on_distinct_instance_columns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "score_graph"
+            capacities = np.asarray([1, 1])
+            locations = np.asarray([0, 1])
+            costs = np.asarray([[0.2, 0.1], [0.4, 0.3]])
+            rows, _, scores = collapse_capacity_rows(costs, locations, capacities)
+            write_graph(root, rows=rows, scores=scores,
+                spatial_ids=["s1", "s2"], reference_ids=["r1", "r2"],
+                sampled_ids=["CELL_r1", "CELL_r1"], features=["g1", "g2"],
+                native_costs=costs, location_repeat=locations, capacities=capacities,
+                capacity_provenance={"capacity_source": "user", "dataset_id": "D1",
+                    "slice_id": "S1", "split_id": "train"},
+                method_parameters={"score_semantics": "similarity", "capacity_source": "user"},
+                environment={"packages": {"cytospace": "1.1.0"}})
+
+            with np.load(root / "edges.npz", allow_pickle=False) as graph:
+                self.assertEqual(graph["column_indices"].tolist(), [0, 1, 0, 1])
+            manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual([item["reference_id"] for item in manifest["sampled_reference_instances"]],
+                             ["r1", "r1"])
+            self.assertEqual(manifest["sampled_reference_replacement_count"], 1)
 
     def test_mapping_config_preserves_capacity_selectors_and_separate_decoder(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -236,7 +259,7 @@ class CytoSpacePluginContractTests(unittest.TestCase):
         module.calculate_cost = original_cost
         module.sample_single_cells = original_sampler
 
-    def test_capture_wrapper_rejects_repeated_source_cells(self):
+    def test_capture_wrapper_preserves_repeated_source_cells_as_draws(self):
         sampled = pd.DataFrame([[1.0, 2.0]], columns=["CELL_ref-1", "CELL_ref-1"])
         module = SimpleNamespace(
             calculate_cost=lambda *args, **kwargs: (np.asarray([[0.0]]), np.asarray([0])),
@@ -244,9 +267,8 @@ class CytoSpacePluginContractTests(unittest.TestCase):
         )
         captured, _, _ = capture_upstream(module)
 
-        with self.assertRaisesRegex(ValueError, "duplicate IDs"):
-            module.sample_single_cells("input")
-        self.assertEqual(captured["cost_calls"], [])
+        self.assertIs(module.sample_single_cells("input"), sampled)
+        self.assertEqual(captured["sampled_ids"], ["CELL_ref-1", "CELL_ref-1"])
 
     def test_capacity_csv_reorders_exact_axis_and_rejects_incomplete_or_truth_source(self):
         with tempfile.TemporaryDirectory() as directory:

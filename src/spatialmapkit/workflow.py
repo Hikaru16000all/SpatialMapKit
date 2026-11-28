@@ -14,7 +14,7 @@ import numpy as np
 from . import __version__
 from .data import common_expression, matrix_shape, matrix_storage, read_matrix, transfer_paired
 from .errors import ContractError, InfeasibleMapping
-from .matching import assign_cells, assign_spots, validate_capacity_source
+from .matching import MappingResult, assign_cells, assign_spots, validate_capacity_source
 from .methods import correlation_scores, require_candidate_rows
 from .resources import Budget, estimate_dense, preflight
 
@@ -204,8 +204,20 @@ def inspect_run(config):
         if capacities.shape != (ns,) or capacities.dtype.kind not in "iu" or (capacities < 0).any():
             raise ContractError("spot capacities must be aligned nonnegative integers")
         slots = sum(int(x) for x in capacities)
-    if (slots if slots is not None else ns) > nr:
-        raise ContractError("not enough distinct reference cells for complete mapping")
+    candidate_count = nr
+    sampled_instances = None
+    if config["method"] == "native_score_graph":
+        try:
+            graph_metadata = json.loads((Path(config["score_graph"]) / "manifest.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ContractError("cannot read native score graph manifest") from exc
+        sampled_instances = graph_metadata.get("sampled_reference_instances")
+        if sampled_instances is not None:
+            if config["task"] != "spot_capacity" or graph_metadata.get("method_id") != "CytoSPACE":
+                raise ContractError("reference replacement instances are only supported for CytoSPACE spot-capacity mapping")
+            candidate_count = len(sampled_instances) if isinstance(sampled_instances, list) else 0
+    if (slots if slots is not None else ns) > candidate_count:
+        raise ContractError("not enough distinct reference assignment instances for complete mapping")
     score_graph_preflight = {}
     if config["method"] == "native_score_graph":
         graph = Path(config["score_graph"])
@@ -227,7 +239,7 @@ def inspect_run(config):
         # for the sparse solver's internal copies and graph workspace.
         estimated = (sum(item["working_bytes"] for item in storage)
                      + edge_bytes + edge_count * 32 + expanded_edges * 160
-                     + (ns + nr) * 512 + 2 * 1024**3)
+                     + (ns + candidate_count) * 512 + 2 * 1024**3)
         score_graph_preflight = {"score_graph_edge_count": edge_count,
                                  "expanded_assignment_edges": expanded_edges}
     elif config["method"] == "cosine" or (config["method"] == "pearson"
@@ -271,11 +283,12 @@ def inspect_run(config):
                 or edge_scores.shape != edge_rows.shape
                 or edge_rows.dtype.kind not in "iu" or edge_columns.dtype.kind not in "iu"
                 or (edge_rows < 0).any() or (edge_rows >= ns).any()
-                or (edge_columns < 0).any() or (edge_columns >= nr).any()
+                or (edge_columns < 0).any() or (edge_columns >= candidate_count).any()
                 or not np.isfinite(edge_scores).all()):
             raise ContractError("sparse edge arrays do not match the frozen input axes or contain invalid scores")
     return dict(resource, spatial_shape=[ns, gs], reference_shape=[nr, gr],
                 spatial_ids_checked=len(spatial_ids), reference_ids_checked=len(reference_ids),
+                reference_assignment_instances=candidate_count,
                 paired_modality_axes=paired_axes, **score_graph_preflight)
 
 
@@ -410,16 +423,32 @@ def execute(config):
                 result = assign_sparse_cells(row_edges, column_edges, edge_scores,
                     spatial.obs_names.tolist(), reference.obs_names.tolist(), provenance=provenance)
             else:
+                instance_ids = graph_manifest.get("reference_instance_ids")
+                source_ids = graph_manifest.get("reference_instance_source_ids")
+                decoder_reference_ids = instance_ids if instance_ids is not None else reference.obs_names.tolist()
                 capacity_provenance = config.get("capacity_provenance")
                 if capacity_provenance:
                     provenance["capacity_input"] = capacity_provenance
                 result = assign_sparse_spots(row_edges, column_edges, edge_scores,
-                    spatial.obs_names.tolist(), reference.obs_names.tolist(), config["capacities"],
+                    spatial.obs_names.tolist(), decoder_reference_ids, config["capacities"],
                     capacity_source=config["capacity_source"], provenance=provenance)
+                if instance_ids is not None:
+                    source_by_instance = dict(zip(instance_ids, source_ids))
+                    selected_instances = result.reference_ids
+                    selected_sources = tuple(source_by_instance[item] for item in selected_instances)
+                    result = MappingResult(result.spatial_ids, selected_sources, result.scores,
+                        result.task,
+                        dict(result.provenance,
+                             reference_sampling="cytospace_with_replacement",
+                             reference_replacement_count=len(selected_sources) - len(set(selected_sources))),
+                        reference_instance_ids=selected_instances)
+            graph_reference_ids = graph_manifest.get("reference_instance_ids", reference.obs_names.tolist())
+            graph_source_ids = graph_manifest.get("reference_instance_source_ids", reference.obs_names.tolist())
             np.savez_compressed(output / "native_scores.npz", row_indices=row_edges,
                 column_indices=column_edges, scores=edge_scores,
                 spatial_ids=np.asarray(spatial.obs_names, dtype=str),
-                reference_ids=np.asarray(reference.obs_names, dtype=str))
+                reference_ids=np.asarray(graph_reference_ids, dtype=str),
+                reference_source_ids=np.asarray(graph_source_ids, dtype=str))
         elif config["method"] == "tangram":
             from .tangram_adapter import native_scores
             scores, support, native_provenance = native_scores(spatial, reference, genes, config.get("method_parameters", {}))
@@ -479,7 +508,8 @@ def execute(config):
         report = {"status": "completed", "task": result.task, "assignments": len(result.reference_ids),
                   "unique_reference_count": len(set(result.reference_ids)), "truth_read": False,
                   "elapsed_seconds": time.monotonic() - started,
-                  "claim": "complete unique mapping and original measured-value transfer; accuracy not evaluated"}
+                  "reference_replacement_count": (result.provenance.get("reference_replacement_count", 0)),
+                  "claim": "complete assignment-instance mapping and original measured-value transfer; accuracy not evaluated"}
         write_json(output / "result.json", report)
         return report
     except Exception as exc:

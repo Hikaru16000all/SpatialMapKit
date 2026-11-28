@@ -39,11 +39,19 @@ class MappingResult:
     scores: tuple[float, ...]
     task: str
     provenance: dict
+    reference_instance_ids: tuple[str, ...] | None = None
 
     def __post_init__(self):
         if not self.spatial_ids or not (len(self.spatial_ids) == len(self.reference_ids) == len(self.scores)):
             raise ContractError("assignment axes must be nonempty and aligned")
-        checked_ids(self.reference_ids, "selected references")
+        if self.reference_instance_ids is None:
+            checked_ids(self.reference_ids, "selected references")
+        else:
+            if self.task != "spot_capacity":
+                raise ContractError("reference instances are only valid for spot-capacity mapping")
+            checked_ids(self.reference_instance_ids, "selected reference instances")
+            if len(self.reference_instance_ids) != len(self.reference_ids):
+                raise ContractError("selected reference instances must align with source reference IDs")
         if not np.isfinite(self.scores).all():
             raise ContractError("selected scores must be finite")
         if self.task == "cell_unique":
@@ -53,8 +61,12 @@ class MappingResult:
 
     def as_dict(self):
         return {"task": self.task, "assignments": [
-            {"spatial_id": s, "reference_id": r, "score": v}
-            for s, r, v in zip(self.spatial_ids, self.reference_ids, self.scores)
+            {"spatial_id": s, "reference_id": r, "score": v,
+             **({"reference_instance_id": instance}
+                if self.reference_instance_ids is not None else {})}
+            for index, (s, r, v) in enumerate(zip(self.spatial_ids, self.reference_ids, self.scores))
+            for instance in ([self.reference_instance_ids[index]]
+                             if self.reference_instance_ids is not None else [None])
         ], "provenance": self.provenance}
 
 

@@ -52,7 +52,8 @@ def score_graph_edge_row_counts(directory, n_spatial):
 
 def write_score_graph(directory, *, row_indices, column_indices, scores, spatial_ids, reference_ids,
                       method_id, source_version, score_semantics, adaptation, environment=None,
-                      method_parameters=None, model_assets=None, feature_ids=None):
+                      method_parameters=None, model_assets=None, feature_ids=None,
+                      sampled_reference_instances=None):
     """Export a sparse native candidate graph; every listed edge is supported."""
     root = Path(directory)
     if root.exists():
@@ -86,6 +87,19 @@ def write_score_graph(directory, *, row_indices, column_indices, scores, spatial
         **provenance}
     if features is not None:
         manifest["feature_ids"] = list(features)
+    if sampled_reference_instances is not None:
+        if method_id != "CytoSPACE" or not isinstance(sampled_reference_instances, list) or not sampled_reference_instances:
+            raise ContractError("sampled reference instances require a nonempty CytoSPACE instance axis")
+        instance_ids = []
+        for index, item in enumerate(sampled_reference_instances):
+            if (not isinstance(item, dict) or item.get("instance_index") != index
+                    or not isinstance(item.get("instance_id"), str)
+                    or not isinstance(item.get("reference_id"), str)
+                    or item["reference_id"] not in refs):
+                raise ContractError("sampled reference instance axis is malformed")
+            instance_ids.append(item["instance_id"])
+        checked_ids(instance_ids, "sampled reference instances")
+        manifest["sampled_reference_instances"] = sampled_reference_instances
     write_json(root / "manifest.json", manifest)
 
 
@@ -113,6 +127,23 @@ def read_score_graph(directory, expected_spatial_ids, expected_reference_ids, *,
         manifest.setdefault(name, value)
     if manifest.get("spatial_ids") != list(expected_spatial_ids) or manifest.get("reference_ids") != list(expected_reference_ids):
         raise ContractError("native graph axes must exactly equal complete input axes; no reindexing or pool reduction")
+    instances = manifest.get("sampled_reference_instances")
+    if instances is not None:
+        if not isinstance(instances, list) or not instances:
+            raise ContractError("sampled reference instances must be a nonempty list")
+        instance_ids = []
+        for index, item in enumerate(instances):
+            if (not isinstance(item, dict) or item.get("instance_index") != index
+                    or not isinstance(item.get("instance_id"), str)
+                    or not isinstance(item.get("reference_id"), str)
+                    or item["reference_id"] not in expected_reference_ids):
+                raise ContractError("sampled reference instance axis is malformed or references an unknown source ID")
+            instance_ids.append(item["instance_id"])
+        checked_ids(instance_ids, "sampled reference instances")
+        if manifest.get("method_id") != "CytoSPACE":
+            raise ContractError("with-replacement reference instances are restricted to CytoSPACE score graphs")
+        manifest["reference_instance_ids"] = instance_ids
+        manifest["reference_instance_source_ids"] = [item["reference_id"] for item in instances]
     feature_ids = manifest.get("feature_ids")
     if feature_ids is not None:
         feature_ids = list(checked_ids(feature_ids, "native graph feature IDs"))
@@ -130,4 +161,11 @@ def read_score_graph(directory, expected_spatial_ids, expected_reference_ids, *,
         rows, columns, values = (archive[name].copy() for name in ("row_indices", "column_indices", "scores"))
     if manifest["score_semantics"] in {"probability", "transport"} and (values <= 0).any():
         raise ContractError("native zero probability/transport must be absent, not positive support")
+    candidate_count = len(manifest.get("reference_instance_ids", expected_reference_ids))
+    if (rows.ndim != 1 or columns.shape != rows.shape or values.shape != rows.shape
+            or rows.dtype.kind not in "iu" or columns.dtype.kind not in "iu"
+            or (rows < 0).any() or (rows >= len(expected_spatial_ids)).any()
+            or (columns < 0).any() or (columns >= candidate_count).any()
+            or not np.isfinite(values).all()):
+        raise ContractError("native graph edges do not match their declared candidate axes")
     return rows, columns, values, manifest

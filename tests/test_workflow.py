@@ -370,6 +370,38 @@ def test_external_score_graph_spot_capacity_transfers_original_paired_values(tmp
         [expected_protein[item["reference_id"]] for item in mapping["assignments"]])
 
 
+def test_cytospace_replacement_instances_transfer_repeated_source_measurements(tmp_path):
+    path = make_case(tmp_path)
+    instances = [
+        {"instance_id": f"sampled-{index:08d}", "reference_id": source,
+         "instance_index": index, "source_occurrence": occurrence}
+        for index, (source, occurrence) in enumerate(
+            [("r1", 1), ("r1", 2), ("r2", 1), ("r3", 1)])]
+    rows = np.repeat([0, 1], len(instances))
+    columns = np.tile(np.arange(len(instances)), 2)
+    write_score_graph(tmp_path / "score_graph", row_indices=rows,
+        column_indices=columns, scores=np.arange(8, dtype=float),
+        spatial_ids=["s1", "s2"], reference_ids=["r1", "r2", "r3"],
+        method_id="CytoSPACE", source_version="test", score_semantics="similarity",
+        adaptation="test replacement instance axis", sampled_reference_instances=instances)
+    config = json.loads(path.read_text())
+    config.update(task="spot_capacity", method="native_score_graph", score_graph="score_graph",
+        capacities=[2, 2], capacity_source="image_estimate",
+        budget={"memory_gib": 4, "disk_gib": 0.001, "threads": 1, "timeout_seconds": 60})
+    path.write_text(json.dumps(config))
+
+    result = execute(load_config(path))
+    mapping = json.loads((tmp_path / "run/mapping.json").read_text())
+    protein = ad.read_h5ad(tmp_path / "run/transferred_protein.h5ad")
+    assert result["status"] == "completed" and result["assignments"] == 4
+    assert result["reference_replacement_count"] == 1
+    assert len({row["reference_instance_id"] for row in mapping["assignments"]}) == 4
+    assert [row["reference_id"] for row in mapping["assignments"]].count("r1") == 2
+    expected_protein = {"r1": [10, 11], "r2": [20, 21], "r3": [30, 31]}
+    np.testing.assert_array_equal(protein.X,
+        [expected_protein[row["reference_id"]] for row in mapping["assignments"]])
+
+
 def test_external_score_graph_allows_preprocessed_subset_of_frozen_features(tmp_path):
     path = make_case(tmp_path)
     spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")

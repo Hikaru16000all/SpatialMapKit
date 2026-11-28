@@ -319,7 +319,9 @@ def capture_upstream(module):
 
     def sampler_wrapper(*args, **kwargs):
         sampled = original_sampler(*args, **kwargs)
-        sampled_ids = checked_axis(sampled.columns.tolist(), "sampled reference IDs")
+        sampled_ids = sampled.columns.tolist()
+        if any(not isinstance(value, str) or not value.strip() for value in sampled_ids):
+            raise ValueError("sampled reference IDs must be nonempty strings")
         captured["sampled_ids"] = sampled_ids
         return sampled
 
@@ -339,7 +341,9 @@ def write_graph(graph_dir, *, rows, scores, spatial_ids, reference_ids,
         source_ids.append(upstream_id[5:])
     if any(name not in candidate_lookup for name in source_ids):
         raise ValueError("upstream sampled source IDs are absent from the complete reference axis")
-    candidate_columns = np.asarray([candidate_lookup[name] for name in source_ids], dtype=np.int64)
+    # Every CytoSPACE draw is a distinct assignment instance. Its source ID may
+    # recur when a rare type is sampled with replacement.
+    candidate_columns = np.arange(len(source_ids), dtype=np.int64)
     expected_location_repeat = np.repeat(np.arange(len(capacities)), capacities)
     if not np.array_equal(location_repeat, expected_location_repeat):
         raise ValueError("native cost capacity rows differ from the declared spatial axis")
@@ -352,8 +356,7 @@ def write_graph(graph_dir, *, rows, scores, spatial_ids, reference_ids,
             or not np.array_equal(scores, expected_scores)):
         raise ValueError("score graph edges differ from the exact collapsed native cost matrix")
 
-    # The cost columns follow CytoSPACE's sampled reference order. Expand the
-    # sparse edge columns to the full SpatialMapKit reference axis explicitly.
+    # The cost columns follow CytoSPACE's sampled-instance order.
     repeated_columns = np.tile(candidate_columns, len(rows) // len(candidate_columns))
     if len(repeated_columns) != len(rows):
         raise ValueError("score edge count does not align with sampled references")
@@ -475,8 +478,6 @@ def main():
         capacities, capacity_provenance = read_capacities(
             args.capacities, spatial_ids, dataset_id=args.capacity_dataset_id,
             slice_id=args.capacity_slice_id, split_id=args.capacity_split_id)
-        if int(capacities.sum()) > len(reference_ids):
-            raise SystemExit("total spot capacity exceeds the distinct reference pool")
         cell_type_series = reference_header.obs[args.reference_cell_type]
         if cell_type_series.isna().any():
             raise SystemExit("reference cell-type annotation contains missing values")
@@ -587,9 +588,9 @@ def main():
     upstream_locations = pd.read_csv(upstream_dir / "spatialmapkit_assigned_locations.csv")
     if not {"OriginalCID", "SpotID"}.issubset(upstream_locations.columns):
         raise SystemExit("CytoSPACE output lacks original reference and spot IDs")
-    assigned_refs = checked_axis(upstream_locations["OriginalCID"].astype(str).tolist(),
-                                 "CytoSPACE assigned references")
-    if len(assigned_refs) != total_slots or assigned_refs != source_sampled_ids:
+    assigned_refs = upstream_locations["OriginalCID"].astype(str).tolist()
+    if (any(not value.strip() for value in assigned_refs)
+            or len(assigned_refs) != total_slots or assigned_refs != source_sampled_ids):
         raise SystemExit("CytoSPACE assignment does not preserve sampled source order")
     assigned_spots = upstream_locations["SpotID"].astype(str).value_counts().to_dict()
     expected_spots = {spot_id: int(capacities[index]) for index, spot_id in enumerate(spatial_ids)
