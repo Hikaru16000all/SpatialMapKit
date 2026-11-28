@@ -2,6 +2,32 @@
 
 Updated 2026-11-23. The approved internal 0.1.0 scope requires two case-bounded `cell_unique` routes and one case-qualified `spot_capacity` route. Tangram and adapted scVI meet the first route count for named measured-RNA recovery cases; adapted Celloc meets the spot route requirement on one DBiT-Plus case. A second complementary spot route is deferred beyond 0.1.0 by the revised [`REQUIREMENTS.md`](REQUIREMENTS.md). SWOT timed out at its frozen 24-hour wall-time cap during transport-plan computation and produced no score graph or scientific result. The single 936-task fallback review screened SIMO and closed without a run because task-specific outcome and measured resource evidence were absent. Final package and installation acceptance remain open. Current decisions and evidence are in [`ACCEPTANCE_MATRIX_20261118.md`](ACCEPTANCE_MATRIX_20261118.md) and [`METHOD_SELECTION.md`](METHOD_SELECTION.md).
 
+## Urgent completion update — 2026-11-28
+
+The user's completion scope now extends beyond the internal 0.1.0 acceptance scope above. Do not use a 0.1.0 package or the older acceptance matrix to imply that the expanded project is complete.
+
+### Delivered and checked in this iteration
+
+- `estimate-visium-capacity` now accepts either a sparse label image or a centroid CSV/CSV.GZ. Label-image centroid calculation is block-vectorized rather than a Python loop over every foreground pixel. The mapping-compatible CSV schema is unchanged.
+- Every capacity table has a JSON sidecar recording input paths, optional segmentation run metadata, full-resolution coordinate interpretation, assignment rule, counts, resource estimate and `truth_used=false`.
+- Using the existing Section 1 Cellpose-SAM centroid table, the real spatial H5AD and Space Ranger coordinates, the command produced 2,903 spot rows; the spot IDs exactly matched the H5AD axis. It assigned 19,742 of 52,406 segmentation centroids and left 32,664 outside every spot radius; 270 spots had zero estimated capacity. These are image-derived estimates, not confirmed cell counts. The historical segmentation manifest has `code_commit=unknown`, and its recorded spot-level correlation and total-count error missed the predeclared limits.
+- The notebook points to the complete 73,347-cell reference H5AD, not the historical downselected pool. Its adjacent profile manifest is internally inconsistent: it declares `selection_policy=complete_unselected` and also `truth_n_used_for_pool_selection=true`. Do not cite the derived pool as truth-independent until its selection provenance is reconciled.
+- Added two Furo notebooks: a real-slice capacity/mapping/measurement-tracing tutorial and a held-out RNA recovery workflow. The capacity calculation, ID alignment and local mask/spot-circle view ran on the real input. The complete CytoSPACE mapping and held-out evaluation have not run.
+- `spot_rna_holdout_prepare` can now preserve one explicitly requested reference cell-type annotation, such as `subclass_label`, while keeping other reference annotations and all spatial annotations out of the split outputs. This lets CytoSPACE use type labels for rare-type resampling without copying unrelated metadata.
+
+### Current execution limits
+
+- The full reference holdout preprocessor cannot pass this Windows host's current RAM preflight: available RAM was 9.95 GiB, while the operation's source-based working estimate exceeds the allowed half-available-memory reserve. D: had 7.51 GiB free. No attempt was made to bypass either limit.
+- The remote CytoSPACE environment exists. The latest gs150 sample showed 429,227,284 kB `MemAvailable` and several concurrent R sessions above 49 GiB RSS each. No new mapping job was launched because a safe aggregate budget for a new full-slice task was not established. Existing jobs were not touched.
+- The Cellpose-SAM run and capacity table are not a CytoSPACE mapping/evaluation. Full-slice assignment, source-measurement transfer audit, held-out RNA score and controls remain open.
+
+### Remaining completion order
+
+1. Run the full Section 1 holdout preparation and CytoSPACE mapping on a resource-approved host; preserve the capacity sidecar, producer record, mapping record and transfer audit.
+2. Score held-out spatial RNA on the frozen feature split, with a random/conditional null and feature-level coverage. Report the result as a one-slice case.
+3. Recheck the RNA generalization failure and the ATAC/protein failures on predeclared independent datasets and task-appropriate metrics. Keep negative results and exclude unsupported claims.
+4. Close normalized-input compatibility, method training/parameter review, sparse and memory behavior, clean-environment installation, CI, release packaging and source/data provenance against the expanded scope. Update this status as each gate is evidenced; a plan or passing unit test is not a scientific result.
+
 ### Historical SWOT CPU/I/O checkpoint (2026-11-22 08:18:58 UTC)
 
 Supervisor PID 32270 and worker PID 32406 remained live. Worker elapsed time was 16:34:56, cumulative CPU time 16:37:36 and RSS 129,771,572 KiB (about 123.8 GiB), below the 160-GiB cap. Host MemAvailable was 297,863,464 KiB (about 284.0 GiB), below the 384-GiB mapping gate; swap remained full. Across a 30-second sample, worker CPU time increased by 27 seconds while its process I/O counters did not change. The log still ends at `Computing transport plan ......`, so the transport calculation is active without recent log or file-I/O progress; this does not establish a completion-time estimate. Preserve the single run under its original 24-hour cap and wait for its supervised terminal record before deciding the scientific route.

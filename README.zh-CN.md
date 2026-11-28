@@ -4,7 +4,7 @@
 
 [English](README.md)
 
-**初次使用：** 先读[Furo 用户文档源码](docs/site/index.md)，按“安装 → 选择任务 → 估计容量 → 映射 → 评价”的顺序操作。版本标签构建会把 HTML 文档作为可下载产物放在 [GitHub Actions](https://github.com/Hikaru16000all/SpatialMapKit/actions)。
+**初次使用：** 从[Furo 用户指南](docs/site/index.md)开始，再运行[真实 Visium 小鼠脑容量与映射教程](docs/site/first_real_slice.ipynb)和[留出 RNA 评价教程](docs/site/heldout_rna_evaluation.ipynb)。按“安装 → 选择任务 → 估计容量 → 映射 → 评价”的顺序操作。版本标签构建会把 HTML 文档作为可下载产物放在 [GitHub Actions](https://github.com/Hikaru16000all/SpatialMapKit/actions)。
 
 ## 这个工具解决什么问题
 

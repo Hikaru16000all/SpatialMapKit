@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md)
 
-**New here?** Read [the Furo guide source](docs/site/index.md). Tagged release builds package the generated HTML documentation as a downloadable artifact in [GitHub Actions](https://github.com/Hikaru16000all/SpatialMapKit/actions).
+**New here?** Start with the [Furo guide](docs/site/index.md), then run the [real Visium brain capacity and mapping tutorial](docs/site/first_real_slice.ipynb) and its [held-out RNA evaluation](docs/site/heldout_rna_evaluation.ipynb). Tagged release builds package the generated HTML documentation as a downloadable artifact in [GitHub Actions](https://github.com/Hikaru16000all/SpatialMapKit/actions).
 
 ## The analysis this project supports
 
