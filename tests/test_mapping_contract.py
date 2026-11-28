@@ -7,11 +7,48 @@ import pytest
 from scipy import sparse
 from scipy.stats import pearsonr, spearmanr
 
-from spatialmapkit.data import transfer_paired
+from spatialmapkit.data import read_matrix, transfer_paired
 from spatialmapkit.errors import ContractError, InfeasibleMapping
 from spatialmapkit.evaluation import feature_metrics, identity_metrics
 from spatialmapkit.matching import assign_cells, assign_spots
-from spatialmapkit.methods import correlation_scores
+from spatialmapkit.methods import correlation_candidate_scores, correlation_scores
+
+
+def test_candidate_correlations_are_exact_on_retained_edges_for_all_storage_pairs():
+    rng = np.random.default_rng(20261128)
+    left = rng.normal(size=(7, 13))
+    right = rng.normal(size=(19, 13))
+    for metric in ("pearson", "cosine"):
+        exact, _ = correlation_scores(left, right, metric=metric)
+        for query, reference in ((left, right),
+                                 (sparse.csr_matrix(left), sparse.csr_matrix(right)),
+                                 (sparse.csr_matrix(left), right),
+                                 (left, sparse.csr_matrix(right))):
+            rows, columns, values, provenance = correlation_candidate_scores(
+                query, reference, metric=metric, candidate_k=4, block_rows=3)
+            np.testing.assert_allclose(values, exact[rows[:, None], columns], rtol=1e-12, atol=1e-12)
+            assert provenance["candidate_policy"] == "exact_top_k_per_query"
+            assert provenance["candidate_global_optimum_guaranteed"] is False
+
+
+def test_candidate_top_k_ties_follow_reference_order():
+    query = np.asarray([[1.0, 2.0, 3.0]])
+    reference = np.asarray([[3.0, 2.0, 1.0], [3.0, 2.0, 1.0],
+                            [3.0, 2.0, 1.0], [3.0, 2.0, 1.0]])
+    first = correlation_candidate_scores(query, reference, metric="pearson", candidate_k=2)
+    second = correlation_candidate_scores(query, reference, metric="pearson", candidate_k=2)
+    assert first[1].tolist() == [[0, 1]]
+    assert np.array_equal(first[1], second[1])
+    assert np.array_equal(first[2], second[2])
+
+
+def test_read_matrix_accepts_signed_finite_scoring_layers(tmp_path):
+    matrix = ad.AnnData(sparse.csr_matrix([[-1.0, 0.0, 1.0], [2.0, -3.0, 1.0]]),
+        obs=pd.DataFrame(index=["q1", "q2"]), var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    path = tmp_path / "signed.h5ad"
+    matrix.write_h5ad(path)
+    loaded = read_matrix(path)
+    np.testing.assert_array_equal(loaded.X.toarray(), matrix.X.toarray())
 
 
 def test_exact_assignment_matches_exhaustive_search():

@@ -66,6 +66,42 @@ def test_run_preserves_original_values_and_coordinates(tmp_path):
         execute(config)
 
 
+def test_sparse_candidate_workflow_records_approximation_and_scores(tmp_path):
+    path = make_case(tmp_path)
+    config_data = json.loads(path.read_text())
+    config_data.update(method_parameters={"candidate_mode": "sparse_candidates",
+        "candidate_k": 1, "max_candidate_k": 3, "block_rows": 1}, output="candidate_run")
+    path.write_text(json.dumps(config_data))
+    config = load_config(path)
+
+    inspection = inspect_run(config)
+    assert inspection["scoring_mode"] == "sparse_candidates"
+    result = execute(config)
+    mapping = json.loads((tmp_path / "candidate_run/mapping.json").read_text())
+    assert result["status"] == "completed"
+    assert mapping["provenance"]["candidate_global_optimum_guaranteed"] is False
+    assert mapping["provenance"]["scoring_mode"] == "sparse_candidates"
+    with np.load(tmp_path / "candidate_run/candidate_scores.npz", allow_pickle=False) as graph:
+        assert graph["row_indices"].shape == graph["column_indices"].shape == graph["scores"].shape
+
+
+def test_signed_zero_sum_expression_runs_with_pearson(tmp_path):
+    path = make_case(tmp_path)
+    config_data = json.loads(path.read_text())
+    config_data["paired_modalities"] = {}
+    config_data["output"] = "signed_run"
+    path.write_text(json.dumps(config_data))
+    reference = ad.read_h5ad(tmp_path / "reference.h5ad")
+    reference.X = np.array([[1., -1., 0.], [-1., 1., 0.], [1., 0., -1.]])
+    reference.write_h5ad(tmp_path / "reference.h5ad")
+    spatial = ad.read_h5ad(tmp_path / "spatial.h5ad")
+    spatial.X = np.array([[1., -1., 0.], [-1., 1., 0.]])
+    spatial.write_h5ad(tmp_path / "spatial.h5ad")
+
+    result = execute(load_config(path))
+    assert result["status"] == "completed"
+
+
 def test_rna_transfer_reuses_reference_when_same_configured_path(tmp_path, monkeypatch):
     path = make_case(tmp_path)
     config_data = json.loads(path.read_text())

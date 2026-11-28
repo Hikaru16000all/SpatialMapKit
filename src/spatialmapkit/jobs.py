@@ -24,6 +24,9 @@ def submit_job(config_path, job_directory, *, config=None, operation="mapping"):
     write_json(root / "config.json", config)
     write_json(root / "operation.json", {"operation": operation})
     environment = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    source_root = str(Path(__file__).resolve().parents[1])
+    environment["PYTHONPATH"] = os.pathsep.join(
+        part for part in (source_root, environment.get("PYTHONPATH", "")) if part)
     options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
     with (root / "supervisor.log").open("x", encoding="utf-8") as log:
         process = subprocess.Popen([sys.executable, "-m", "spatialmapkit.job_worker", str(root)],

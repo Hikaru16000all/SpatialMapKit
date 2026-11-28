@@ -10,12 +10,14 @@ import zipfile
 
 import anndata as ad
 import numpy as np
+from scipy import sparse
 
 from . import __version__
 from .data import common_expression, matrix_shape, matrix_storage, read_matrix, transfer_paired
 from .errors import ContractError, InfeasibleMapping
 from .matching import MappingResult, assign_cells, assign_spots, validate_capacity_source
-from .methods import correlation_scores, require_candidate_rows
+from .methods import (checked_correlation_parameters, correlation_candidate_scores,
+                      correlation_scores, require_candidate_rows, use_sparse_candidates)
 from .resources import Budget, estimate_dense, preflight
 
 
@@ -28,14 +30,21 @@ def write_json(path, value):
 def _require_observed_profiles(spatial_matrix, reference_matrix, spatial_ids,
                                reference_ids, required_spatial):
     """Reject required mapping rows without any measurement on the match axis."""
-    spatial_totals = np.asarray(spatial_matrix.sum(axis=1)).reshape(-1)
-    reference_totals = np.asarray(reference_matrix.sum(axis=1)).reshape(-1)
+    def measured_rows(matrix):
+        if sparse.issparse(matrix):
+            cleaned = matrix.tocsr(copy=True)
+            cleaned.eliminate_zeros()
+            return np.asarray(cleaned.getnnz(axis=1)).reshape(-1) > 0
+        return np.count_nonzero(np.asarray(matrix), axis=1) > 0
+
+    spatial_measured = measured_rows(spatial_matrix)
+    reference_measured = measured_rows(reference_matrix)
     required = np.asarray(required_spatial, dtype=bool)
-    if required.shape != spatial_totals.shape or len(spatial_ids) != len(spatial_totals):
+    if required.shape != spatial_measured.shape or len(spatial_ids) != len(spatial_measured):
         raise ContractError("required spatial mask and IDs must align with method input rows")
-    if len(reference_ids) != len(reference_totals):
+    if len(reference_ids) != len(reference_measured):
         raise ContractError("reference IDs must align with method input rows")
-    zero_spatial = np.flatnonzero((spatial_totals == 0) & required)
+    zero_spatial = np.flatnonzero(~spatial_measured & required)
     if len(zero_spatial):
         examples = [str(spatial_ids[index]) for index in zero_spatial[:10]]
         noun = "unit" if len(zero_spatial) == 1 else "units"
@@ -43,7 +52,7 @@ def _require_observed_profiles(spatial_matrix, reference_matrix, spatial_ids,
         raise InfeasibleMapping(
             f"{len(zero_spatial)} spatial {noun} requiring assignment {verb} no measured values "
             f"on the shared matching-feature axis; example IDs: {examples}")
-    zero_reference = np.flatnonzero(reference_totals == 0)
+    zero_reference = np.flatnonzero(~reference_measured)
     if len(zero_reference):
         examples = [str(reference_ids[index]) for index in zero_reference[:10]]
         noun = "cell" if len(zero_reference) == 1 else "cells"
@@ -110,6 +119,10 @@ def load_config(path):
             raise ContractError("schema_version 2 is currently defined only for Tangram")
         from .scvi_adapter import checked_parameters
         checked_parameters(parameters)
+    elif config["method"] in {"pearson", "cosine"}:
+        if config["schema_version"] != 1:
+            raise ContractError("schema_version 2 is currently defined only for Tangram")
+        checked_correlation_parameters(parameters)
     else:
         if config["schema_version"] != 1:
             raise ContractError("schema_version 2 is currently defined only for Tangram")
@@ -242,6 +255,26 @@ def inspect_run(config):
                      + (ns + candidate_count) * 512 + 2 * 1024**3)
         score_graph_preflight = {"score_graph_edge_count": edge_count,
                                  "expanded_assignment_edges": expanded_edges}
+    elif (config["method"] in {"pearson", "cosine"}
+            and use_sparse_candidates(config["method"], config.get("method_parameters", {}), ns, nr)):
+        settings = checked_correlation_parameters(config.get("method_parameters", {}))
+        storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
+        required_rows = (ns if config["task"] == "cell_unique"
+                         else int((np.asarray(config["capacities"]) > 0).sum()))
+        assignment_rows = ns if slots is None else slots
+        candidate_k = min(settings["max_candidate_k"], nr)
+        if config["task"] == "spot_capacity" and candidate_k < int(np.asarray(config["capacities"]).max(initial=0)):
+            raise ContractError("max_candidate_k must be at least the largest positive spot capacity")
+        expanded_edges = assignment_rows * candidate_k
+        initial_k = max(settings["candidate_k"],
+            int(np.asarray(config["capacities"]).max(initial=0)) if config["task"] == "spot_capacity" else 1)
+        score_graph_preflight = {"scoring_mode": "sparse_candidates",
+            "candidate_rows": required_rows, "candidate_k_initial": min(initial_k, candidate_k),
+            "candidate_k_max": candidate_k, "expanded_assignment_edges_at_max_k": expanded_edges}
+        estimated = (sum(item["working_bytes"] for item in storage)
+                     + settings["block_rows"] * nr * 8
+                     + required_rows * candidate_k * 24
+                     + expanded_edges * 160 + (ns + nr) * 512 + 512 * 1024**2)
     elif config["method"] == "cosine" or (config["method"] == "pearson"
             and all(matrix_storage(config[key])["sparse"] for key in ("spatial", "reference"))):
         storage = [matrix_storage(config[key]) for key in ("spatial", "reference")]
@@ -353,6 +386,7 @@ def execute(config):
             feature_split = {"split_id": spatial_split["split_id"],
                 "feature_seed": int(feature_seed),
                 "matching_features": matching_features, "heldout_features": heldout_features}
+        candidate_route = False
         if config["method"] == "native_score_graph":
             genes = []
         else:
@@ -363,12 +397,12 @@ def execute(config):
                 if config["task"] == "cell_unique" else np.asarray(config["capacities"]) > 0)
             input_profile_support = _require_observed_profiles(
                 left, right, spatial.obs_names.tolist(), reference.obs_names.tolist(), required_spatial)
-            if config["method"] in {"pearson", "cosine"}:
-                required_assignments = (spatial.n_obs if config["task"] == "cell_unique"
-                                        else sum(int(value) for value in config["capacities"]))
-                require_candidate_rows(left, right, metric=config["method"],
-                                       required_spatial=required_spatial,
-                                       required_assignments=required_assignments)
+        if config["method"] in {"pearson", "cosine"}:
+            required_assignments = (spatial.n_obs if config["task"] == "cell_unique"
+                                    else sum(int(value) for value in config["capacities"]))
+            require_candidate_rows(left, right, metric=config["method"],
+                                   required_spatial=required_spatial,
+                                   required_assignments=required_assignments)
         provenance = {"method": config["method"], "method_status": "reference_comparator",
                       "score_semantics": "similarity", "shared_features": genes,
                       "truth_read": False, "reference_pool_subsampled": False}
@@ -459,8 +493,64 @@ def execute(config):
                 config.get("method_parameters", {}), artifact_dir=output / "scvi_artifacts")
             provenance.update(native_provenance)
         else:
-            scores, support = correlation_scores(left, right, metric=config["method"])
-        if config["method"] != "native_score_graph":
+            candidate_route = use_sparse_candidates(config["method"], config.get("method_parameters", {}),
+                                                    spatial.n_obs, reference.n_obs)
+            if candidate_route:
+                settings = checked_correlation_parameters(config.get("method_parameters", {}))
+                required = (np.ones(spatial.n_obs, dtype=bool) if config["task"] == "cell_unique"
+                            else np.asarray(config["capacities"]) > 0)
+                query_rows, candidate_columns, candidate_scores, candidate_meta = correlation_candidate_scores(
+                    left, right, metric=config["method"], candidate_k=settings["max_candidate_k"],
+                    block_rows=settings["block_rows"], required_spatial=required)
+                from .sparse_matching import assign_sparse_cells, assign_sparse_spots
+                start_k = settings["candidate_k"]
+                if config["task"] == "spot_capacity":
+                    start_k = max(start_k, int(np.asarray(config["capacities"]).max(initial=0)))
+                result = None
+                last_error = None
+                expansion_steps = 0
+                while True:
+                    expansion_steps += 1
+                    k = min(start_k, candidate_columns.shape[1])
+                    edge_rows = np.repeat(query_rows, k)
+                    edge_columns = candidate_columns[:, :k].ravel()
+                    edge_scores = candidate_scores[:, :k].ravel()
+                    try:
+                        sparse_provenance = dict(provenance)
+                        sparse_provenance.update(candidate_meta)
+                        sparse_provenance.update(scoring_mode="sparse_candidates", candidate_k=k,
+                            candidate_k_max=int(candidate_columns.shape[1]),
+                            candidate_global_optimum_guaranteed=False,
+                            candidate_expansion_steps=expansion_steps)
+                        if config["task"] == "cell_unique":
+                            result = assign_sparse_cells(edge_rows, edge_columns, edge_scores,
+                                spatial.obs_names.tolist(), reference.obs_names.tolist(), provenance=sparse_provenance)
+                        else:
+                            capacity_provenance = config.get("capacity_provenance")
+                            if capacity_provenance:
+                                sparse_provenance["capacity_input"] = capacity_provenance
+                            result = assign_sparse_spots(edge_rows, edge_columns, edge_scores,
+                                spatial.obs_names.tolist(), reference.obs_names.tolist(), config["capacities"],
+                                capacity_source=config["capacity_source"], provenance=sparse_provenance)
+                        break
+                    except InfeasibleMapping as exc:
+                        last_error = exc
+                        if k >= candidate_columns.shape[1]:
+                            raise InfeasibleMapping(
+                                f"sparse candidate graph remained infeasible at {k} candidates per query; "
+                                "increase max_candidate_k or inspect candidate support") from last_error
+                        start_k = min(candidate_columns.shape[1], max(k + 1, k * 2))
+                np.savez_compressed(output / "candidate_scores.npz", row_indices=edge_rows,
+                    column_indices=edge_columns, scores=edge_scores,
+                    spatial_ids=np.asarray(spatial.obs_names, dtype=str),
+                    reference_ids=np.asarray(reference.obs_names, dtype=str),
+                    scoring_mode=np.asarray("sparse_candidates"), candidate_k=np.asarray(k))
+                provenance.update(result.provenance)
+                candidate_route = True
+                scores = support = None
+            else:
+                scores, support = correlation_scores(left, right, metric=config["method"])
+        if config["method"] != "native_score_graph" and not candidate_route:
             args = (scores, support, spatial.obs_names.tolist(), reference.obs_names.tolist())
             if config["method"] == "tangram":
                 # Keep native positive-probability support distinct from any

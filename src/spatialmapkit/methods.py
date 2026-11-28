@@ -5,6 +5,36 @@ from scipy import sparse
 from .errors import ContractError, InfeasibleMapping
 
 
+def checked_correlation_parameters(parameters):
+    allowed = {"candidate_mode", "candidate_k", "max_candidate_k", "block_rows"}
+    if set(parameters) - allowed:
+        raise ContractError(f"unknown correlation method parameters: {sorted(set(parameters) - allowed)}")
+    mode = parameters.get("candidate_mode", "auto")
+    if mode not in {"auto", "exact", "sparse_candidates"}:
+        raise ContractError("candidate_mode must be auto, exact or sparse_candidates")
+    candidate_k = parameters.get("candidate_k", 64)
+    max_candidate_k = parameters.get("max_candidate_k", 512)
+    block_rows = parameters.get("block_rows", 128)
+    if any(type(value) is not int or value < 1
+           for value in (candidate_k, max_candidate_k, block_rows)):
+        raise ContractError("candidate_k, max_candidate_k and block_rows must be positive integers")
+    if candidate_k > max_candidate_k:
+        raise ContractError("candidate_k cannot exceed max_candidate_k")
+    return {"candidate_mode": mode, "candidate_k": candidate_k,
+            "max_candidate_k": max_candidate_k, "block_rows": block_rows}
+
+
+def use_sparse_candidates(method, parameters, n_spatial, n_reference):
+    if method not in {"pearson", "cosine"}:
+        return False
+    settings = checked_correlation_parameters(parameters)
+    if settings["candidate_mode"] == "exact":
+        return False
+    if settings["candidate_mode"] == "sparse_candidates":
+        return True
+    return n_spatial > 512 or n_spatial * n_reference > 10_000_000
+
+
 def require_candidate_rows(spatial, reference, *, metric, required_spatial=None,
                           required_assignments=None):
     """Reject correlation inputs whose query rows cannot have any candidate."""
@@ -135,3 +165,104 @@ def correlation_scores(spatial, reference, *, metric="pearson"):
     scores = left @ right.T
     support = valid_left[:, None] & valid_right[None, :]
     return scores, support
+
+
+def correlation_candidate_scores(spatial, reference, *, metric="pearson", candidate_k=512,
+                                 block_rows=128, required_spatial=None):
+    """Return exact top-k correlation edges using bounded query blocks.
+
+    Candidate pruning is explicit: the returned graph contains only each
+    required query row's highest-scoring reference edges. Scores on retained
+    edges are exact Pearson/cosine values; global assignment is exact only on
+    this candidate graph.
+    """
+    if metric not in {"pearson", "cosine"}:
+        raise ContractError("unknown reference comparator")
+    if (type(candidate_k) is not int or candidate_k < 1
+            or type(block_rows) is not int or block_rows < 1):
+        raise ContractError("candidate_k and block_rows must be positive integers")
+    left_sparse, right_sparse = sparse.issparse(spatial), sparse.issparse(reference)
+    left = sparse.csr_matrix(spatial, dtype=np.float64, copy=True) if left_sparse else np.asarray(spatial, dtype=np.float64)
+    right = sparse.csr_matrix(reference, dtype=np.float64, copy=True) if right_sparse else np.asarray(reference, dtype=np.float64)
+    if (left.ndim != 2 or right.ndim != 2 or left.shape[1] != right.shape[1]
+            or left.shape[1] < (2 if metric == "pearson" else 1)):
+        raise ContractError("feature axes are incompatible for correlation scoring")
+    for matrix in (left, right):
+        payload = matrix.data if sparse.issparse(matrix) else matrix
+        if not np.isfinite(payload).all():
+            raise ContractError("method inputs must be finite")
+    n_features = left.shape[1]
+
+    def row_statistics(matrix):
+        if sparse.issparse(matrix):
+            matrix.sum_duplicates()
+            matrix.eliminate_zeros()
+            sums = np.asarray(matrix.sum(axis=1)).ravel()
+            squares = np.asarray(matrix.multiply(matrix).sum(axis=1)).ravel()
+        else:
+            sums = matrix.sum(axis=1)
+            squares = np.einsum("ij,ij->i", matrix, matrix)
+        if metric == "pearson":
+            norms = np.sqrt(np.maximum(0.0, squares - sums * sums / n_features))
+        else:
+            norms = np.sqrt(squares)
+        return sums, norms
+
+    left_sums, left_norms = row_statistics(left)
+    right_sums, right_norms = row_statistics(right)
+    valid_left, valid_right = left_norms > 0, right_norms > 0
+    required = (np.ones(left.shape[0], dtype=bool) if required_spatial is None
+                else np.asarray(required_spatial, dtype=bool))
+    if required.shape != (left.shape[0],):
+        raise ContractError("required_spatial must align with query rows")
+    if np.any(required & ~valid_left):
+        raise InfeasibleMapping("required spatial rows have undefined correlation scores")
+    available = np.flatnonzero(valid_right)
+    if len(available) < 1:
+        raise InfeasibleMapping("reference rows have no defined correlation scores")
+    k = min(candidate_k, len(available))
+    query_rows, candidate_columns, candidate_values = [], [], []
+
+    for start in range(0, left.shape[0], block_rows):
+        stop = min(start + block_rows, left.shape[0])
+        selected_rows = np.flatnonzero(required[start:stop]) + start
+        if not len(selected_rows):
+            continue
+        block = left[selected_rows]
+        if sparse.issparse(block) and sparse.issparse(right):
+            products = (block @ right.T).toarray()
+        elif sparse.issparse(block):
+            products = np.asarray(block @ right.T)
+        elif sparse.issparse(right):
+            products = np.asarray(right @ block.T).T
+        else:
+            products = block @ right.T
+        if metric == "pearson":
+            products -= np.outer(left_sums[selected_rows] / n_features, right_sums)
+        products /= left_norms[selected_rows, None]
+        np.divide(products, right_norms[None, :], out=products,
+                  where=right_norms[None, :] > 0)
+        products[:, ~valid_right] = -np.inf
+        for local, spatial_row in enumerate(selected_rows):
+            if k == len(available):
+                columns = available.copy()
+            else:
+                row_scores = products[local, available]
+                provisional = np.argpartition(-row_scores, k - 1)[:k]
+                threshold = float(np.min(row_scores[provisional]))
+                above = available[row_scores > threshold]
+                tied = available[row_scores == threshold]
+                columns = np.concatenate((above, tied[:k - len(above)]))
+            order = np.lexsort((columns, -products[local, columns]))
+            columns = columns[order]
+            query_rows.append(int(spatial_row))
+            candidate_columns.append(columns.astype(np.int64, copy=False))
+            candidate_values.append(products[local, columns].astype(np.float64, copy=True))
+
+    if not query_rows:
+        raise InfeasibleMapping("no spatial rows require assignment")
+    return (np.asarray(query_rows, dtype=np.int64),
+            np.vstack(candidate_columns), np.vstack(candidate_values),
+            {"candidate_policy": "exact_top_k_per_query", "candidate_k": int(k),
+             "candidate_rows": len(query_rows), "candidate_scoring_block_rows": block_rows,
+             "candidate_global_optimum_guaranteed": False})

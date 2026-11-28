@@ -16,8 +16,8 @@ def read_matrix(path):
     checked_ids(data.obs_names.tolist(), "observations")
     checked_ids(data.var_names.tolist(), "features")
     payload = data.X.data if sparse.issparse(data.X) else np.asarray(data.X)
-    if not np.isfinite(payload).all() or (payload < 0).any():
-        raise ContractError("measured input must contain finite nonnegative values")
+    if not np.isfinite(payload).all():
+        raise ContractError("measured input must contain finite values")
     return data
 
 

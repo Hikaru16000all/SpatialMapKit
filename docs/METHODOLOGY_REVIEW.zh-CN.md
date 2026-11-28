@@ -12,7 +12,7 @@
 | A2a · 空间蛋白未恢复 | **在 A02677B5 子样本成立。** 10,000/208,332 个空间单元、82/100 个分箱、37 个靶标。Pearson 映射的靶标中位 Spearman 为 0.04265，Tangram 为 −0.00243。各自的 99 次置换零分布 95 分位数为 0.04625、0.04055，单侧 p 为 0.08、0.50。评审引用的 0.0232 是一次随机分配。正式检验均未检出空间关联。跨平台标定与单个来源限制了原因判断。[蛋白结果与置换检验](A02677B5_PROTEIN_PATTERN_RESULTS_20261114.md) |
 | A2b · 空间 ATAC 接近随机 | **效应很小，“所有方法均未超过随机对照”过强。** GSE205055 的 P21 主切片、P21 重复切片和 P22 切片中，Pearson、cosine 的平均逐峰相关约 −0.000062 至 0.000356，检测 AUROC 约 0.500。每个 20 µm 空间单元仅分到一个 P14 参考细胞，存在组织阶段和混合单元差异。Slide-tags 的 scVI 平均 AUROC 为 0.51317，另一个严格评估中的 Pearson 为 0.51362，略高于其两个零分布 95 分位数 0.50122、0.50148。后者有微弱信号，其实用价值尚无证据。[GSE205055 三张切片](SPATIAL_RNA_ATAC_TRANSFER.md) · [Slide-tags 对照](SLIDETAGS_EVALUATION_DESIGN.md) |
 | A3 · RNA 方法缺乏通用选择准则 | **成立。** M068 上 Tangram 唯一分配的平均留出基因 Pearson 为 0.11717，超过两种随机分配对照。在 Slide-tags 上为 −0.01886，两种对照的**上尾** p 都是 1.00，只能据此判断它未通过优于对照的检验。该子集的 scVI 为 0.18203，只有 3,638/7,320 个留出特征在方法和对照中共同有定义。DBiT-Plus 的另一结果为 Celloc 0.013228。对新数据，应先预留实测空间基因并报告可评价比例。以上结果不能直接排出跨数据集名次。[RNA 资格与阈值](CELL_UNIQUE_ROUTE_QUALIFICATION_20261118.md) · [三项结果](RESEARCH_RESULTS.md#held-out-rna-recovery) |
-| A4 · 常用标准化表达无法输入 | **含负值的表示确受限。** 读取器要求有限、非负。非负 `log1p` 可以通过数值检查，带负值的 z-score、SCTransform Pearson 残差以及某些 CLR 或批次校正表示会被拒绝。只有整数检查也不能证明上游提供了原始计数。使用者应从已保存的实测层准备输入，写明预处理和单位，scVI 另须满足计数要求。[数据读取](../src/spatialmapkit/data.py) · [准备 AnnData](USER_GUIDE.md#prepare-the-anndata-inputs) |
+| A4 · 常用标准化表达无法输入 | **通用读取器现已接受有限有符号值。** Pearson/cosine 可直接使用 z-score、SCTransform 残差、CLR 或批次校正值；scVI 仍按适配器要求非负整数计数，Tangram 要求非负输入。当前用户配置仍以 `X` 为评分层，独立选择 `layers` 作为计数和转移层尚未实现，不能把这一项视为完全关闭。输入与零行检查见[数据读取](../src/spatialmapkit/data.py)及[工作流](../src/spatialmapkit/workflow.py)。 |
 
 ## 2. 外部方法与对照公平性
 
