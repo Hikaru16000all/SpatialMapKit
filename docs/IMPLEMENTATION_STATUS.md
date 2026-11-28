@@ -6,6 +6,12 @@ Historical 0.1.0 scope and decisions are recorded in [`ACCEPTANCE_MATRIX_2026111
 
 The user's completion scope now extends beyond the internal 0.1.0 acceptance scope above. Current source/package metadata is version `0.2.0.dev1`; this is a development candidate, not a formal release. Do not use a 0.1.0 artifact or the older acceptance matrix to imply that the expanded project is complete.
 
+### Latest host gate and protein-reference screening — 2026-11-29
+
+- A fresh gs150 read returned `MemAvailable=332,797,592 kB`, giving a 75% batch limit of `249,598,194 kB`. The 12 largest processes summed to `627,338,376 kB` RSS. The resource gate fails; no mapping, install, or evaluation workload was started. Repeat both reads immediately before a future batch and budget for growth from active jobs.
+- SPOTS GSE198353 provides spatial spleen GEX/ADT measurements. GSE150599 is a plausible paired single-cell spleen/lymph-node CITE-seq reference candidate; metadata feature tables expose two 208-antibody panels. The tissue-specific barcode subset and exact SPOTS target-plus-clone match have not been established. The candidate is not admitted, no matrices were staged, and no protein mapping/evaluation was run. The plan now requires exact clone matching and a setup/held-out split across the two SPOTS replicates.
+- The urgent plan is gate-based rather than a 15-day calendar. First-slice mapping, independent RNA/ATAC/protein re-evaluation, package hardening and Furo documentation proceed as their dependencies allow. See [`VALIDATION_PRIORITIES.zh-CN.md`](VALIDATION_PRIORITIES.zh-CN.md).
+
 ### Delivered and checked in this iteration
 
 - `estimate-capacity` and its backward-compatible `estimate-visium-capacity` alias accept a sparse label image, centroid CSV/CSV.GZ, or raw-count spatial H5AD. The RNA path reproduces CytoSPACE 1.1.0's per-spot CPM/log2 RNA-content fit in bounded row blocks without densifying sparse inputs; both methods emit the same mapping-ready capacity schema and provenance sidecar.
