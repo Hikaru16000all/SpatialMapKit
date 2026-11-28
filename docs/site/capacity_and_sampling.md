@@ -11,6 +11,8 @@ Notebook 需要以下文件：
 | 环境变量 | 文件要求 |
 |---|---|
 | `SPATIALMAPKIT_BRAIN_DATA` | 仓库目录 `data/visium_dapi_mouse_brain_section_1`；其 `source/` 含 `tissue_positions_list.csv`、`scalefactors_json.json` 和配准图像 |
+| `SPATIALMAPKIT_BRAIN_POSITIONS` | 可选；Space Ranger `tissue_positions_list.csv` 路径，适配已有数据的目录结构 |
+| `SPATIALMAPKIT_BRAIN_SCALEFACTORS` | 可选；与坐标和配准图像对应的 `scalefactors_json.json` 路径 |
 | `SPATIALMAPKIT_BRAIN_MATRIX` | 可选；10x filtered matrix 目录，默认是 `source/filtered_feature_bc_matrix/`。Notebook 按组织内 spot 条码生成 `prepared/st_raw.h5ad` |
 | `SPATIALMAPKIT_BRAIN_REFERENCE` | 可选；默认使用 `reference/cellxgene_6f393853-d24f-4e75-bea5-92747b78f1d3.h5ad`；运行时核对细胞、特征 ID 和 `subclass_label` |
 | `SPATIALMAPKIT_SEGMENTATION_MANIFEST` | Cellpose-SAM `result.json`；文件内 `labels` 指向 `labels.npz`。也可设 `SPATIALMAPKIT_BRAIN_MASK`，或用 `SPATIALMAPKIT_BRAIN_CENTROIDS` 指定含 `x`、`y` 列的 CSV/CSV.GZ |
