@@ -4,6 +4,7 @@ recursive-include docs *.md *.py *.txt *.ipynb
 include docs/RELEASE_MANIFEST_0.1.0.json
 recursive-include environments *.in *.lock *.txt *.yml *.yaml
 recursive-include examples/user_data *.json *.csv
+recursive-include examples/segmentation *.json
 recursive-include examples/method_plugin *.py *.json *.R
 recursive-include skills/spatialmapkit *.md
 global-exclude __pycache__ *.py[cod]
