@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "labels": "../../../outputs/visium_dapi_mouse_brain_section_1_stardist_v2/labels.npz",
-  "positions": "../../../data/visium_dapi_mouse_brain_section_1/source/tissue_positions_list.csv",
-  "scalefactors": "../../../data/visium_dapi_mouse_brain_section_1/source/scalefactors_json.json",
-  "output": "../../../outputs/visium_dapi_spot_overlap_v1",
+  "labels": "../../outputs/visium_dapi_mouse_brain_section_1_stardist_v2/labels.npz",
+  "positions": "../../data/visium_dapi_mouse_brain_section_1/source/tissue_positions_list.csv",
+  "scalefactors": "../../data/visium_dapi_mouse_brain_section_1/source/scalefactors_json.json",
+  "output": "../../outputs/visium_dapi_spot_overlap_v1",
   "block_spots": 128,
   "memory_mib": 512,
   "budget": {

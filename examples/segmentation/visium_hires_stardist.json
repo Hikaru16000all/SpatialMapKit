@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "image": "../../../data/visium_mouse_coronal/staged/spatial/tissue_hires_image.png",
-  "output": "../../../outputs/visium_hires_stardist_v1",
+  "image": "../../data/visium_mouse_coronal/staged/spatial/tissue_hires_image.png",
+  "output": "../../outputs/visium_hires_stardist_v1",
   "dataset_id": "V1_Adult_Mouse_Brain_hires",
   "model": "2D_versatile_he",
   "coordinate_system": "visium_hires_image_pixels",

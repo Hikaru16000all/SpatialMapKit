@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "image": "../../../data/spatch_visium_hd_coad_v1/manual_segmentation/tile1.png",
-  "output": "../../../outputs/spatch_visium_hd_coad_tile1_stardist_v1",
+  "image": "../../data/spatch_visium_hd_coad_v1/manual_segmentation/tile1.png",
+  "output": "../../outputs/spatch_visium_hd_coad_tile1_stardist_v1",
   "dataset_id": "spatch_visium_hd_coad_tile1",
   "model": "2D_versatile_he",
-  "prepared_model_bundle": "../../../cache/model_bundles/stardist_he_v01",
+  "prepared_model_bundle": "../../cache/model_bundles/stardist_he_v01",
   "coordinate_system": "source_image_pixels",
   "coordinate_unit": "pixel",
   "block_size": 1024,

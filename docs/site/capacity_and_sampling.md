@@ -65,6 +65,25 @@ Notebook 使用的 JupyterLab 和 Matplotlib 属于可选依赖。对仓库登�
 
 若设置了 `SPATIALMAPKIT_BRAIN_CENTROIDS`，容量计算使用该 CSV；若设置了 `SPATIALMAPKIT_BRAIN_MASK`，则使用该标签图。两者不能同时设置。未设置覆盖项时，Notebook 优先读取分割清单中的标签图，其次读取默认质心 CSV。
 
+(cellpose-sam-segmentation)=
+### 从 DAPI 图像运行 Cellpose-SAM
+
+干净下载的数据不包含历史分割掩膜。要从图像重新生成核实例标签，在核心环境安装 Notebook 与分割可选依赖，然后从仓库根目录检查并提交 Cellpose-SAM 示例：
+
+```bash
+python -m pip install -e '.[notebooks,cellpose-sam]'
+spatialmapkit inspect-operation examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json \
+  --operation cellpose_sam_segmentation
+spatialmapkit submit examples/segmentation/visium_dapi_mouse_brain_section_1_cellpose_sam_v1.json \
+  --operation cellpose_sam_segmentation \
+  --job-directory jobs/visium-brain-section-1-cellpose-sam-v1
+spatialmapkit job-status jobs/visium-brain-section-1-cellpose-sam-v1
+```
+
+配置从 OME 元数据选择 DAPI 通道，使用 Cellpose 4.2.1 与固定的 `cpsam_v2` 权重。首次运行会下载权重；权重不随软件包分发。当前示例预算为 32 GiB 内存、8 GiB 磁盘、4 线程和 4 小时。`inspect-operation` 先检查图像、预算与目标目录；通过预检后再提交任务。`device: auto` 在 PyTorch 检测到 CUDA 时使用 GPU，否则走 CPU。完整模型权重许可和运行限制见[用户指南](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/USER_GUIDE.md#estimate-spot-capacity-from-segmented-nuclei)。
+
+任务成功后，将 `outputs/visium_dapi_mouse_brain_section_1_cellpose_sam_v1/result.json` 设为 `SPATIALMAPKIT_SEGMENTATION_MANIFEST`，再运行真实切片 Notebook。每次重跑应更换输出目录和 job directory。核数只作为图像容量估计；单靠分割实例数不能验证细胞数或空间映射准确性。
+
 当前 73,347 细胞参考的来源清单保留了一个 schema 外字段 `truth_n_used_for_pool_selection=true`，与正式字段不一致。只读核对表明，原始 CELLxGENE 文件与教程使用的 H5AD 都有 73,347 个细胞，且全部 `obs_names` 按相同顺序一致；正式字段和参考构建代码均记录 `complete_unselected` 与 `truth_n_used_for_selection=false`。因此教程使用的是完整参考池，没有按空间真值删减细胞。来源清单中的矛盾字段仍会随来源记录保留；全量 ID 一致只说明参考池未被删减，不证明空间映射准确，映射能力由后续留出空间 RNA 评价检验。
 
 ### 估计容量

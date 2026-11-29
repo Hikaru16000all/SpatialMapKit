@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "image": "../../../data/spatch_visium_hd_coad_v1/manual_segmentation/tile1.png",
-  "annotation": "../../../data/spatch_visium_hd_coad_v1/manual_segmentation/mask1.json",
-  "output": "../../../data/spatch_visium_hd_coad_v1/tile1_annotation_v2",
+  "image": "../../data/spatch_visium_hd_coad_v1/manual_segmentation/tile1.png",
+  "annotation": "../../data/spatch_visium_hd_coad_v1/manual_segmentation/mask1.json",
+  "output": "../../data/spatch_visium_hd_coad_v1/tile1_annotation_v2",
   "label": "bench-cell",
   "memory_mib": 512,
   "budget": {"memory_gib": 1, "disk_gib": 0.1, "threads": 1, "timeout_seconds": 600, "max_output_gib": 1}
