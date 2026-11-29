@@ -18,7 +18,7 @@
 
 可以立即并行推进：本地候选包复验、Furo 教程改写、CI 与许可清单审阅、数据来源清单和结果报告模板。远端映射、Cellpose-SAM 重跑及任何追加计算，必须在启动前重新读取 gs150 内存状态并逐作业核算。
 
-2026-11-29 的只读状态为 `MemAvailable=429,765,836 kB`，75% 为 `322,324,377 kB`；全进程 RSS 合计 `627,189,480 kB`，当前不能提交计算批次。`/data/linzishu/spatialmapkit/runtime/cytospace-miniforge/bin/Rscript` 不存在；现有项目 R 运行时调用失败，报系统 `libstdc++` 缺少 `GLIBCXX_3.4.30` 和 `CXXABI_1.3.15`。需先修复或重建项目自有运行时并验证 Seurat 3.2.3，再等待资源门通过。不得写入只读的 `/home/ug1128u9`。
+2026-11-29 的只读状态为 `MemAvailable=429,765,836 kB`，75% 为 `322,324,377 kB`；全进程 RSS 合计 `627,189,480 kB`，当前不能提交计算批次。`/data/linzishu/spatialmapkit/runtime/cytospace-miniforge/bin/Rscript` 不存在。项目自有 R 4.3.3 基础运行时在显式加载其 `libstdc++` 后可启动，但没有安装 Seurat；因此它尚不能代替 CytoSPACE 所需的 Seurat 3.2.3 环境。下一步先补齐并做完整包版本检查，再等资源门通过。不得写入只读的 `/home/ug1128u9`。
 
 ## 不变的科学边界
 
