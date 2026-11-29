@@ -8,7 +8,7 @@
 - 空间点容量可以由已配准的核质心/标签图或原始空间 RNA 估计，输出带来源和方法记录的映射容量表。
 - CytoSPACE 适配器支持稀有细胞类型有放回补采。每次抽样有独立实例 ID；重复抽到的仍是同一个已有参考细胞及其原测量。
 - RNA、ATAC 和蛋白可按稳定参考细胞 ID 转移，并可单独审计来源值、留出测量和评价结果。
-- Furo 中已有真实 Visium 小鼠脑流程和留出 RNA 工作流。核心包与文档通过过本地候选检查；日期和适用范围记在[实现状态](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/IMPLEMENTATION_STATUS.md)。
+- Furo 中已有真实 Visium 小鼠脑流程和留出 RNA 工作流。`0.2.0.dev1` wheel 与 sdist 已分别安装到全新 Windows CPython 3.13 和 WSL CPython 3.12 环境；两种格式、两个平台共四次安装均通过依赖、CLI 和导入路径检查。sdist 包含 14 份 Cellpose-SAM 配置、Furo 教程和许可证，不含数据、输出或运行时。该候选包尚未发布；Notebook 全流程、Brain Section 1 映射和 GPU 实机运行仍未验收。日期与证据范围见[实现状态](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/IMPLEMENTATION_STATUS.md)。
 
 ## 尚未完成
 
