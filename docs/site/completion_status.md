@@ -1,6 +1,6 @@
 # SpatialMapKit 0.2.0 完成状态
 
-**状态：开发中，尚未结项。** 当前源码版本为 `0.2.0.dev1`，尚无正式 0.2.0 发布。本页只保留用户关心的交付状态；逐次运行记录见仓库的[实现状态](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/IMPLEMENTATION_STATUS.md)、[研究结果](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/RESEARCH_RESULTS.md)和[验收矩阵](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/ACCEPTANCE_MATRIX_20261118.md)。
+**状态：开发中，尚未结项。** 当前源码版本为 `0.2.0.dev2`，尚无正式 0.2.0 发布。`v0.2.0.dev1` 候选发行在干净 CI 环境因发行工作流未安装包依赖而失败；该入口已修正，dev2 候选正在准备验收。本页只保留用户关心的交付状态；逐次运行记录见仓库的[实现状态](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/IMPLEMENTATION_STATUS.md)、[研究结果](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/RESEARCH_RESULTS.md)和[验收矩阵](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/ACCEPTANCE_MATRIX_20261118.md)。
 
 ## 已具备
 
@@ -8,7 +8,7 @@
 - 空间点容量可以由已配准的核质心/标签图或原始空间 RNA 估计，输出带来源和方法记录的映射容量表。
 - CytoSPACE 适配器支持稀有细胞类型有放回补采。每次抽样有独立实例 ID；重复抽到的仍是同一个已有参考细胞及其原测量。
 - RNA、ATAC 和蛋白可按稳定参考细胞 ID 转移，并可单独审计来源值、留出测量和评价结果。
-- Furo 中已有真实 Visium 小鼠脑流程和留出 RNA 工作流。`0.2.0.dev1` wheel 与 sdist 已分别安装到全新 Windows CPython 3.13 和 WSL CPython 3.12 环境；两种格式、两个平台共四次安装均通过依赖、CLI 和导入路径检查。sdist 包含 14 份 Cellpose-SAM 配置、Furo 教程和许可证，不含数据、输出或运行时。该候选包尚未发布；Notebook 全流程、Brain Section 1 映射和 GPU 实机运行仍未验收。日期与证据范围见[实现状态](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/IMPLEMENTATION_STATUS.md)。
+- Furo 中已有真实 Visium 小鼠脑流程和留出 RNA 工作流。`0.2.0.dev1` wheel 与 sdist 已分别安装到全新 Windows CPython 3.13 和 WSL CPython 3.12 环境；两种格式、两个平台共四次安装均通过依赖、CLI 和导入路径检查。sdist 包含 14 份 Cellpose-SAM 配置、Furo 教程和许可证，不含数据、输出或运行时。`dev2` 候选仍待发行工作流验收；Notebook 全流程、Brain Section 1 映射和 GPU 实机运行仍未验收。日期与证据范围见[实现状态](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/IMPLEMENTATION_STATUS.md)。
 
 ## 尚未完成
 
