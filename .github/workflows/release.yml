@@ -43,7 +43,7 @@ jobs:
             dist/*.tar.gz
             dist/*docs-*.zip
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') || contains(github.ref_name, '.dev') }}
       - uses: actions/upload-artifact@v4
         with:
           name: spatialmapkit-${{ github.ref_name }}
