@@ -29,3 +29,5 @@ completion_status
 技术参考、全部平台导入记录和既有实验结果见仓库的 [`docs/`](https://github.com/Hikaru16000all/SpatialMapKit/tree/main/docs) 目录。
 
 当前开发版的完成状态和剩余验收门槛见[0.2.0 完成状态](completion_status.md)。
+
+项目逐阶段的紧急结项顺序、验收门槛和当前阻断见[急迫结项计划](https://github.com/Hikaru16000all/SpatialMapKit/blob/main/docs/PROJECT_COMPLETION_PLAN_URGENT.zh-CN.md)。
